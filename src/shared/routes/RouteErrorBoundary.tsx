@@ -22,8 +22,8 @@ export default function RouteErrorBoundary() {
           <button type="button" className="app-error-retry" onClick={() => window.location.reload()}>
             <RefreshCw size={16} /> Retry
           </button>
-          <Link to={APP_ROUTES.zone.dashboard} className="app-error-home">
-            <Home size={16} /> Zone dashboard
+          <Link to={APP_ROUTES.home} className="app-error-home">
+            <Home size={16} /> Return to home
           </Link>
         </div>
       </section>

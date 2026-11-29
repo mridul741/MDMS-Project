@@ -13,6 +13,7 @@ import Profile from "../features/end-user/pages/Profile";
 // Shared layout
 import AppLayout from "../shared/layout/AppLayout";
 import RouteErrorBoundary from "../shared/routes/RouteErrorBoundary";
+import { LoadingState } from "../shared/components/SharedComponents";
 
 // Zone pages
 import {
@@ -26,7 +27,6 @@ import {
 } from "../features/zone/components/ZoneRoutePages";
 
 // Enterprise pages
-import EnterpriseLayout from "../features/enterprise/components/EnterpriseLayout";
 import EnterpriseDashboard from "../features/enterprise/pages/Dashboard";
 import Zones from "../features/enterprise/pages/Zones";
 import Users from "../features/enterprise/pages/Users";
@@ -37,12 +37,10 @@ import Alerts from "../features/enterprise/pages/Alerts";
 import AuditLogs from "../features/enterprise/pages/AuditLogs";
 import Settings from "../features/enterprise/pages/Settings";
 import { APP_ROUTES, ROLE_DESTINATIONS } from "../shared/routes/routePaths";
+import { AccessDeniedPage, MaintenancePage, NotFoundPage } from "../shared/routes/UtilityPages";
+import "../features/enterprise/styles/enterprise.css";
 
-const loadingPage = (
-  <div className="zone-page-loading" role="status">
-    Loading page…
-  </div>
-);
+const loadingPage = <LoadingState label="Loading page..." />;
 
 function lazyElement(element: ReactNode) {
   return <Suspense fallback={loadingPage}>{element}</Suspense>;
@@ -52,6 +50,16 @@ export const router = createBrowserRouter([
   {
     path: APP_ROUTES.home,
     element: <Navigate to={ROLE_DESTINATIONS["end-user"]} replace />,
+    errorElement: <RouteErrorBoundary />,
+  },
+  {
+    path: APP_ROUTES.utility.maintenance,
+    element: <MaintenancePage />,
+    errorElement: <RouteErrorBoundary />,
+  },
+  {
+    path: APP_ROUTES.utility.accessDenied,
+    element: <AccessDeniedPage />,
     errorElement: <RouteErrorBoundary />,
   },
 
@@ -117,7 +125,7 @@ export const router = createBrowserRouter([
   // Enterprise routes
   {
     path: APP_ROUTES.enterprise.root,
-    element: <EnterpriseLayout />,
+    element: <AppLayout role="enterprise" />,
     errorElement: <RouteErrorBoundary />,
     children: [
       {
@@ -161,5 +169,10 @@ export const router = createBrowserRouter([
         element: <Settings />,
       },
     ],
+  },
+  {
+    path: "*",
+    element: <NotFoundPage />,
+    errorElement: <RouteErrorBoundary />,
   },
 ]);
