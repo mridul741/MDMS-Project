@@ -1,68 +1,77 @@
-
-import { useEffect, useMemo, useState } from "react";
-
-import { getZoneAdmins, getAllEndUsers } from "../services/userService";
-
-import type { ZoneAdmin } from "../types/zoneAdmin";
-import type { EndUser } from "../types/endUser";
+import { useCallback, useEffect, useState } from "react";
+import {
+  ErrorState,
+  LoadingState,
+  PaginationControls,
+} from "../../../shared/components/SharedComponents";
+import { useEnterprisePage } from "../hooks/useEnterprisePage";
+import {
+  getEnterpriseUserCounts,
+  getEnterpriseUsersPage,
+  type EnterpriseUser,
+} from "../services/userService";
+import type { EnterpriseListQuery } from "../services/listQuery";
 
 type UserTab = "admins" | "consumers";
 
 function Users() {
   const [activeTab, setActiveTab] = useState<UserTab>("admins");
-
-  const [admins, setAdmins] = useState<ZoneAdmin[]>([]);
-  const [consumers, setConsumers] = useState<EndUser[]>([]);
-
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("All");
-
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [query, setQuery] = useState<EnterpriseListQuery>({
+    page: 1,
+    perPage: 10,
+    search: "",
+    filters: { status: "All" },
+    sort: "name",
+    order: "asc",
+  });
+  const [counts, setCounts] = useState<{
+    admins: number;
+    consumers: number;
+    adminsActive: number;
+    adminsInactive: number;
+    consumersActive: number;
+    consumersInactive: number;
+    active: number;
+    inactive: number;
+  } | null>(null);
+  const [countsError, setCountsError] = useState("");
+  const loader = useCallback(
+    (pageQuery: EnterpriseListQuery) => getEnterpriseUsersPage(activeTab, pageQuery),
+    [activeTab],
+  );
+  const { items: users, result, loading, error } = useEnterprisePage<EnterpriseUser>(
+    loader,
+    query,
+    "Unable to load users. Please try again.",
+  );
 
   useEffect(() => {
-    Promise.all([getZoneAdmins(), getAllEndUsers()])
-      .then(([adminResponse, consumerResponse]) => {
-        setAdmins(adminResponse.data);
-        setConsumers(consumerResponse.data);
+    let active = true;
+    getEnterpriseUserCounts()
+      .then((response) => {
+        if (active) setCounts(response);
       })
-      .catch((err: unknown) => {
-        console.error(err);
-        setError("Unable to load users. Please try again.");
-      })
-      .finally(() => setLoading(false));
+      .catch((cause: unknown) => {
+        console.error(cause);
+        if (active) setCountsError("Unable to load user summary counts.");
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const currentUsers = activeTab === "admins" ? admins : consumers;
+  const setSort = (value: string) => {
+    const [sort, order] = value.split("|");
+    setQuery((current) => ({
+      ...current,
+      page: 1,
+      sort,
+      order: order === "desc" ? "desc" : "asc",
+    }));
+  };
 
-  const filteredUsers = useMemo(() => {
-    return currentUsers.filter((user) => {
-      const matchesSearch =
-        user.name.toLowerCase().includes(search.toLowerCase()) ||
-        user.email.toLowerCase().includes(search.toLowerCase()) ||
-        user.zoneId.toLowerCase().includes(search.toLowerCase()) ||
-        user.id.toLowerCase().includes(search.toLowerCase());
-
-      const matchesStatus =
-        statusFilter === "All" || user.status === statusFilter;
-
-      return matchesSearch && matchesStatus;
-    });
-  }, [currentUsers, search, statusFilter]);
-
-  const activeCount = currentUsers.filter(
-    (user) => user.status === "Active"
-  ).length;
-
-  const inactiveCount = currentUsers.length - activeCount;
-
-  if (loading) {
-    return <p>Loading users...</p>;
-  }
-
-  if (error) {
-    return <p className="error-message">{error}</p>;
-  }
+  if (loading) return <LoadingState label="Loading users..." />;
+  if (error) return <ErrorState description={error} />;
 
   return (
     <div className="enterprise-dashboard">
@@ -76,67 +85,100 @@ function Users() {
       <section className="summary-grid">
         <div className="summary-card">
           <span>Total Users</span>
-          <h3>{admins.length + consumers.length}</h3>
+          <h3>{counts ? counts.admins + counts.consumers : "..."}</h3>
         </div>
-
         <div className="summary-card">
           <span>Active Users</span>
-          <h3>{admins.filter(u => u.status === "Active").length +
-            consumers.filter(u => u.status === "Active").length}</h3>
+          <h3>{counts?.active ?? "..."}</h3>
         </div>
-
         <div className="summary-card">
           <span>Inactive Users</span>
-          <h3>{admins.filter(u => u.status === "Inactive").length +
-            consumers.filter(u => u.status === "Inactive").length}</h3>
+          <h3>{counts?.inactive ?? "..."}</h3>
         </div>
       </section>
+      {countsError && (
+        <ErrorState title="User totals unavailable" description={countsError} />
+      )}
 
       <section className="users-card">
         <div className="zone-tabs">
           <button
+            type="button"
             className={activeTab === "admins" ? "active" : ""}
+            aria-pressed={activeTab === "admins"}
             onClick={() => {
               setActiveTab("admins");
-              setSearch("");
-              setStatusFilter("All");
+              setQuery((current) => ({ ...current, page: 1, search: "", filters: { status: "All" } }));
             }}
           >
-            Zone Admins ({admins.length})
+            Zone Admins ({counts?.admins ?? "..."})
           </button>
-
           <button
+            type="button"
             className={activeTab === "consumers" ? "active" : ""}
+            aria-pressed={activeTab === "consumers"}
             onClick={() => {
               setActiveTab("consumers");
-              setSearch("");
-              setStatusFilter("All");
+              setQuery((current) => ({ ...current, page: 1, search: "", filters: { status: "All" } }));
             }}
           >
-            Consumers ({consumers.length})
+            Consumers ({counts?.consumers ?? "..."})
           </button>
         </div>
 
         <div className="users-summary">
-          <span>Active: <strong>{activeCount}</strong></span>
-          <span>Inactive: <strong>{inactiveCount}</strong></span>
+          <span>
+            Active: <strong>
+              {counts
+                ? (activeTab === "admins" ? counts.adminsActive : counts.consumersActive)
+                : "..."}
+            </strong>
+          </span>
+          <span>
+            Inactive: <strong>
+              {counts
+                ? (activeTab === "admins" ? counts.adminsInactive : counts.consumersInactive)
+                : "..."}
+            </strong>
+          </span>
         </div>
 
         <div className="zones-toolbar">
           <input
-            type="text"
+            type="search"
+            aria-label="Search users"
             placeholder="Search by name, email, ID or zone..."
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            value={query.search ?? ""}
+            onChange={(event) => setQuery((current) => ({
+              ...current,
+              page: 1,
+              search: event.target.value,
+            }))}
           />
-
           <select
-            value={statusFilter}
-            onChange={(event) => setStatusFilter(event.target.value)}
+            aria-label="Filter users by status"
+            value={query.filters?.status ?? "All"}
+            onChange={(event) => setQuery((current) => ({
+              ...current,
+              page: 1,
+              filters: { ...current.filters, status: event.target.value },
+            }))}
           >
             <option value="All">All Statuses</option>
             <option value="Active">Active</option>
             <option value="Inactive">Inactive</option>
+          </select>
+          <select
+            aria-label="Sort users"
+            value={`${query.sort}|${query.order}`}
+            onChange={(event) => setSort(event.target.value)}
+          >
+            <option value="name|asc">Name A to Z</option>
+            <option value="name|desc">Name Z to A</option>
+            <option value="email|asc">Email A to Z</option>
+            <option value="email|desc">Email Z to A</option>
+            <option value="zoneId|asc">Zone ID A to Z</option>
+            <option value="zoneId|desc">Zone ID Z to A</option>
           </select>
         </div>
 
@@ -151,36 +193,37 @@ function Users() {
                 <th>Status</th>
               </tr>
             </thead>
-
             <tbody>
-              {filteredUsers.map((user) => (
+              {users.map((user) => (
                 <tr key={user.id}>
                   <td>{user.id}</td>
                   <td><strong>{user.name}</strong></td>
                   <td>{user.email}</td>
                   <td>{user.zoneId}</td>
                   <td>
-                    <span
-                      className={`zone-status ${
-                        user.status === "Active" ? "active" : "inactive"
-                      }`}
-                    >
+                    <span className={`zone-status ${user.status === "Active" ? "active" : "inactive"}`}>
                       {user.status}
                     </span>
                   </td>
                 </tr>
               ))}
-
-              {filteredUsers.length === 0 && (
-                <tr>
-                  <td colSpan={5} className="empty-state">
-                    No users found.
-                  </td>
-                </tr>
+              {users.length === 0 && (
+                <tr><td colSpan={5} className="empty-state">No users found.</td></tr>
               )}
             </tbody>
           </table>
         </div>
+        {result && (
+          <PaginationControls
+            page={query.page}
+            pages={result.pages}
+            total={result.items}
+            perPage={query.perPage}
+            itemLabel="users"
+            onPageChange={(page) => setQuery((current) => ({ ...current, page }))}
+            onPerPageChange={(perPage) => setQuery((current) => ({ ...current, page: 1, perPage }))}
+          />
+        )}
       </section>
     </div>
   );

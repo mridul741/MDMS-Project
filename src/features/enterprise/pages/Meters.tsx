@@ -1,87 +1,78 @@
-
-import { useEffect, useMemo, useState } from "react";
-
-import { getAllMeters } from "../services/meterService";
+import { useEffect, useState } from "react";
+import {
+  ErrorState,
+  LoadingState,
+  PaginationControls,
+} from "../../../shared/components/SharedComponents";
+import { useEnterprisePage } from "../hooks/useEnterprisePage";
+import {
+  getMeterCounts,
+  getMetersPage,
+} from "../services/meterService";
+import type { EnterpriseListQuery } from "../services/listQuery";
 import { getZones } from "../services/zoneService";
-
-import type { Meter } from "../types/meter";
 import type { Zone } from "../types/zone";
 
 function Meters() {
-  const [meters, setMeters] = useState<Meter[]>([]);
   const [zones, setZones] = useState<Zone[]>([]);
-
-  const [search, setSearch] = useState("");
-  const [zoneFilter, setZoneFilter] = useState("All");
-  const [statusFilter, setStatusFilter] = useState("All");
-
-  const [currentPage, setCurrentPage] = useState(1);
-  const pageSize = 5;
-
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [query, setQuery] = useState<EnterpriseListQuery>({
+    page: 1,
+    perPage: 10,
+    search: "",
+    filters: { zoneId: "All", status: "All" },
+    sort: "id",
+    order: "asc",
+  });
+  const [summary, setSummary] = useState<{
+    total: number;
+    active: number;
+    inactive: number;
+  } | null>(null);
+  const [summaryError, setSummaryError] = useState("");
+  const { items: meters, result, loading, error } = useEnterprisePage(
+    getMetersPage,
+    query,
+    "Unable to load meter information. Please try again.",
+  );
 
   useEffect(() => {
-    Promise.all([getAllMeters(), getZones()])
-      .then(([meterResponse, zoneResponse]) => {
-        setMeters(meterResponse.data);
-        setZones(zoneResponse.data);
+    let active = true;
+    getZones()
+      .then((response) => {
+        if (active) setZones(response.data);
       })
-      .catch((err: unknown) => {
-        console.error(err);
-        setError("Unable to load meter information. Please try again.");
+      .catch((cause: unknown) => {
+        console.error(cause);
+        if (active) setSummaryError("Unable to load zone filter options.");
+      });
+    getMeterCounts()
+      .then((counts) => {
+        if (active) setSummary(counts);
       })
-      .finally(() => setLoading(false));
+      .catch((cause: unknown) => {
+        console.error(cause);
+        if (active) setSummaryError("Unable to load meter summary counts.");
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const filteredMeters = useMemo(() => {
-    return meters.filter((meter) => {
-      const matchesSearch =
-        meter.id.toLowerCase().includes(search.toLowerCase()) ||
-        meter.meterNumber.toLowerCase().includes(search.toLowerCase()) ||
-        meter.endUserId.toLowerCase().includes(search.toLowerCase());
+  const getZoneName = (zoneId: string) =>
+    zones.find((zone) => zone.id === zoneId)?.name || zoneId;
 
-      const matchesZone =
-        zoneFilter === "All" || meter.zoneId === zoneFilter;
-
-      const matchesStatus =
-        statusFilter === "All" || meter.status === statusFilter;
-
-      return matchesSearch && matchesZone && matchesStatus;
-    });
-  }, [meters, search, zoneFilter, statusFilter]);
-
-  const totalPages = Math.ceil(filteredMeters.length / pageSize);
-
-  const safeCurrentPage = Math.min(
-    currentPage,
-    Math.max(totalPages, 1)
-  );
-
-  const startIndex = (safeCurrentPage - 1) * pageSize;
-
-  const paginatedMeters = filteredMeters.slice(
-    startIndex,
-    startIndex + pageSize
-  );
-
-  const activeCount = meters.filter(
-    (meter) => meter.status === "Active"
-  ).length;
-
-  const inactiveCount = meters.length - activeCount;
-
-  const getZoneName = (zoneId: string) => {
-    return zones.find((zone) => zone.id === zoneId)?.name || zoneId;
+  const setSort = (value: string) => {
+    const [sort, order] = value.split("|");
+    setQuery((current) => ({
+      ...current,
+      page: 1,
+      sort,
+      order: order === "desc" ? "desc" : "asc",
+    }));
   };
 
-  if (loading) {
-    return <p>Loading meters...</p>;
-  }
-
-  if (error) {
-    return <p className="error-message">{error}</p>;
-  }
+  if (loading) return <LoadingState label="Loading meters..." />;
+  if (error) return <ErrorState description={error} />;
 
   return (
     <div className="enterprise-dashboard">
@@ -95,19 +86,20 @@ function Meters() {
       <section className="summary-grid">
         <div className="summary-card">
           <span>Total Meters</span>
-          <h3>{meters.length}</h3>
+          <h3>{summary?.total ?? "..."}</h3>
         </div>
-
         <div className="summary-card">
           <span>Active Meters</span>
-          <h3>{activeCount}</h3>
+          <h3>{summary?.active ?? "..."}</h3>
         </div>
-
         <div className="summary-card">
           <span>Inactive Meters</span>
-          <h3>{inactiveCount}</h3>
+          <h3>{summary?.inactive ?? "..."}</h3>
         </div>
       </section>
+      {summaryError && (
+        <ErrorState title="Meter summary unavailable" description={summaryError} />
+      )}
 
       <section className="zones-table-card">
         <div className="zones-table-heading">
@@ -119,41 +111,54 @@ function Meters() {
 
         <div className="zones-toolbar">
           <input
-            type="text"
+            type="search"
             placeholder="Search by meter ID, number or user ID..."
-            value={search}
-            onChange={(event) => {
-              setSearch(event.target.value);
-              setCurrentPage(1);
-            }}
+            aria-label="Search meters"
+            value={query.search ?? ""}
+            onChange={(event) => setQuery((current) => ({
+              ...current,
+              page: 1,
+              search: event.target.value,
+            }))}
           />
-
           <select
-            value={zoneFilter}
-            onChange={(event) => {
-              setZoneFilter(event.target.value);
-              setCurrentPage(1);
-            }}
+            aria-label="Filter meters by zone"
+            value={query.filters?.zoneId ?? "All"}
+            onChange={(event) => setQuery((current) => ({
+              ...current,
+              page: 1,
+              filters: { ...current.filters, zoneId: event.target.value },
+            }))}
           >
             <option value="All">All Zones</option>
-
             {zones.map((zone) => (
-              <option key={zone.id} value={zone.id}>
-                {zone.name}
-              </option>
+              <option key={zone.id} value={zone.id}>{zone.name}</option>
             ))}
           </select>
-
           <select
-            value={statusFilter}
-            onChange={(event) => {
-              setStatusFilter(event.target.value);
-              setCurrentPage(1);
-            }}
+            aria-label="Filter meters by status"
+            value={query.filters?.status ?? "All"}
+            onChange={(event) => setQuery((current) => ({
+              ...current,
+              page: 1,
+              filters: { ...current.filters, status: event.target.value },
+            }))}
           >
             <option value="All">All Statuses</option>
             <option value="Active">Active</option>
             <option value="Inactive">Inactive</option>
+          </select>
+          <select
+            aria-label="Sort meters"
+            value={`${query.sort}|${query.order}`}
+            onChange={(event) => setSort(event.target.value)}
+          >
+            <option value="id|asc">Meter ID A to Z</option>
+            <option value="id|desc">Meter ID Z to A</option>
+            <option value="meterNumber|asc">Meter number A to Z</option>
+            <option value="meterNumber|desc">Meter number Z to A</option>
+            <option value="status|asc">Status A to Z</option>
+            <option value="status|desc">Status Z to A</option>
           </select>
         </div>
 
@@ -169,9 +174,8 @@ function Meters() {
                 <th>Status</th>
               </tr>
             </thead>
-
             <tbody>
-              {paginatedMeters.map((meter) => (
+              {meters.map((meter) => (
                 <tr key={meter.id}>
                   <td>{meter.id}</td>
                   <td><strong>{meter.meterNumber}</strong></td>
@@ -179,59 +183,29 @@ function Meters() {
                   <td>{getZoneName(meter.zoneId)}</td>
                   <td>{meter.endUserId}</td>
                   <td>
-                    <span
-                      className={`zone-status ${
-                        meter.status === "Active" ? "active" : "inactive"
-                      }`}
-                    >
+                    <span className={`zone-status ${meter.status === "Active" ? "active" : "inactive"}`}>
                       {meter.status}
                     </span>
                   </td>
                 </tr>
               ))}
-
-              {filteredMeters.length === 0 && (
-                <tr>
-                  <td colSpan={6} className="empty-state">
-                    No meters found matching your filters.
-                  </td>
-                </tr>
+              {meters.length === 0 && (
+                <tr><td colSpan={6} className="empty-state">No meters found matching your filters.</td></tr>
               )}
             </tbody>
           </table>
         </div>
-
-        <div className="meters-pagination">
-          <span>
-            Showing {filteredMeters.length === 0 ? 0 : startIndex + 1}
-            {" - "}
-            {Math.min(startIndex + pageSize, filteredMeters.length)}
-            {" of "}
-            {filteredMeters.length} meters
-          </span>
-
-          <div>
-            <button
-              type="button"
-              disabled={safeCurrentPage === 1}
-              onClick={() => setCurrentPage((page) => page - 1)}
-            >
-              Previous
-            </button>
-
-            <span>
-              Page {safeCurrentPage} of {Math.max(totalPages, 1)}
-            </span>
-
-            <button
-              type="button"
-              disabled={safeCurrentPage >= totalPages}
-              onClick={() => setCurrentPage((page) => page + 1)}
-            >
-              Next
-            </button>
-          </div>
-        </div>
+        {result && (
+          <PaginationControls
+            page={query.page}
+            pages={result.pages}
+            total={result.items}
+            perPage={query.perPage}
+            itemLabel="meters"
+            onPageChange={(page) => setQuery((current) => ({ ...current, page }))}
+            onPerPageChange={(perPage) => setQuery((current) => ({ ...current, page: 1, perPage }))}
+          />
+        )}
       </section>
     </div>
   );

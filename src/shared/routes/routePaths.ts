@@ -7,6 +7,10 @@ export const APP_ROUTES = {
     forgotPassword: "/forgot-password",
     resetPassword: "/reset-password",
   },
+  utility: {
+    maintenance: "/maintenance",
+    accessDenied: "/access-denied",
+  },
   user: {
     dashboard: "/user/dashboard",
     bills: "/user/bills",

@@ -1,170 +1,159 @@
-
-import { useEffect, useMemo, useState } from "react";
-
-import { getAlerts } from "../services/alertService";
+import { useEffect, useState } from "react";
+import {
+  ErrorState,
+  LoadingState,
+  PaginationControls,
+} from "../../../shared/components/SharedComponents";
+import { useEnterprisePage } from "../hooks/useEnterprisePage";
+import { getAlertCounts, getAlertsPage } from "../services/alertService";
+import type { EnterpriseListQuery } from "../services/listQuery";
 import { getZones } from "../services/zoneService";
-
 import type { Alert } from "../types/alert";
 import type { Zone } from "../types/zone";
 
 function Alerts() {
-  const [alerts, setAlerts] = useState<Alert[]>([]);
   const [zones, setZones] = useState<Zone[]>([]);
-
-  const [search, setSearch] = useState("");
-  const [severityFilter, setSeverityFilter] = useState("All");
-  const [statusFilter, setStatusFilter] = useState("All");
-  const [zoneFilter, setZoneFilter] = useState("All");
-
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [query, setQuery] = useState<EnterpriseListQuery>({
+    page: 1,
+    perPage: 10,
+    search: "",
+    filters: { severity: "All", status: "All", zoneId: "All" },
+    sort: "timestamp",
+    order: "desc",
+  });
+  const [counts, setCounts] = useState<{
+    total: number;
+    critical: number;
+    open: number;
+    resolved: number;
+  } | null>(null);
+  const [summaryError, setSummaryError] = useState("");
+  const { items: alerts, result, loading, error } = useEnterprisePage<Alert>(
+    getAlertsPage,
+    query,
+    "Unable to load alerts.",
+  );
 
   useEffect(() => {
-    Promise.all([getAlerts(), getZones()])
-      .then(([alertResponse, zoneResponse]) => {
-        setAlerts(alertResponse.data);
-        setZones(zoneResponse.data);
+    let active = true;
+    getZones()
+      .then((response) => {
+        if (active) setZones(response.data);
       })
-      .catch((err: unknown) => {
-        console.error(err);
-        setError("Unable to load alerts.");
+      .catch((cause: unknown) => {
+        console.error(cause);
+        if (active) setSummaryError("Unable to load zone filter options.");
+      });
+    getAlertCounts()
+      .then((response) => {
+        if (active) setCounts(response);
       })
-      .finally(() => setLoading(false));
+      .catch((cause: unknown) => {
+        console.error(cause);
+        if (active) setSummaryError("Unable to load alert summary counts.");
+      });
+    return () => {
+      active = false;
+    };
   }, []);
-
-  const filteredAlerts = useMemo(() => {
-    return alerts.filter((alert) => {
-      const query = search.toLowerCase();
-
-      const matchesSearch =
-        alert.id.toLowerCase().includes(query) ||
-        alert.meterId.toLowerCase().includes(query) ||
-        alert.title.toLowerCase().includes(query) ||
-        alert.description.toLowerCase().includes(query);
-
-      const matchesSeverity =
-        severityFilter === "All" ||
-        alert.severity === severityFilter;
-
-      const matchesStatus =
-        statusFilter === "All" ||
-        alert.status === statusFilter;
-
-      const matchesZone =
-        zoneFilter === "All" ||
-        alert.zoneId === zoneFilter;
-
-      return (
-        matchesSearch &&
-        matchesSeverity &&
-        matchesStatus &&
-        matchesZone
-      );
-    });
-  }, [alerts, search, severityFilter, statusFilter, zoneFilter]);
-
-  const criticalCount = alerts.filter(
-    (alert) => alert.severity === "Critical"
-  ).length;
-
-  const openCount = alerts.filter(
-    (alert) => alert.status === "Open"
-  ).length;
-
-  const resolvedCount = alerts.filter(
-    (alert) => alert.status === "Resolved"
-  ).length;
 
   const getZoneName = (zoneId: string) =>
     zones.find((zone) => zone.id === zoneId)?.name || zoneId;
 
-  if (loading) return <p>Loading alerts...</p>;
+  const setSort = (value: string) => {
+    const [sort, order] = value.split("|");
+    setQuery((current) => ({
+      ...current,
+      page: 1,
+      sort,
+      order: order === "desc" ? "desc" : "asc",
+    }));
+  };
 
-  if (error) return <p className="error-message">{error}</p>;
+  if (loading) return <LoadingState label="Loading alerts..." />;
+  if (error) return <ErrorState description={error} />;
 
   return (
     <div className="enterprise-dashboard alerts-page">
-
       <section className="alerts-hero">
         <div>
           <span className="alerts-eyebrow">SYSTEM MONITORING</span>
           <h2>Alert Management Center</h2>
-          <p>
-            Monitor operational alerts and identify issues across
-            all distribution zones.
-          </p>
+          <p>Monitor operational alerts and identify issues across all distribution zones.</p>
         </div>
-
         <div className="alerts-hero-icon">⚠</div>
       </section>
 
       <section className="alerts-kpi-grid">
         <article className="alert-kpi">
           <span>Total Alerts</span>
-          <h3>{alerts.length}</h3>
+          <h3>{counts?.total ?? "..."}</h3>
           <small>All recorded alerts</small>
         </article>
-
         <article className="alert-kpi critical-kpi">
           <span>Critical Alerts</span>
-          <h3>{criticalCount}</h3>
+          <h3>{counts?.critical ?? "..."}</h3>
           <small>Requires attention</small>
         </article>
-
         <article className="alert-kpi open-kpi">
           <span>Open Alerts</span>
-          <h3>{openCount}</h3>
+          <h3>{counts?.open ?? "..."}</h3>
           <small>Awaiting resolution</small>
         </article>
-
-        <article className="alert-kpi resolved-kpi">
+        <article className="alert-kpi">
           <span>Resolved Alerts</span>
-          <h3>{resolvedCount}</h3>
+          <h3>{counts?.resolved ?? "..."}</h3>
           <small>Marked as resolved</small>
         </article>
       </section>
+      {summaryError && (
+        <ErrorState title="Alert summary unavailable" description={summaryError} />
+      )}
 
       <section className="report-panel alerts-table-panel">
-
         <div className="report-panel-heading">
           <div>
             <span className="panel-eyebrow">ALERT MONITORING</span>
             <h3>All System Alerts</h3>
-            <p>
-              Search and filter alerts across distribution zones.
-            </p>
+            <p>Search and filter alerts across distribution zones.</p>
           </div>
-
-          <span className="record-count">
-            {filteredAlerts.length} Records
-          </span>
+          <span className="record-count">{result?.items ?? 0} Records</span>
         </div>
 
         <div className="alerts-filters">
           <input
-            type="text"
+            type="search"
+            aria-label="Search alerts"
             placeholder="Search alert ID, meter or description..."
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            value={query.search ?? ""}
+            onChange={(event) => setQuery((current) => ({
+              ...current,
+              page: 1,
+              search: event.target.value,
+            }))}
           />
-
           <select
-            value={zoneFilter}
-            onChange={(event) => setZoneFilter(event.target.value)}
+            aria-label="Filter alerts by zone"
+            value={query.filters?.zoneId ?? "All"}
+            onChange={(event) => setQuery((current) => ({
+              ...current,
+              page: 1,
+              filters: { ...current.filters, zoneId: event.target.value },
+            }))}
           >
             <option value="All">All Zones</option>
             {zones.map((zone) => (
-              <option key={zone.id} value={zone.id}>
-                {zone.name}
-              </option>
+              <option key={zone.id} value={zone.id}>{zone.name}</option>
             ))}
           </select>
-
           <select
-            value={severityFilter}
-            onChange={(event) =>
-              setSeverityFilter(event.target.value)
-            }
+            aria-label="Filter alerts by severity"
+            value={query.filters?.severity ?? "All"}
+            onChange={(event) => setQuery((current) => ({
+              ...current,
+              page: 1,
+              filters: { ...current.filters, severity: event.target.value },
+            }))}
           >
             <option value="All">All Severities</option>
             <option value="Critical">Critical</option>
@@ -172,17 +161,31 @@ function Alerts() {
             <option value="Medium">Medium</option>
             <option value="Low">Low</option>
           </select>
-
           <select
-            value={statusFilter}
-            onChange={(event) =>
-              setStatusFilter(event.target.value)
-            }
+            aria-label="Filter alerts by status"
+            value={query.filters?.status ?? "All"}
+            onChange={(event) => setQuery((current) => ({
+              ...current,
+              page: 1,
+              filters: { ...current.filters, status: event.target.value },
+            }))}
           >
             <option value="All">All Statuses</option>
             <option value="Open">Open</option>
             <option value="Acknowledged">Acknowledged</option>
             <option value="Resolved">Resolved</option>
+          </select>
+          <select
+            aria-label="Sort alerts"
+            value={`${query.sort}|${query.order}`}
+            onChange={(event) => setSort(event.target.value)}
+          >
+            <option value="timestamp|desc">Newest first</option>
+            <option value="timestamp|asc">Oldest first</option>
+            <option value="severity|asc">Severity A to Z</option>
+            <option value="severity|desc">Severity Z to A</option>
+            <option value="status|asc">Status A to Z</option>
+            <option value="status|desc">Status Z to A</option>
           </select>
         </div>
 
@@ -195,12 +198,11 @@ function Alerts() {
                 <th>METER</th>
                 <th>SEVERITY</th>
                 <th>STATUS</th>
-                <th>DATE & TIME</th>
+                <th>DATE &amp; TIME</th>
               </tr>
             </thead>
-
             <tbody>
-              {filteredAlerts.map((alert) => (
+              {alerts.map((alert) => (
                 <tr key={alert.id}>
                   <td>
                     <div className="alert-title-cell">
@@ -208,44 +210,30 @@ function Alerts() {
                       <span>{alert.id}</span>
                     </div>
                   </td>
-
                   <td>{getZoneName(alert.zoneId)}</td>
-
                   <td>{alert.meterId}</td>
-
-                  <td>
-                    <span
-                      className={`severity-badge ${alert.severity.toLowerCase()}`}
-                    >
-                      {alert.severity}
-                    </span>
-                  </td>
-
-                  <td>
-                    <span
-                      className={`alert-status ${alert.status.toLowerCase()}`}
-                    >
-                      {alert.status}
-                    </span>
-                  </td>
-
-                  <td>
-                    {new Date(alert.timestamp).toLocaleString("en-IN")}
-                  </td>
+                  <td><span className={`severity-badge ${alert.severity.toLowerCase()}`}>{alert.severity}</span></td>
+                  <td><span className={`alert-status ${alert.status.toLowerCase()}`}>{alert.status}</span></td>
+                  <td>{new Date(alert.timestamp).toLocaleString("en-IN")}</td>
                 </tr>
               ))}
-
-              {filteredAlerts.length === 0 && (
-                <tr>
-                  <td colSpan={6} className="empty-state">
-                    No alerts match your filters.
-                  </td>
-                </tr>
+              {alerts.length === 0 && (
+                <tr><td colSpan={6} className="empty-state">No alerts match your filters.</td></tr>
               )}
             </tbody>
           </table>
         </div>
-
+        {result && (
+          <PaginationControls
+            page={query.page}
+            pages={result.pages}
+            total={result.items}
+            perPage={query.perPage}
+            itemLabel="alerts"
+            onPageChange={(page) => setQuery((current) => ({ ...current, page }))}
+            onPerPageChange={(perPage) => setQuery((current) => ({ ...current, page: 1, perPage }))}
+          />
+        )}
       </section>
     </div>
   );
