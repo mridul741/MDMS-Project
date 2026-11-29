@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { APP_ROUTES } from "../../../shared/routes/routePaths";
 
 import {
   ResponsiveContainer,
@@ -227,8 +228,7 @@ function Dashboard() {
       {/* KPI CARDS */}
 
       <section className="command-kpis">
-
-        <Link to="/enterprise/zones" className="command-kpi">
+        <Link to={APP_ROUTES.enterprise.zones} className="command-kpi">
           <div className="command-kpi-top">
             <span className="command-kpi-icon blue">⌖</span>
             <span className="command-kpi-label">ZONE NETWORK</span>
@@ -241,7 +241,7 @@ function Dashboard() {
           </span>
         </Link>
 
-        <Link to="/enterprise/meters" className="command-kpi">
+        <Link to={APP_ROUTES.enterprise.meters} className="command-kpi">
           <div className="command-kpi-top">
             <span className="command-kpi-icon purple">▤</span>
             <span className="command-kpi-label">METER NETWORK</span>
@@ -254,7 +254,7 @@ function Dashboard() {
           </span>
         </Link>
 
-        <Link to="/enterprise/users" className="command-kpi">
+        <Link to={APP_ROUTES.enterprise.users} className="command-kpi">
           <div className="command-kpi-top">
             <span className="command-kpi-icon green">♙</span>
             <span className="command-kpi-label">CONSUMERS</span>
@@ -267,7 +267,7 @@ function Dashboard() {
           </span>
         </Link>
 
-        <Link to="/enterprise/alerts" className="command-kpi">
+        <Link to={APP_ROUTES.enterprise.alerts} className="command-kpi">
           <div className="command-kpi-top">
             <span className="command-kpi-icon red">⚠</span>
             <span className="command-kpi-label">OPEN ALERTS</span>
@@ -302,10 +302,7 @@ function Dashboard() {
                 Monthly electricity consumption by distribution zone
               </p>
             </div>
-
-            <Link to="/enterprise/reports">
-              View reports →
-            </Link>
+            <Link to={APP_ROUTES.enterprise.reports}>View reports →</Link>
           </div>
 
           <div className="consumption-total">
@@ -650,10 +647,7 @@ function Dashboard() {
 
               <p>Latest meter and network notifications</p>
             </div>
-
-            <Link to="/enterprise/alerts">
-              View all →
-            </Link>
+            <Link to={APP_ROUTES.enterprise.alerts}>View all →</Link>
           </div>
 
           <div className="command-list">
@@ -711,10 +705,7 @@ function Dashboard() {
                 Distribution coverage and meter allocation
               </p>
             </div>
-
-            <Link to="/enterprise/zones">
-              View all →
-            </Link>
+            <Link to={APP_ROUTES.enterprise.zones}>View all →</Link>
           </div>
 
           <div className="command-list">
@@ -775,10 +766,7 @@ function Dashboard() {
               Latest recorded events from the audit log
             </p>
           </div>
-
-          <Link to="/enterprise/audit-logs">
-            View audit logs →
-          </Link>
+          <Link to={APP_ROUTES.enterprise.auditLogs}>View audit logs →</Link>
         </div>
 
         <div className="activity-table-wrap">

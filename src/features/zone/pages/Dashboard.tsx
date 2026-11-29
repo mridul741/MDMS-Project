@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Activity, ArrowDownRight, ArrowUpRight, Bell, ChevronRight, FileChartColumn, Gauge, MapPin, Plus, Zap } from "lucide-react";
 import { Link } from "react-router-dom";
+import { APP_ROUTES } from "../../../shared/routes/routePaths";
 import { DataTable, PageHeader, StatusBadge, UsageChart } from "../components/ZoneShared";
 import { getAlerts, getConsumption, getZoneStats } from "../services/zoneService";
 import type { ConsumptionPoint, PaginatedResponse, ZoneAlert, ZoneStats } from "../types/zone";
@@ -113,14 +114,14 @@ export default function Dashboard() {
       <section className="zone-quick-actions">
         <div><span className="zone-quick-icon"><Zap size={18} /></span><span><strong>Quick actions</strong><small>Keep your zone running smoothly.</small></span></div>
         <div className="zone-action-buttons">
-          <Link className="zone-button zone-button-outline" to="/zone/reports"><FileChartColumn size={17} /> Generate report</Link>
-          <Link className="zone-button" to="/zone/meters?add=true"><Plus size={17} /> Add meter</Link>
+          <Link className="zone-button zone-button-outline" to={APP_ROUTES.zone.reports}><FileChartColumn size={17} /> Generate report</Link>
+          <Link className="zone-button" to={`${APP_ROUTES.zone.meters}?add=true`}><Plus size={17} /> Add meter</Link>
         </div>
       </section>
       <section className="zone-panel">
         <div className="zone-panel-heading">
           <div className="zone-panel-title"><h2>Recent alerts</h2><span className="zone-count-badge">{alertResult?.items ?? 0} pending</span></div>
-          <Link className="zone-text-link" to="/zone/alerts">View all alerts <ChevronRight size={16} /></Link>
+          <Link className="zone-text-link" to={APP_ROUTES.zone.alerts}>View all alerts <ChevronRight size={16} /></Link>
         </div>
         <DataTable
           rows={alerts}
@@ -133,7 +134,7 @@ export default function Dashboard() {
           loading={loading}
           columns={[
             { label: "ALERT ID", render: (alert) => <span className="zone-id">{alert.id}</span> },
-            { label: "METER ID", render: (alert) => <Link className="zone-text-link" to={`/zone/meters/${alert.meterId}`}>{alert.meterId}</Link> },
+            { label: "METER ID", render: (alert) => <Link className="zone-text-link" to={APP_ROUTES.zone.meterDetails(alert.meterId)}>{alert.meterId}</Link> },
             { label: "DESCRIPTION", render: (alert) => <span className="zone-alert-description">{alert.type}</span> },
             { label: "SEVERITY", render: (alert) => <StatusBadge value={alert.severity} /> },
             { label: "DATE", render: (alert) => new Date(alert.createdAt).toLocaleDateString("en-GB", { day: "2-digit", month: "short" }) },

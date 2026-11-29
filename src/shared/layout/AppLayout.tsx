@@ -14,9 +14,11 @@ import {
   Sun,
   Zap,
 } from "lucide-react";
-import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { APP_NAVIGATION, type WorkspaceRole } from "./navigation";
 import { useAppTheme } from "../theme/useAppTheme";
+import { useAuth } from "../../features/auth/context/useAuth";
+import { APP_ROUTES, ROLE_DESTINATIONS } from "../routes/routePaths";
 import "./AppLayout.css";
 
 export default function AppLayout({ role }: { role: WorkspaceRole }) {
@@ -24,10 +26,37 @@ export default function AppLayout({ role }: { role: WorkspaceRole }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const { isDark, toggleTheme } = useAppTheme();
   const location = useLocation();
+  const navigate = useNavigate();
+  const { user, logout, switchRole } = useAuth();
   const configuration = APP_NAVIGATION[role];
+  const userName = user?.name ?? configuration.userName;
+  const initials = userName
+    .split(/\s+/)
+    .map((part) => part[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
   const currentPage = configuration.navigation.find(({ path }) =>
     location.pathname.startsWith(path),
   );
+
+  const handleRoleSwitch = (nextRole: string) => {
+    if (
+      nextRole !== "end-user" &&
+      nextRole !== "zone" &&
+      nextRole !== "enterprise"
+    ) {
+      return;
+    }
+
+    switchRole(nextRole);
+    window.location.assign(ROLE_DESTINATIONS[nextRole]);
+  };
+
+  const handleLogout = () => {
+    logout();
+    navigate(APP_ROUTES.auth.login, { replace: true });
+  };
 
   return (
     <div
@@ -125,19 +154,28 @@ export default function AppLayout({ role }: { role: WorkspaceRole }) {
             </NavLink>
             <details className="mdms-profile-menu">
               <summary>
-                <span className="mdms-avatar">{configuration.initials}</span>
+                <span className="mdms-avatar">{initials}</span>
                 <span className="mdms-profile-copy">
-                  <strong>{configuration.userName}</strong><small>{configuration.roleLabel}</small>
+                  <strong>{userName}</strong><small>{configuration.roleLabel}</small>
                 </span>
                 <ChevronDown size={14} />
               </summary>
               <div className="mdms-profile-dropdown">
-                <div><strong>{configuration.userName}</strong><small>{configuration.email}</small></div>
+                <div><strong>{userName}</strong><small>{user?.email ?? configuration.email}</small></div>
+                <label className="mdms-role-switcher">
+                  Temporary demo role
+                  <select
+                    aria-label="Switch demo role"
+                    value={user?.role ?? role}
+                    onChange={(event) => handleRoleSwitch(event.target.value)}
+                  >
+                    <option value="end-user">End-user</option>
+                    <option value="zone">Zone administrator</option>
+                    <option value="enterprise">Enterprise administrator</option>
+                  </select>
+                </label>
                 <NavLink to={configuration.settingsPath}><Settings size={15} /> Settings</NavLink>
-                <button
-                  type="button"
-                  onClick={() => window.alert("This read-only demo has no active session.")}
-                >
+                <button type="button" onClick={handleLogout}>
                   <LogOut size={15} /> Log out
                 </button>
               </div>

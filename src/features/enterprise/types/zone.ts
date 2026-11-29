@@ -1,16 +1,8 @@
 
-export type ZoneStatus = "Active" | "Inactive";
+import type { ZoneRecord } from "../../../shared/contracts/data";
 
-export interface Zone {
-  id: string;
-  name: string;
-  admin: string;
-  location: string;
-  pincode: string;
-  description: string;
-  meterCount: number;
-  status: ZoneStatus;
-}
+export type ZoneStatus = ZoneRecord["status"];
+export type Zone = ZoneRecord;
 
 export interface CreateZoneInput {
   name: string;

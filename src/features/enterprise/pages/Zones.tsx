@@ -1,7 +1,10 @@
 
-import { useEffect, useMemo, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
-import { getZones } from "../services/zoneService";
+import { ErrorState, LoadingState, PaginationControls } from "../../../shared/components/SharedComponents";
+import { useEnterprisePage } from "../hooks/useEnterprisePage";
+import { getZonesPage } from "../services/zoneService";
+import type { EnterpriseListQuery } from "../services/listQuery";
 import type {
   Zone,
   ZoneStatus,
@@ -9,11 +12,20 @@ import type {
 } from "../types/zone";
 
 function Zones() {
-  const [zones, setZones] = useState<Zone[]>([]);
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("All");
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [query, setQuery] = useState<EnterpriseListQuery>({
+    page: 1,
+    perPage: 10,
+    search: "",
+    filters: { status: "All" },
+    sort: "name",
+    order: "asc",
+  });
+  const {
+    items: zones,
+    result,
+    loading,
+    error,
+  } = useEnterprisePage(getZonesPage, query, "Unable to load zones. Check whether JSON Server is running.");
 
   // Add Zone form states
   const [showAddForm, setShowAddForm] = useState(false);
@@ -26,32 +38,6 @@ function Zones() {
     pincode: "",
     description: "",
   });
-
-  useEffect(() => {
-    getZones()
-      .then((response) => setZones(response.data))
-      .catch((err: unknown) => {
-        console.error(err);
-        setError(
-          "Unable to load zones. Check whether JSON Server is running."
-        );
-      })
-      .finally(() => setLoading(false));
-  }, []);
-
-  const filteredZones = useMemo(() => {
-    return zones.filter((zone) => {
-      const matchesSearch =
-        zone.name.toLowerCase().includes(search.toLowerCase()) ||
-        zone.id.toLowerCase().includes(search.toLowerCase()) ||
-        zone.admin.toLowerCase().includes(search.toLowerCase());
-
-      const matchesStatus =
-        statusFilter === "All" || zone.status === statusFilter;
-
-      return matchesSearch && matchesStatus;
-    });
-  }, [zones, search, statusFilter]);
 
   const handleStatusAction = (zone: Zone) => {
     const nextStatus: ZoneStatus =
@@ -91,6 +77,19 @@ function Zones() {
     });
   };
 
+  const setSort = (value: string) => {
+    const [sort, order] = value.split("|");
+    setQuery((current) => ({
+      ...current,
+      page: 1,
+      sort,
+      order: order === "desc" ? "desc" : "asc",
+    }));
+  };
+
+  if (loading) return <LoadingState label="Loading zones..." />;
+  if (error) return <ErrorState description={error} />;
+
   return (
     <div className="enterprise-dashboard">
       {/* Page Heading */}
@@ -102,7 +101,7 @@ function Zones() {
 
         <div className="zones-heading-actions">
           <span className="dashboard-date">
-            Total Zones: {zones.length}
+            Total Zones: {result?.items ?? 0}
           </span>
 
           <button
@@ -228,61 +227,71 @@ function Zones() {
         </section>
       )}
 
-      {/* Search and Status Filter */}
+      {/* Search, status filter, and server-side sort */}
       <section className="zones-toolbar">
         <input
           type="search"
           placeholder="Search by zone, ID or admin..."
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
+          value={query.search ?? ""}
+          onChange={(event) => setQuery((current) => ({
+            ...current,
+            page: 1,
+            search: event.target.value,
+          }))}
           aria-label="Search zones"
         />
 
         <select
-          value={statusFilter}
-          onChange={(event) => setStatusFilter(event.target.value)}
+          value={query.filters?.status ?? "All"}
+          onChange={(event) => setQuery((current) => ({
+            ...current,
+            page: 1,
+            filters: { ...current.filters, status: event.target.value },
+          }))}
           aria-label="Filter zones by status"
         >
           <option value="All">All Statuses</option>
           <option value="Active">Active</option>
           <option value="Inactive">Inactive</option>
         </select>
+        <select
+          value={`${query.sort}|${query.order}`}
+          onChange={(event) => setSort(event.target.value)}
+          aria-label="Sort zones"
+        >
+          <option value="name|asc">Name A to Z</option>
+          <option value="name|desc">Name Z to A</option>
+          <option value="status|asc">Status A to Z</option>
+          <option value="status|desc">Status Z to A</option>
+          <option value="admin|asc">Admin A to Z</option>
+          <option value="admin|desc">Admin Z to A</option>
+        </select>
       </section>
 
-      {/* Loading and Error States */}
-      {loading && <p>Loading zones...</p>}
-
-      {error && (
-        <p className="error-message" role="alert">
-          {error}
-        </p>
-      )}
-
       {/* Zones Table */}
-      {!loading && !error && (
-        <section className="zones-table-card">
-          <div className="zones-table-heading">
-            <h3>All Zones</h3>
-            <span>{filteredZones.length} results</span>
-          </div>
+      <section className="zones-table-card">
+        <div className="zones-table-heading">
+          <h3>All Zones</h3>
+          <span>{result?.items ?? 0} results</span>
+        </div>
 
-          <div className="table-scroll">
-            <table className="zones-table">
-              <thead>
-                <tr>
-                  <th>Zone ID</th>
-                  <th>Zone Name</th>
-                  <th>Zone Admin</th>
-                  <th>Location</th>
-                  <th>Meters</th>
-                  <th>Status</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
+        <div className="table-scroll">
+          <table className="zones-table">
+            <thead>
+              <tr>
+                <th>Zone ID</th>
+                <th>Zone Name</th>
+                <th>Zone Admin</th>
+                <th>Location</th>
+                <th>Meters</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
 
-              <tbody>
-                {filteredZones.map((zone) => (
-                  <tr key={zone.id}>
+            <tbody>
+              {zones.map((zone) => (
+                <tr key={zone.id}>
                     <td>{zone.id}</td>
                     <td>
                       <strong>{zone.name}</strong>
@@ -320,20 +329,30 @@ function Zones() {
                       </div>
                     </td>
                   </tr>
-                ))}
+              ))}
 
-                {filteredZones.length === 0 && (
-                  <tr>
-                    <td colSpan={7} className="empty-state">
-                      No zones match your search.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      )}
+              {zones.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="empty-state">
+                    No zones match your search.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+        {result && (
+          <PaginationControls
+            page={query.page}
+            pages={result.pages}
+            total={result.items}
+            perPage={query.perPage}
+            itemLabel="zones"
+            onPageChange={(page) => setQuery((current) => ({ ...current, page }))}
+            onPerPageChange={(perPage) => setQuery((current) => ({ ...current, page: 1, perPage }))}
+          />
+        )}
+      </section>
     </div>
   );
 }

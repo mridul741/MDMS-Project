@@ -11,8 +11,8 @@ import {
   WalletCards,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-
-export type WorkspaceRole = "end-user" | "zone" | "enterprise";
+import { APP_ROUTES, type WorkspaceRole } from "../routes/routePaths";
+export type { WorkspaceRole } from "../routes/routePaths";
 
 interface NavigationItem {
   label: string;
@@ -40,15 +40,15 @@ export const APP_NAVIGATION: Record<WorkspaceRole, LayoutConfiguration> = {
     initials: "AR",
     userName: "Ananya Rao",
     email: "ananya.rao@mdms.in",
-    homePath: "/user/dashboard",
-    settingsPath: "/user/profile",
-    notificationsPath: "/user/notifications",
+    homePath: APP_ROUTES.user.dashboard,
+    settingsPath: APP_ROUTES.user.profile,
+    notificationsPath: APP_ROUTES.user.notifications,
     navigation: [
-      { label: "Dashboard", path: "/user/dashboard", icon: LayoutDashboard },
-      { label: "Bills & payments", path: "/user/bills", icon: WalletCards },
-      { label: "Meter readings", path: "/user/readings", icon: Gauge },
-      { label: "Notifications", path: "/user/notifications", icon: Bell },
-      { label: "Profile", path: "/user/profile", icon: UserRound },
+      { label: "Dashboard", path: APP_ROUTES.user.dashboard, icon: LayoutDashboard },
+      { label: "Bills & payments", path: APP_ROUTES.user.bills, icon: WalletCards },
+      { label: "Meter readings", path: APP_ROUTES.user.readings, icon: Gauge },
+      { label: "Notifications", path: APP_ROUTES.user.notifications, icon: Bell },
+      { label: "Profile", path: APP_ROUTES.user.profile, icon: UserRound },
     ],
   },
   zone: {
@@ -57,16 +57,16 @@ export const APP_NAVIGATION: Record<WorkspaceRole, LayoutConfiguration> = {
     initials: "RS",
     userName: "Rahul Sharma",
     email: "rahul.sharma@mdms.in",
-    homePath: "/zone/dashboard",
-    settingsPath: "/zone/settings",
-    notificationsPath: "/zone/alerts",
+    homePath: APP_ROUTES.zone.dashboard,
+    settingsPath: APP_ROUTES.zone.settings,
+    notificationsPath: APP_ROUTES.zone.alerts,
     navigation: [
-      { label: "Dashboard", path: "/zone/dashboard", icon: LayoutDashboard },
-      { label: "Meter Management", path: "/zone/meters", icon: Gauge },
-      { label: "User Management", path: "/zone/users", icon: UserRound },
-      { label: "Reports & Analytics", path: "/zone/reports", icon: ChartNoAxesCombined },
-      { label: "Alerts", path: "/zone/alerts", icon: Bell, badge: "18" },
-      { label: "Settings", path: "/zone/settings", icon: Settings },
+      { label: "Dashboard", path: APP_ROUTES.zone.dashboard, icon: LayoutDashboard },
+      { label: "Meter Management", path: APP_ROUTES.zone.meters, icon: Gauge },
+      { label: "User Management", path: APP_ROUTES.zone.users, icon: UserRound },
+      { label: "Reports & Analytics", path: APP_ROUTES.zone.reports, icon: ChartNoAxesCombined },
+      { label: "Alerts", path: APP_ROUTES.zone.alerts, icon: Bell, badge: "18" },
+      { label: "Settings", path: APP_ROUTES.zone.settings, icon: Settings },
     ],
   },
   enterprise: {
@@ -75,18 +75,18 @@ export const APP_NAVIGATION: Record<WorkspaceRole, LayoutConfiguration> = {
     initials: "EA",
     userName: "Enterprise Admin",
     email: "admin@mdms.in",
-    homePath: "/enterprise/dashboard",
-    settingsPath: "/enterprise/settings",
-    notificationsPath: "/enterprise/alerts",
+    homePath: APP_ROUTES.enterprise.dashboard,
+    settingsPath: APP_ROUTES.enterprise.settings,
+    notificationsPath: APP_ROUTES.enterprise.alerts,
     navigation: [
-      { label: "Dashboard", path: "/enterprise/dashboard", icon: LayoutDashboard },
-      { label: "Zones", path: "/enterprise/zones", icon: MapPin },
-      { label: "Meters", path: "/enterprise/meters", icon: Gauge },
-      { label: "Users & roles", path: "/enterprise/users", icon: Users },
-      { label: "Reports", path: "/enterprise/reports", icon: ChartNoAxesCombined },
-      { label: "Alerts", path: "/enterprise/alerts", icon: Bell },
-      { label: "Audit logs", path: "/enterprise/audit-logs", icon: ClipboardList },
-      { label: "Settings", path: "/enterprise/settings", icon: Settings },
+      { label: "Dashboard", path: APP_ROUTES.enterprise.dashboard, icon: LayoutDashboard },
+      { label: "Zones", path: APP_ROUTES.enterprise.zones, icon: MapPin },
+      { label: "Meters", path: APP_ROUTES.enterprise.meters, icon: Gauge },
+      { label: "Users & roles", path: APP_ROUTES.enterprise.users, icon: Users },
+      { label: "Reports", path: APP_ROUTES.enterprise.reports, icon: ChartNoAxesCombined },
+      { label: "Alerts", path: APP_ROUTES.enterprise.alerts, icon: Bell },
+      { label: "Audit logs", path: APP_ROUTES.enterprise.auditLogs, icon: ClipboardList },
+      { label: "Settings", path: APP_ROUTES.enterprise.settings, icon: Settings },
     ],
   },
 };
