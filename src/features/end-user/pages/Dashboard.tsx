@@ -1,6 +1,7 @@
 
 import "./Dashboard.css";
 import { useNavigate } from "react-router-dom";
+import { APP_ROUTES } from "../../../shared/routes/routePaths";
 
 const stats = [
   {
@@ -68,19 +69,19 @@ function Dashboard() {
           <p>Access your account services</p>
 
           <div className="quick-actions">
-            <button type="button" onClick={() => navigate("/user/bills/1")}>
+            <button type="button" onClick={() => navigate(APP_ROUTES.user.billDetails("BILL00001"))}>
               Pay Bill <span>→</span>
             </button>
 
-            <button type="button" onClick={() => navigate("/user/bills")}>
+            <button type="button" onClick={() => navigate(APP_ROUTES.user.bills)}>
               View Bill History <span>→</span>
             </button>
 
-            <button type="button" onClick={() => navigate("/user/meter-data")}>
+            <button type="button" onClick={() => navigate(APP_ROUTES.user.readings)}>
               View Detailed Usage <span>→</span>
             </button>
 
-            <button type="button" onClick={() => navigate("/user/alerts")}>
+            <button type="button" onClick={() => navigate(APP_ROUTES.user.notifications)}>
               Manage Notifications <span>→</span>
             </button>
           </div>

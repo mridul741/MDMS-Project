@@ -1,7 +1,3 @@
-export interface ZoneAdmin {
-  id: string;
-  name: string;
-  email: string;
-  zoneId: string;
-  status: "Active" | "Inactive";
-}
+import type { ZoneAdminRecord } from "../../../shared/contracts/data";
+
+export type ZoneAdmin = ZoneAdminRecord;

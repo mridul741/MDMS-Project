@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft, Gauge, MapPin } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
+import { APP_ROUTES } from "../../../shared/routes/routePaths";
 import { DataTable, PageHeader, StatusBadge, UsageChart } from "../components/ZoneShared";
 import { getMeter, getMeterReadings } from "../services/zoneService";
 import type { MeterReading, PaginatedResponse, ZoneMeter } from "../types/zone";
@@ -33,7 +34,7 @@ export default function MeterDetails() {
 
   return (
     <>
-      <Link to="/zone/meters" className="zone-back-link"><ArrowLeft size={16} /> Back to meter management</Link>
+      <Link to={APP_ROUTES.zone.meters} className="zone-back-link"><ArrowLeft size={16} /> Back to meter management</Link>
       {error && <p className="zone-error" role="alert">{error}</p>}
       {loading && <div className="zone-page-loading">Loading meter details…</div>}
       {!loading && !error && !meter && <p className="zone-error" role="alert">Meter not found.</p>}

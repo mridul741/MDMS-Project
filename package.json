@@ -9,7 +9,8 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "server": "json-server db.json --port 3000",
-    "seed:zone": "node scripts/seed-zone-data.mjs"
+    "seed:zone": "node scripts/seed-zone-data.mjs",
+    "validate:data": "node scripts/validate-phase1-data.mjs"
   },
   "dependencies": {
     "axios": "^1.21.1",

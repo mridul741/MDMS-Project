@@ -1,15 +1,16 @@
 
 import { NavLink } from "react-router-dom";
+import { APP_ROUTES } from "../../../shared/routes/routePaths";
 
 const navigationItems = [
-  { label: "Dashboard", path: "/enterprise/dashboard", icon: "▦" },
-  { label: "Zones", path: "/enterprise/zones", icon: "⌖" },
-  { label: "Meters", path: "/enterprise/meters", icon: "▤" },
-  { label: "Users", path: "/enterprise/users", icon: "♙" },
-  { label: "Reports", path: "/enterprise/reports", icon: "▥" },
-  { label: "Alerts", path: "/enterprise/alerts", icon: "⚠" },
-  { label: "Audit Logs", path: "/enterprise/audit-logs", icon: "☷" },
-  { label: "Settings", path: "/enterprise/settings", icon: "⚙" },
+  { label: "Dashboard", path: APP_ROUTES.enterprise.dashboard, icon: "▦" },
+  { label: "Zones", path: APP_ROUTES.enterprise.zones, icon: "⌖" },
+  { label: "Meters", path: APP_ROUTES.enterprise.meters, icon: "▤" },
+  { label: "Users", path: APP_ROUTES.enterprise.users, icon: "♙" },
+  { label: "Reports", path: APP_ROUTES.enterprise.reports, icon: "▥" },
+  { label: "Alerts", path: APP_ROUTES.enterprise.alerts, icon: "⚠" },
+  { label: "Audit Logs", path: APP_ROUTES.enterprise.auditLogs, icon: "☷" },
+  { label: "Settings", path: APP_ROUTES.enterprise.settings, icon: "⚙" },
 ];
 
 function Sidebar() {

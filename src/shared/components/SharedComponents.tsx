@@ -22,13 +22,18 @@ export function PageHeading({
         {description && <p>{description}</p>}
       </div>
       {actions && (
-        <div className={`mdms-page-heading-actions ${actionsClassName}`.trim()}>{actions}</div>
+        <div className={`mdms-page-heading-actions ${actionsClassName}`.trim()}>
+          {actions}
+        </div>
       )}
     </header>
   );
 }
 
-export function StatusBadge({ value, className = "mdms-status" }: {
+export function StatusBadge({
+  value,
+  className = "mdms-status",
+}: {
   value: string;
   className?: string;
 }) {
@@ -43,7 +48,12 @@ export function StatusBadge({ value, className = "mdms-status" }: {
             ? "info"
             : "muted";
 
-  return <span className={`${className} ${className}-${tone}`}><i />{value}</span>;
+  return (
+    <span className={`${className} ${className}-${tone}`}>
+      <i />
+      {value}
+    </span>
+  );
 }
 
 export function SearchField({
@@ -67,7 +77,11 @@ export function SearchField({
         onChange={(event) => onChange(event.target.value)}
       />
       {value && (
-        <button type="button" aria-label="Clear search" onClick={() => onChange("")}>
+        <button
+          type="button"
+          aria-label="Clear search"
+          onClick={() => onChange("")}
+        >
           <X size={14} />
         </button>
       )}
@@ -104,13 +118,23 @@ export function Modal({
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <section aria-labelledby={titleId} aria-modal="true" className={className} role="dialog">
+      <section
+        aria-labelledby={titleId}
+        aria-modal="true"
+        className={className}
+        role="dialog"
+      >
         <header>
           <div>
             <h2 id={titleId}>{title}</h2>
             <p>{description}</p>
           </div>
-          <button type="button" className={closeButtonClassName} aria-label="Close dialog" onClick={onClose}>
+          <button
+            type="button"
+            className={closeButtonClassName}
+            aria-label="Close dialog"
+            onClick={onClose}
+          >
             <X size={18} />
           </button>
         </header>
@@ -162,7 +186,11 @@ export function MetricCard({
     <article className="mdms-metric-card">
       <div className="mdms-metric-card-heading">
         <span>{label}</span>
-        {icon && <span className="mdms-metric-card-icon" aria-hidden="true">{icon}</span>}
+        {icon && (
+          <span className="mdms-metric-card-icon" aria-hidden="true">
+            {icon}
+          </span>
+        )}
       </div>
       <strong>{value}</strong>
       {detail && <div className="mdms-metric-card-detail">{detail}</div>}
@@ -190,5 +218,9 @@ export function EmptyState({
 }
 
 export function LoadingState({ label = "Loading…" }: { label?: string }) {
-  return <div className="mdms-loading-state" role="status">{label}</div>;
+  return (
+    <div className="mdms-loading-state" role="status">
+      {label}
+    </div>
+  );
 }

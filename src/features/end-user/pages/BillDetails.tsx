@@ -1,6 +1,7 @@
 
 import "./BillDetails.css";
 import { useNavigate, useParams } from "react-router-dom";
+import { APP_ROUTES } from "../../../shared/routes/routePaths";
 
 type Bill = {
   id: number;
@@ -66,7 +67,7 @@ function BillDetails() {
     return (
       <div className="bill-details-page">
         <h2>Bill not found</h2>
-        <button onClick={() => navigate("/user/bills")}>
+        <button onClick={() => navigate(APP_ROUTES.user.bills)}>
           Back to Bills
         </button>
       </div>
@@ -77,7 +78,7 @@ function BillDetails() {
     <div className="bill-details-page">
       <button
         className="bill-back-button"
-        onClick={() => navigate("/user/bills")}
+        onClick={() => navigate(APP_ROUTES.user.bills)}
       >
         ← Back to Bills
       </button>

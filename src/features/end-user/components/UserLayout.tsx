@@ -1,5 +1,6 @@
 
 import { NavLink, Outlet } from "react-router-dom";
+import { APP_ROUTES } from "../../../shared/routes/routePaths";
 import "./UserLayout.css";
 
 function UserLayout() {
@@ -9,11 +10,11 @@ function UserLayout() {
         <h2>MDMS</h2>
 
         <nav className="user-navigation">
-          <NavLink to="/user/dashboard">Dashboard</NavLink>
-          <NavLink to="/user/bills">Bills</NavLink>
-          <NavLink to="/user/meter-data">Meter Data</NavLink>
-          <NavLink to="/user/alerts">Alerts</NavLink>
-          <NavLink to="/profile">Profile</NavLink>
+          <NavLink to={APP_ROUTES.user.dashboard}>Dashboard</NavLink>
+          <NavLink to={APP_ROUTES.user.bills}>Bills</NavLink>
+          <NavLink to={APP_ROUTES.user.readings}>Meter Data</NavLink>
+          <NavLink to={APP_ROUTES.user.notifications}>Alerts</NavLink>
+          <NavLink to={APP_ROUTES.user.profile}>Profile</NavLink>
         </nav>
       </header>
 
