@@ -69,13 +69,17 @@ for (const user of users.slice(1)) {
 const meterReadings = meters.flatMap((meter, meterIndex) =>
   Array.from({ length: 7 }, (_, readingIndex) => {
     const day = 24 - readingIndex;
-    const consumption = Number((5.2 + ((meterIndex * 7 + readingIndex * 3) % 46) / 10).toFixed(1));
+    const consumption = Number(
+      (5.2 + ((meterIndex * 7 + readingIndex * 3) % 46) / 10).toFixed(1),
+    );
     return {
       id: `${meter.id}-2026-11-${String(day).padStart(2, "0")}`,
       meterId: meter.id,
       zoneId,
       date: `2026-11-${String(day).padStart(2, "0")}`,
-      reading: Number((meter.lastReading - readingIndex * consumption).toFixed(1)),
+      reading: Number(
+        (meter.lastReading - readingIndex * consumption).toFixed(1),
+      ),
       consumption,
       note: readingIndex === 0 ? "Scheduled smart reading" : "Regular reading",
     };
@@ -91,11 +95,12 @@ const alerts = Array.from({ length: 20 }, (_, index) => {
     "Low consumption detected",
     "Meter inactive for extended period",
   ];
-  const severity = index % 5 === 0 || index % 5 === 1
-    ? "Critical"
-    : index % 5 === 3
-      ? "Low"
-      : "Warning";
+  const severity =
+    index % 5 === 0 || index % 5 === 1
+      ? "Critical"
+      : index % 5 === 3
+        ? "Low"
+        : "Warning";
   return {
     id: `ALT-${2048 - index}`,
     meterId: meter.id,
@@ -173,12 +178,25 @@ database.zoneStats = [
     averageUsage: 185,
     previousAverageUsage: 194,
     pendingAlerts: alerts.filter((alert) => alert.status === "Pending").length,
-    criticalAlerts: alerts.filter((alert) => alert.severity === "Critical" && alert.status === "Pending").length,
-    warningAlerts: alerts.filter((alert) => alert.severity === "Warning" && alert.status === "Pending").length,
-    lowAlerts: alerts.filter((alert) => alert.severity === "Low" && alert.status === "Pending").length,
-    resolvedAlerts: alerts.filter((alert) => alert.status === "Resolved").length,
+    criticalAlerts: alerts.filter(
+      (alert) => alert.severity === "Critical" && alert.status === "Pending",
+    ).length,
+    warningAlerts: alerts.filter(
+      (alert) => alert.severity === "Warning" && alert.status === "Pending",
+    ).length,
+    lowAlerts: alerts.filter(
+      (alert) => alert.severity === "Low" && alert.status === "Pending",
+    ).length,
+    resolvedAlerts: alerts.filter((alert) => alert.status === "Resolved")
+      .length,
     customerCount: customers.length,
-    connectivity: Number(((meters.filter((meter) => meter.status === "Active").length / meters.length) * 100).toFixed(1)),
+    connectivity: Number(
+      (
+        (meters.filter((meter) => meter.status === "Active").length /
+          meters.length) *
+        100
+      ).toFixed(1),
+    ),
   },
 ];
 database.zoneSettings = [
@@ -194,4 +212,6 @@ database.zoneSettings = [
 ];
 
 writeFileSync(databasePath, `${JSON.stringify(database, null, 2)}\n`);
-console.log(`Seeded ${users.length} users, ${meters.length} meters, ${meterReadings.length} readings and ${alerts.length} alerts for ${zoneName}.`);
+console.log(
+  `Seeded ${users.length} users, ${meters.length} meters, ${meterReadings.length} readings and ${alerts.length} alerts for ${zoneName}.`,
+);

@@ -1,9 +1,4 @@
-export type RecordStatus = "Active" | "Inactive";
+import type { EndUserRecord } from "../../../shared/contracts/data";
 
-export interface EndUser {
-  id: string;
-  name: string;
-  email: string;
-  zoneId: string;
-  status: RecordStatus;
-}
+export type RecordStatus = EndUserRecord["status"];
+export type EndUser = EndUserRecord;

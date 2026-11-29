@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { APP_ROUTES } from "../../../shared/routes/routePaths";
 
 import { getZoneById } from "../services/zoneService";
 import { getEndUsersByZone } from "../services/endUserService";
@@ -73,7 +74,7 @@ function ZoneDetails() {
     return (
       <div className="zone-details-error">
         <p>Zone ID is missing.</p>
-        <Link to="/enterprise/zones">Back to Zones</Link>
+        <Link to={APP_ROUTES.enterprise.zones}>Back to Zones</Link>
       </div>
     );
   }
@@ -86,7 +87,7 @@ function ZoneDetails() {
     return (
       <div className="zone-details-error">
         <p>{error || "Zone not found."}</p>
-        <Link to="/enterprise/zones">Back to Zones</Link>
+        <Link to={APP_ROUTES.enterprise.zones}>Back to Zones</Link>
       </div>
     );
   }
@@ -95,7 +96,7 @@ function ZoneDetails() {
     <div className="enterprise-dashboard">
       {/* Breadcrumb */}
       <div className="zone-details-breadcrumb">
-        <Link to="/enterprise/zones">Zones</Link>
+        <Link to={APP_ROUTES.enterprise.zones}>Zones</Link>
         <span>/</span>
         <span>{zone.name}</span>
       </div>
@@ -290,7 +291,7 @@ function ZoneDetails() {
         )}
       </section>
 
-      <Link className="back-to-zones" to="/enterprise/zones">
+      <Link className="back-to-zones" to={APP_ROUTES.enterprise.zones}>
         ← Back to All Zones
       </Link>
     </div>
