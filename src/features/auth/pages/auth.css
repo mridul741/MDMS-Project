@@ -1,0 +1,248 @@
+.mdms-auth-page {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 28px 16px;
+  color: #202b3c;
+  background: linear-gradient(135deg, #edf2ff, #f5f7fb);
+  font-family: Inter, system-ui, sans-serif;
+}
+
+.mdms-auth-card {
+  width: min(100%, 440px);
+  padding: 34px;
+  border: 1px solid #e5e9f0;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 15px 45px #1f325a1a;
+}
+
+.mdms-auth-brand {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  margin-bottom: 30px;
+  text-align: center;
+}
+
+.mdms-auth-brand > span {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 5px;
+  border-radius: 14px;
+  color: #fff;
+  background: #4268d5;
+}
+
+.mdms-auth-brand strong {
+  color: #243b70;
+  font-size: 24px;
+}
+
+.mdms-auth-brand small,
+.mdms-auth-heading p,
+.mdms-auth-footer {
+  color: #788397;
+  font-size: 12px;
+}
+
+.mdms-auth-heading {
+  margin-bottom: 22px;
+}
+
+.mdms-auth-heading h1 {
+  margin: 0 0 6px;
+  font-size: 23px;
+}
+
+.mdms-auth-heading p {
+  margin: 0;
+}
+
+.mdms-auth-form {
+  display: grid;
+  gap: 16px;
+}
+
+.mdms-auth-form label {
+  display: grid;
+  gap: 7px;
+  color: #344054;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.mdms-auth-form input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid #dce2ec;
+  border-radius: 8px;
+  color: #202b3c;
+  background: #fff;
+  font: inherit;
+}
+
+.mdms-auth-form input:focus {
+  border-color: #4268d5;
+  outline: 3px solid #4268d51f;
+}
+
+.mdms-auth-form-links {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: -7px;
+}
+
+.mdms-auth-form a,
+.mdms-auth-back-link {
+  color: #3155bd;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.mdms-auth-form a:hover,
+.mdms-auth-back-link:hover {
+  text-decoration: underline;
+}
+
+.mdms-auth-submit {
+  min-height: 45px;
+  border: 0;
+  border-radius: 8px;
+  color: #fff;
+  background: #4268d5;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.mdms-auth-submit:hover {
+  background: #3155bd;
+}
+
+.mdms-auth-error,
+.mdms-auth-success {
+  margin: 0;
+  font-size: 12px;
+}
+
+.mdms-auth-error {
+  color: #b42318;
+}
+
+.mdms-auth-success {
+  color: #16794a;
+}
+
+.mdms-auth-reset-link {
+  display: inline-flex;
+  width: fit-content;
+}
+
+.mdms-auth-role-list {
+  display: grid;
+  gap: 10px;
+}
+
+.mdms-auth-role-section {
+  display: grid;
+  gap: 10px;
+  margin-top: 24px;
+  padding-top: 18px;
+  border-top: 1px solid #e8ecf3;
+}
+
+.mdms-auth-role-section > p {
+  margin: 0;
+  color: #788397;
+  font-size: 12px;
+}
+
+.mdms-auth-role {
+  min-height: 66px;
+  padding: 12px 14px;
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) 18px;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid #dce2ec;
+  border-radius: 9px;
+  color: #4268d5;
+  background: #fff;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+}
+
+.mdms-auth-role:hover:not(:disabled) {
+  border-color: #4268d5;
+  background: #f7f9ff;
+  transform: translateY(-1px);
+}
+
+.mdms-auth-role:focus-visible {
+  outline: 3px solid #4268d533;
+  outline-offset: 2px;
+}
+
+.mdms-auth-role[aria-disabled="true"] {
+  cursor: wait;
+  opacity: 0.65;
+  pointer-events: none;
+}
+
+.mdms-auth-role span {
+  display: grid;
+  gap: 3px;
+}
+
+.mdms-auth-role strong {
+  color: #243b70;
+  font-size: 13px;
+}
+
+.mdms-auth-role small {
+  color: #788397;
+  font-size: 11px;
+}
+
+.mdms-auth-back-link {
+  display: inline-block;
+  margin-top: 18px;
+}
+
+.mdms-auth-footer {
+  margin-top: 27px;
+  text-align: center;
+}
+
+.mdms-role-switcher {
+  display: grid;
+  gap: 5px;
+  padding: 8px 10px;
+  color: var(--zone-muted);
+  font-size: 10px;
+}
+
+.mdms-role-switcher select {
+  width: 100%;
+  min-height: 32px;
+  padding: 5px 8px;
+  border: 1px solid var(--zone-border);
+  border-radius: 6px;
+  color: var(--zone-text);
+  background: var(--zone-card);
+  font: inherit;
+}
+
+@media (max-width: 480px) {
+  .mdms-auth-card {
+    padding: 27px 22px;
+  }
+}
