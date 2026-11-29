@@ -2,6 +2,13 @@
 import { useEffect, useState } from "react";
 import { getEnterpriseSettings } from "../services/settingsService";
 import type { EnterpriseSettings } from "../types/enterpriseSettings";
+import {
+  Bell,
+  Database,
+  Globe2,
+  Settings as SettingsIcon,
+  ShieldCheck,
+} from "lucide-react";
 
 // Reusable status component - declared outside Settings
 function Status({ enabled }: { enabled: boolean }) {
@@ -66,23 +73,15 @@ function Settings() {
           </p>
         </div>
 
-        <div className="settings-hero-icon">⚙</div>
-      </section>
-
-      <div className="settings-notice">
-        <span className="settings-notice-icon">ⓘ</span>
-        <div>
-          <strong>Read-only configuration</strong>
-          <p>
-            These are demonstration settings for Phase 1. Configuration
-            changes are not available in this release.
-          </p>
+        <div className="settings-hero-icon">
+          <SettingsIcon size={28} aria-hidden="true" />
         </div>
-      </div>
-
+      </section>
       <section className="settings-section">
         <div className="settings-section-heading">
-          <span className="settings-section-icon">▤</span>
+          <span className="settings-section-icon">
+            <Database size={20} aria-hidden="true" />
+          </span>
           <div>
             <h3>Data Retention</h3>
             <p>Review how long different categories of records are retained.</p>
@@ -112,7 +111,9 @@ function Settings() {
 
       <section className="settings-section">
         <div className="settings-section-heading">
-          <span className="settings-section-icon">♙</span>
+          <span className="settings-section-icon">
+            <ShieldCheck size={20} aria-hidden="true" />
+          </span>
           <div>
             <h3>Security Policies</h3>
             <p>Review enterprise security-related configuration.</p>
@@ -150,7 +151,9 @@ function Settings() {
 
       <section className="settings-section">
         <div className="settings-section-heading">
-          <span className="settings-section-icon">◎</span>
+          <span className="settings-section-icon">
+            <Globe2 size={20} aria-hidden="true" />
+          </span>
           <div>
             <h3>Localisation</h3>
             <p>Regional preferences used across the enterprise portal.</p>
@@ -186,7 +189,9 @@ function Settings() {
 
       <section className="settings-section">
         <div className="settings-section-heading">
-          <span className="settings-section-icon">♧</span>
+          <span className="settings-section-icon">
+            <Bell size={20} aria-hidden="true" />
+          </span>
           <div>
             <h3>Notification Preferences</h3>
             <p>Review the default notification configuration.</p>
