@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "server": "json-server db.json --port 3000",
+    "test:auth": "node --test scripts/auth-service.test.mjs",
     "seed:zone": "node scripts/seed-zone-data.mjs",
     "validate:data": "node scripts/validate-phase1-data.mjs"
   },

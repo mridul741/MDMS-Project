@@ -2,6 +2,13 @@
 import { Suspense, type ReactNode } from "react";
 import { createBrowserRouter, Navigate } from "react-router-dom";
 
+// Authentication
+import Login from "../features/auth/pages/Login";
+import ForgotPassword from "../features/auth/pages/ForgotPassword";
+import ResetPassword from "../features/auth/pages/ResetPassword";
+import RequireRole from "../features/auth/components/RequireRole";
+import HomeRedirect from "../features/auth/components/HomeRedirect";
+
 // End-user pages
 import Dashboard from "../features/end-user/pages/Dashboard";
 import Bills from "../features/end-user/pages/Bills";
@@ -49,7 +56,22 @@ function lazyElement(element: ReactNode) {
 export const router = createBrowserRouter([
   {
     path: APP_ROUTES.home,
-    element: <Navigate to={ROLE_DESTINATIONS["end-user"]} replace />,
+    element: <HomeRedirect />,
+    errorElement: <RouteErrorBoundary />,
+  },
+  {
+    path: APP_ROUTES.auth.login,
+    element: <Login />,
+    errorElement: <RouteErrorBoundary />,
+  },
+  {
+    path: APP_ROUTES.auth.forgotPassword,
+    element: <ForgotPassword />,
+    errorElement: <RouteErrorBoundary />,
+  },
+  {
+    path: APP_ROUTES.auth.resetPasswordPattern,
+    element: <ResetPassword />,
     errorElement: <RouteErrorBoundary />,
   },
   {
@@ -65,108 +87,75 @@ export const router = createBrowserRouter([
 
   // End-user routes
   {
-    path: APP_ROUTES.home,
-    element: <AppLayout role="end-user" />,
-    errorElement: <RouteErrorBoundary />,
+    element: <RequireRole role="end-user" />,
     children: [
-      { path: APP_ROUTES.user.dashboard, element: <Dashboard /> },
-      { path: APP_ROUTES.user.bills, element: <Bills /> },
-      { path: APP_ROUTES.user.billDetailsPattern, element: <BillDetails /> },
-      { path: APP_ROUTES.user.readings, element: <MeterData /> },
-      { path: APP_ROUTES.user.legacyMeterData, element: <Navigate to={APP_ROUTES.user.readings} replace /> },
-      { path: APP_ROUTES.user.notifications, element: <UserAlerts /> },
-      { path: APP_ROUTES.user.legacyAlerts, element: <Navigate to={APP_ROUTES.user.notifications} replace /> },
-      { path: APP_ROUTES.user.profile, element: <Profile /> },
-      { path: APP_ROUTES.user.legacyProfile, element: <Navigate to={APP_ROUTES.user.profile} replace /> },
+      {
+        path: APP_ROUTES.home,
+        element: <AppLayout role="end-user" />,
+        errorElement: <RouteErrorBoundary />,
+        children: [
+          { path: "user/dashboard", element: <Dashboard /> },
+          { path: "user/bills", element: <Bills /> },
+          { path: "user/bills/:billId", element: <BillDetails /> },
+          { path: "user/readings", element: <MeterData /> },
+          { path: "user/meter-data", element: <Navigate to={APP_ROUTES.user.readings} replace /> },
+          { path: "user/notifications", element: <UserAlerts /> },
+          { path: "user/alerts", element: <Navigate to={APP_ROUTES.user.notifications} replace /> },
+          { path: "user/profile", element: <Profile /> },
+          { path: "profile", element: <Navigate to={APP_ROUTES.user.profile} replace /> },
+        ],
+      },
     ],
   },
 
   // Zone Admin routes
   {
-    path: APP_ROUTES.zone.root,
-    element: <AppLayout role="zone" />,
-    errorElement: <RouteErrorBoundary />,
+    element: <RequireRole role="zone" />,
     children: [
       {
-        index: true,
-        element: <Navigate to={ROLE_DESTINATIONS.zone} replace />,
-      },
-      {
-        path: APP_ROUTES.zone.dashboard,
-        element: lazyElement(<ZoneDashboard />),
-      },
-      {
-        path: APP_ROUTES.zone.meters,
-        element: lazyElement(<MeterManagement />),
-      },
-      {
-        path: APP_ROUTES.zone.meterDetailsPattern,
-        element: lazyElement(<MeterDetails />),
-      },
-      {
-        path: APP_ROUTES.zone.users,
-        element: lazyElement(<UserManagement />),
-      },
-      {
-        path: APP_ROUTES.zone.reports,
-        element: lazyElement(<ZoneReports />),
-      },
-      {
-        path: APP_ROUTES.zone.alerts,
-        element: lazyElement(<ZoneAlerts />),
-      },
-      {
-        path: APP_ROUTES.zone.settings,
-        element: lazyElement(<ZoneSettings />),
+        path: APP_ROUTES.zone.root,
+        element: <AppLayout role="zone" />,
+        errorElement: <RouteErrorBoundary />,
+        children: [
+          {
+            index: true,
+            element: <Navigate to={ROLE_DESTINATIONS.zone} replace />,
+          },
+          { path: "dashboard", element: lazyElement(<ZoneDashboard />) },
+          { path: "meters", element: lazyElement(<MeterManagement />) },
+          { path: "meters/:meterId", element: lazyElement(<MeterDetails />) },
+          { path: "users", element: lazyElement(<UserManagement />) },
+          { path: "reports", element: lazyElement(<ZoneReports />) },
+          { path: "alerts", element: lazyElement(<ZoneAlerts />) },
+          { path: "settings", element: lazyElement(<ZoneSettings />) },
+        ],
       },
     ],
   },
 
   // Enterprise routes
   {
-    path: APP_ROUTES.enterprise.root,
-    element: <AppLayout role="enterprise" />,
-    errorElement: <RouteErrorBoundary />,
+    element: <RequireRole role="enterprise" />,
     children: [
       {
-        index: true,
-        element: <Navigate to={ROLE_DESTINATIONS.enterprise} replace />,
-      },
-      {
-        path: APP_ROUTES.enterprise.dashboard,
-        element: <EnterpriseDashboard />,
-      },
-      {
-        path: APP_ROUTES.enterprise.zones,
-        element: <Zones />,
-      },
-      {
-        path: APP_ROUTES.enterprise.zoneDetailsPattern,
-        element: <ZoneDetails />,
-      },
-      {
-        path: APP_ROUTES.enterprise.users,
-        element: <Users />,
-      },
-      {
-        path: APP_ROUTES.enterprise.meters,
-        element: <Meters />,
-      },
-      {
-        path: APP_ROUTES.enterprise.reports,
-        element: <Reports />,
-      },
-      {
-        path: APP_ROUTES.enterprise.alerts,
-        element: <Alerts />,
-      },
-      {
-        path: APP_ROUTES.enterprise.auditLogs,
-        element: <AuditLogs />,
-      },
-      {
-        path: APP_ROUTES.enterprise.settings,
-        element: <Settings />,
+        path: APP_ROUTES.enterprise.root,
+        element: <AppLayout role="enterprise" />,
+        errorElement: <RouteErrorBoundary />,
+        children: [
+          {
+            index: true,
+            element: <Navigate to={ROLE_DESTINATIONS.enterprise} replace />,
+          },
+          { path: "dashboard", element: <EnterpriseDashboard /> },
+          { path: "zones", element: <Zones /> },
+          { path: "zones/:zoneId", element: <ZoneDetails /> },
+          { path: "users", element: <Users /> },
+          { path: "meters", element: <Meters /> },
+          { path: "reports", element: <Reports /> },
+          { path: "alerts", element: <Alerts /> },
+          { path: "audit-logs", element: <AuditLogs /> },
+          { path: "settings", element: <Settings /> },
+        ],
       },
     ],
   },
