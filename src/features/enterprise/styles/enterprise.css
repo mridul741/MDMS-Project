@@ -2438,3 +2438,1029 @@
     padding: 15px;
   }
 }
+
+/* =========================================
+   ENTERPRISE ANALYTICS CHARTS
+   ========================================= */
+
+.enterprise-chart-container {
+  width: 100%;
+  min-width: 0;
+  height: 260px;
+  margin: 18px 0 10px;
+}
+
+.enterprise-chart-container .recharts-wrapper {
+  max-width: 100%;
+}
+
+/* Meter distribution */
+
+.meter-distribution {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  padding: 10px 0 18px;
+}
+
+.meter-donut {
+  position: relative;
+  width: 190px;
+  height: 190px;
+  flex-shrink: 0;
+}
+
+.donut-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.donut-center strong {
+  color: #14213d;
+  font-size: 25px;
+  font-weight: 750;
+}
+
+.donut-center span {
+  margin-top: 3px;
+  color: #94a3b8;
+  font-size: 11px;
+}
+
+/* Chart legend */
+
+.meter-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  min-width: 100px;
+}
+
+.meter-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.meter-legend-item strong {
+  margin-left: auto;
+  color: #172033;
+  font-size: 13px;
+}
+
+.meter-legend-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* Responsive charts */
+
+@media (max-width: 600px) {
+  .meter-distribution {
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .meter-legend {
+    width: 100%;
+  }
+
+  .enterprise-chart-container {
+    overflow: hidden;
+  }
+}
+
+/* ==============================================
+   ENTERPRISE DASHBOARD - PREMIUM ANALYTICS
+   ============================================== */
+
+/* Dashboard panels */
+
+.command-dashboard {
+  gap: 24px;
+}
+
+.command-panel {
+  min-width: 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  background: #ffffff;
+  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.035);
+  transition:
+    box-shadow 0.3s ease,
+    transform 0.3s ease;
+}
+
+.command-panel:hover {
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.07);
+}
+
+/* KPI animation */
+
+.command-kpi {
+  border-radius: 14px;
+  transition:
+    transform 0.3s ease,
+    box-shadow 0.3s ease,
+    border-color 0.3s ease;
+}
+
+.command-kpi:hover {
+  transform: translateY(-5px);
+  border-color: #bfdbfe;
+  box-shadow: 0 12px 25px rgba(37, 99, 235, 0.10);
+}
+
+/* Chart panel */
+
+.consumption-panel {
+  overflow: hidden;
+}
+
+.consumption-total {
+  align-items: baseline;
+  margin-bottom: 12px;
+}
+
+.consumption-total strong {
+  color: #172554;
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: -1px;
+}
+
+.consumption-total span {
+  color: #94a3b8;
+  font-size: 11px;
+}
+
+/* IMPORTANT:
+   The chart needs a real height for Recharts
+   ResponsiveContainer to calculate dimensions.
+*/
+
+.enterprise-chart-container {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 330px;
+  min-height: 330px;
+  min-width: 0;
+  margin: 15px 0 10px;
+  overflow: visible;
+}
+
+.enterprise-chart-container .recharts-responsive-container {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.enterprise-chart-container .recharts-wrapper,
+.enterprise-chart-container .recharts-surface {
+  overflow: visible;
+}
+
+.enterprise-chart-container .recharts-cartesian-grid-horizontal line {
+  stroke: #edf2f7;
+}
+
+.enterprise-chart-container .recharts-cartesian-axis-tick-value {
+  fill: #64748b;
+}
+
+.enterprise-chart-container .recharts-tooltip-wrapper {
+  outline: none;
+}
+
+/* Bar chart hover */
+
+.enterprise-chart-container .recharts-bar-rectangle {
+  transition: opacity 0.25s ease;
+}
+
+.enterprise-chart-container .recharts-bar-rectangle:hover {
+  opacity: 0.78;
+}
+
+/* Consumption insight footer */
+
+.consumption-insights {
+  margin-top: 14px;
+  padding-top: 17px;
+  border-top: 1px solid #edf1f7;
+}
+
+.consumption-insights div {
+  padding: 5px 0;
+}
+
+.consumption-insights span {
+  color: #94a3b8;
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.consumption-insights strong {
+  color: #172554;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* Meter distribution */
+
+.meter-distribution {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  min-width: 0;
+  padding: 8px 0 20px;
+}
+
+.meter-donut {
+  position: relative;
+  flex: 0 0 190px;
+  width: 190px;
+  height: 190px;
+}
+
+.donut-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.donut-center strong {
+  color: #172554;
+  font-size: 27px;
+  font-weight: 800;
+  letter-spacing: -1px;
+}
+
+.donut-center span {
+  margin-top: 4px;
+  color: #94a3b8;
+  font-size: 10px;
+}
+
+/* Donut legend */
+
+.meter-legend {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 15px;
+  min-width: 95px;
+}
+
+.meter-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #64748b;
+  font-size: 11px;
+}
+
+.meter-legend-item strong {
+  margin-left: auto;
+  color: #172554;
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.meter-legend-dot {
+  flex: 0 0 9px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+/* Operational status */
+
+.health-panel {
+  min-width: 0;
+}
+
+.health-metric {
+  gap: 9px;
+  margin-bottom: 19px;
+}
+
+.health-metric-heading {
+  color: #64748b;
+  font-size: 11px;
+}
+
+.health-metric-heading strong {
+  color: #172554;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.health-track {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 20px;
+  background: #edf2f7;
+}
+
+.health-fill {
+  border-radius: 20px;
+  transition: width 1s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.green-fill {
+  background: linear-gradient(90deg, #16a34a, #4ade80);
+}
+
+.blue-fill {
+  background: linear-gradient(90deg, #2563eb, #60a5fa);
+}
+
+.purple-fill {
+  background: linear-gradient(90deg, #7c3aed, #a78bfa);
+}
+
+/* Panel headings */
+
+.command-panel-heading {
+  margin-bottom: 16px;
+}
+
+.command-panel-heading h3 {
+  color: #172554;
+  font-size: 16px;
+  font-weight: 750;
+}
+
+.command-panel-heading p {
+  color: #94a3b8;
+  line-height: 1.5;
+}
+
+/* Smooth entrance animation */
+
+@keyframes enterpriseFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.command-hero,
+.command-kpi,
+.command-panel {
+  animation: enterpriseFadeUp 0.65s ease both;
+}
+
+.command-kpi:nth-child(1) {
+  animation-delay: 0.05s;
+}
+
+.command-kpi:nth-child(2) {
+  animation-delay: 0.12s;
+}
+
+.command-kpi:nth-child(3) {
+  animation-delay: 0.19s;
+}
+
+.command-kpi:nth-child(4) {
+  animation-delay: 0.26s;
+}
+
+.command-analytics-grid > .command-panel:nth-child(1) {
+  animation-delay: 0.15s;
+}
+
+.command-analytics-grid > .command-panel:nth-child(2) {
+  animation-delay: 0.25s;
+}
+
+/* Responsive chart layout */
+
+@media (max-width: 1100px) {
+  .enterprise-chart-container {
+    height: 320px;
+    min-height: 320px;
+  }
+}
+
+@media (max-width: 850px) {
+  .command-analytics-grid,
+  .command-lower-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .enterprise-chart-container {
+    height: 340px;
+    min-height: 340px;
+  }
+}
+
+@media (max-width: 600px) {
+  .enterprise-chart-container {
+    height: 300px;
+    min-height: 300px;
+  }
+
+  .meter-distribution {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .meter-legend {
+    width: 100%;
+  }
+
+  .consumption-total {
+    flex-wrap: wrap;
+  }
+
+  .command-panel {
+    padding: 16px;
+  }
+}
+
+/* Respect accessibility preferences */
+
+@media (prefers-reduced-motion: reduce) {
+  .command-hero,
+  .command-kpi,
+  .command-panel {
+    animation: none;
+  }
+
+  .command-kpi,
+  .command-panel,
+  .health-fill {
+    transition: none;
+  }
+}
+/* Enterprise theme toggle */
+.enterprise-theme-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: transparent;
+  color: #334155;
+  cursor: pointer;
+  transition: all 0.25s ease;
+}
+
+.enterprise-theme-toggle:hover {
+  background: #eff6ff;
+  color: #2563eb;
+}
+
+/* Enterprise dark theme */
+.enterprise-layout[data-theme="dark"] {
+  background: #0f172a;
+  color: #e2e8f0;
+}
+
+.enterprise-layout[data-theme="dark"] .enterprise-main,
+.enterprise-layout[data-theme="dark"] .enterprise-content {
+  background: #0f172a;
+  color: #e2e8f0;
+}
+
+.enterprise-layout[data-theme="dark"] .enterprise-header {
+  background: #1e293b;
+  border-color: #334155;
+  color: #f8fafc;
+}
+
+.enterprise-layout[data-theme="dark"] .enterprise-header h1,
+.enterprise-layout[data-theme="dark"] .profile-details strong {
+  color: #f8fafc;
+}
+
+.enterprise-layout[data-theme="dark"] .header-breadcrumb,
+.enterprise-layout[data-theme="dark"] .profile-details span {
+  color: #94a3b8;
+}
+
+.enterprise-layout[data-theme="dark"] .enterprise-theme-toggle {
+  background: #334155;
+  color: #facc15;
+  border-color: #475569;
+}
+/* Keep enterprise pages readable when dark mode is enabled. */
+.enterprise-layout[data-theme="dark"] {
+  background: #0f172a;
+  color: #e2e8f0;
+  color-scheme: dark;
+}
+
+.enterprise-layout[data-theme="dark"] .enterprise-content {
+  color: #e2e8f0;
+}
+
+.enterprise-layout[data-theme="dark"] .enterprise-content h1,
+.enterprise-layout[data-theme="dark"] .enterprise-content h2,
+.enterprise-layout[data-theme="dark"] .enterprise-content h3,
+.enterprise-layout[data-theme="dark"] .enterprise-content h4,
+.enterprise-layout[data-theme="dark"] .enterprise-content strong,
+.enterprise-layout[data-theme="dark"] .enterprise-content label {
+  color: #f1f5f9;
+}
+
+.enterprise-layout[data-theme="dark"] .enterprise-content p,
+.enterprise-layout[data-theme="dark"] .enterprise-content small,
+.enterprise-layout[data-theme="dark"] .enterprise-content th,
+.enterprise-layout[data-theme="dark"] .enterprise-content td,
+.enterprise-layout[data-theme="dark"] .enterprise-content span {
+  color: #cbd5e1;
+}
+
+.enterprise-layout[data-theme="dark"] .enterprise-content :is(
+  .summary-card,
+  .dashboard-placeholder,
+  .dashboard-date,
+  .zones-table-card,
+  .add-zone-card,
+  .zone-info-card,
+  .zone-resources-card,
+  .users-card,
+  .report-chart-card,
+  .report-data-card,
+  .report-kpi,
+  .command-panel,
+  .command-kpi,
+  .enterprise-card,
+  .data-card
+) {
+  background: #1e293b;
+  border-color: #334155;
+  color: #e2e8f0;
+}
+
+.enterprise-layout[data-theme="dark"] .enterprise-content :is(
+  input,
+  select,
+  textarea,
+  .report-period-select,
+  .zones-toolbar select
+) {
+  background: #0f172a;
+  border-color: #475569;
+  color: #f1f5f9;
+  color-scheme: dark;
+}
+
+.enterprise-layout[data-theme="dark"] .enterprise-content input::placeholder,
+.enterprise-layout[data-theme="dark"] .enterprise-content textarea::placeholder {
+  color: #94a3b8;
+}
+
+.enterprise-layout[data-theme="dark"] .enterprise-content :is(
+  .zones-table th,
+  .zone-empty-state,
+  .zone-empty,
+  .close-form-button,
+  .cancel-button,
+  .meters-pagination button,
+  .enterprise-table th
+) {
+  background: #273449;
+  border-color: #334155;
+  color: #e2e8f0;
+}
+
+.enterprise-layout[data-theme="dark"] .enterprise-content :is(
+  .zones-table th,
+  .zones-table td,
+  .zone-info-heading,
+  .zone-tabs,
+  .meters-pagination,
+  .consumption-insights,
+  .health-footer
+) {
+  border-color: #334155;
+}
+
+.enterprise-layout[data-theme="dark"] .enterprise-theme-toggle:hover {
+  background: #475569;
+}
+
+/* Dark-mode contrast for Reports, Alerts, Audit Logs, and Settings. */
+.enterprise-layout[data-theme="dark"] .enterprise-content :is(
+  .report-kpi,
+  .alert-kpi,
+  .audit-kpi,
+  .settings-section,
+  .settings-notice,
+  .report-panel,
+  .alerts-table-panel,
+  .audit-table-panel
+) {
+  background-color: #1e293b;
+  border-color: #334155;
+  color: #e2e8f0;
+}
+
+.enterprise-layout[data-theme="dark"] .enterprise-content :is(
+  .report-kpi h3,
+  .alert-kpi h3,
+  .audit-kpi strong,
+  .report-panel-heading h3,
+  .audit-panel-heading h3,
+  .settings-section-heading h3,
+  .settings-notice strong,
+  .ranking-details strong,
+  .ranking-value,
+  .modern-chart-label,
+  .alert-title-cell strong
+) {
+  color: #f1f5f9;
+}
+
+.enterprise-layout[data-theme="dark"] .enterprise-content :is(
+  .report-kpi p,
+  .report-kpi .kpi-unit,
+  .report-panel-heading p,
+  .ranking-details span,
+  .alert-kpi span,
+  .alert-kpi small,
+  .alert-title-cell span,
+  .audit-kpi span,
+  .audit-kpi small,
+  .audit-panel-heading p,
+  .settings-section-heading p,
+  .settings-list p,
+  .settings-notice p
+) {
+  color: #cbd5e1;
+}
+
+.enterprise-layout[data-theme="dark"] .enterprise-content :is(
+  .kpi-icon,
+  .settings-hero-icon,
+  .settings-section-icon,
+  .settings-notice-icon,
+  .alerts-hero-icon,
+  .audit-hero-icon
+) {
+  color: #bfdbfe;
+}
+
+.enterprise-layout[data-theme="dark"] .enterprise-content :is(
+  .settings-grid > div,
+  .settings-list > div,
+  .ranking-item,
+  .audit-filters
+) {
+  border-color: #334155;
+}
+
+.enterprise-layout[data-theme="dark"] .enterprise-content :is(
+  .alert-status.open,
+  .alert-status.acknowledged,
+  .alert-status.resolved,
+  .severity-badge.critical,
+  .severity-badge.high,
+  .severity-badge.medium,
+  .severity-badge.low,
+  .audit-status.success,
+  .audit-status.failed,
+  .zone-status.active,
+  .zone-status.inactive,
+  .setting-status.enabled,
+  .setting-status.disabled,
+  .success-message,
+  .command-alert-status.open,
+  .command-alert-status.acknowledged,
+  .command-alert-status.resolved,
+  .zone-state.active,
+  .zone-state.inactive
+) {
+  color: revert;
+}
+
+.enterprise-layout[data-theme="dark"] .enterprise-content :is(
+  .alert-status.open,
+  .severity-badge.high
+) { color: #9a3412; }
+.enterprise-layout[data-theme="dark"] .enterprise-content :is(
+  .alert-status.acknowledged,
+  .severity-badge.low,
+  .audit-log-id,
+  .audit-record-count
+) { color: #1d4ed8; }
+.enterprise-layout[data-theme="dark"] .enterprise-content :is(
+  .alert-status.resolved,
+  .audit-status.success,
+  .zone-status.active,
+  .setting-status.enabled,
+  .success-message,
+  .command-alert-status.resolved,
+  .zone-state.active
+) { color: #15803d; }
+.enterprise-layout[data-theme="dark"] .enterprise-content :is(
+  .audit-status.failed,
+  .severity-badge.critical
+) { color: #b91c1c; }
+.enterprise-layout[data-theme="dark"] .enterprise-content :is(
+  .severity-badge.medium,
+  .zone-status.inactive,
+  .setting-status.disabled,
+  .command-alert-status.acknowledged
+) { color: #a16207; }
+.enterprise-layout[data-theme="dark"] .enterprise-content .command-alert-status.open {
+  color: #b91c1c;
+}
+
+.enterprise-layout[data-theme="dark"] .enterprise-content :is(
+  .audit-filters,
+  .audit-filters input,
+  .audit-filters select,
+  .audit-reset-button,
+  .alerts-filters input,
+  .alerts-filters select
+) {
+  background-color: #0f172a;
+  border-color: #475569;
+  color: #f1f5f9;
+}
+
+.enterprise-layout[data-theme="dark"] .enterprise-content .audit-action {
+  background: #334155;
+  color: #e2e8f0;
+}
+
+/* Readable Settings content and dashboard chart labels in dark mode. */
+.enterprise-layout[data-theme="dark"] .enterprise-content .settings-page .setting-card {
+  background: #0f172a;
+  border-color: #334155;
+}
+
+.enterprise-layout[data-theme="dark"] .enterprise-content .settings-page :is(
+  .setting-card > span,
+  .setting-card small,
+  .setting-row p
+) {
+  color: #cbd5e1;
+}
+
+.enterprise-layout[data-theme="dark"] .enterprise-content .settings-page :is(
+  .setting-card > strong,
+  .setting-row strong
+) {
+  color: #f1f5f9;
+}
+
+.enterprise-layout[data-theme="dark"] .enterprise-content .settings-page .setting-value {
+  color: #93c5fd;
+}
+
+.enterprise-layout[data-theme="dark"] .enterprise-content .settings-page .setting-status.enabled {
+  color: #86efac;
+  background: #14532d;
+}
+
+.enterprise-layout[data-theme="dark"] .enterprise-content .settings-page .setting-status.disabled {
+  color: #cbd5e1;
+  background: #334155;
+}
+
+.enterprise-layout[data-theme="dark"] .enterprise-content .settings-page .settings-section-icon {
+  color: #93c5fd;
+  background: #1e3a5f;
+}
+
+.enterprise-layout[data-theme="dark"] .enterprise-content .enterprise-chart-container .recharts-cartesian-axis-tick-value,
+.enterprise-layout[data-theme="dark"] .enterprise-content .enterprise-chart-container .recharts-label {
+  fill: #cbd5e1 !important;
+}
+
+.enterprise-layout[data-theme="dark"] .enterprise-content .enterprise-chart-container .recharts-cartesian-grid line {
+  stroke: #334155;
+}
+
+.enterprise-layout[data-theme="dark"] .enterprise-content .enterprise-chart-container .recharts-tooltip-wrapper {
+  color: #172554;
+}
+
+/* Enterprise admin profile dropdown */
+.enterprise-profile-menu {
+  position: relative;
+}
+
+.enterprise-profile-menu summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  list-style: none;
+  cursor: pointer;
+  color: inherit;
+}
+
+.enterprise-profile-menu summary::-webkit-details-marker {
+  display: none;
+}
+
+.enterprise-profile-menu summary > svg {
+  color: #8492a6;
+  transition: transform 0.2s ease;
+}
+
+.enterprise-profile-menu[open] summary > svg {
+  transform: rotate(180deg);
+}
+
+.enterprise-profile-dropdown {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 12px);
+  right: 0;
+  width: 240px;
+  padding: 8px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #fff;
+  color: #1e293b;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16);
+}
+
+.enterprise-profile-identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.enterprise-profile-identity span,
+.enterprise-profile-identity strong,
+.enterprise-profile-identity small {
+  display: block;
+}
+
+.enterprise-profile-identity small {
+  margin-top: 3px;
+  color: #64748b;
+  font-size: 11px;
+}
+
+.enterprise-profile-dropdown a,
+.enterprise-profile-dropdown button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  text-decoration: none;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.enterprise-profile-dropdown a:hover,
+.enterprise-profile-dropdown button:hover {
+  background: #f1f5f9;
+}
+
+.enterprise-layout[data-theme="dark"] .enterprise-profile-dropdown {
+  border-color: #475569;
+  background: #1e293b;
+  color: #f1f5f9;
+}
+
+.enterprise-layout[data-theme="dark"] .enterprise-profile-identity {
+  border-color: #475569;
+}
+
+.enterprise-layout[data-theme="dark"] .enterprise-profile-identity small {
+  color: #cbd5e1;
+}
+
+.enterprise-layout[data-theme="dark"] .enterprise-profile-dropdown a:hover,
+.enterprise-layout[data-theme="dark"] .enterprise-profile-dropdown button:hover {
+  background: #334155;
+}
+
+.enterprise-layout[data-theme="dark"] .enterprise-chart-container .recharts-tooltip-wrapper {
+  color: #1e293b;
+}
+/* Zone consumption chart */
+.enterprise-layout .consumption-chart {
+  width: 100%;
+  height: 300px;
+  min-width: 0;
+  position: relative;
+  margin-top: 18px;
+}
+
+.enterprise-layout .consumption-panel {
+  min-width: 0;
+}
+
+.enterprise-layout .consumption-chart .recharts-wrapper {
+  max-width: 100%;
+}
+
+/* Operational status layout */
+.enterprise-layout .meter-distribution {
+  display: grid;
+  grid-template-columns: minmax(160px, 210px) minmax(120px, 1fr);
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  width: 100%;
+  min-height: 220px;
+  margin: 12px 0 20px;
+}
+
+.enterprise-layout .meter-donut {
+  width: 100%;
+  height: 210px;
+  min-width: 0;
+  position: relative;
+}
+
+.enterprise-layout .donut-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.enterprise-layout .donut-center strong {
+  font-size: 27px;
+  font-weight: 800;
+}
+
+.enterprise-layout .donut-center span {
+  font-size: 11px;
+  margin-top: 4px;
+}
+
+.enterprise-layout .meter-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+
+.enterprise-layout .meter-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.enterprise-layout .meter-legend-item strong {
+  margin-left: auto;
+}
+
+@media (max-width: 1100px) {
+  .enterprise-layout .meter-distribution {
+    grid-template-columns: minmax(130px, 180px) minmax(100px, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .enterprise-layout .meter-distribution {
+    grid-template-columns: 1fr;
+    justify-items: center;
+  }
+
+  .enterprise-layout .meter-donut {
+    max-width: 220px;
+  }
+
+  .enterprise-layout .meter-legend {
+    width: 100%;
+  }
+}

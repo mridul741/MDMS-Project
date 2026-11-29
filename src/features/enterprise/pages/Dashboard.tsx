@@ -3,10 +3,23 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { APP_ROUTES } from "../../../shared/routes/routePaths";
 
+import {
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  PieChart,
+  Pie,
+  Cell,
+  LabelList,
+} from "recharts";
+
 import { getZones } from "../services/zoneService";
 import { getAllMeters } from "../services/meterService";
-import { getAllEndUsers } from "../services/userService";
-import { getZoneAdmins } from "../services/userService";
+import { getAllEndUsers, getZoneAdmins } from "../services/userService";
 import { getZoneConsumption } from "../services/reportService";
 import { getAlerts } from "../services/alertService";
 import { getAuditLogs } from "../services/auditLogService";
@@ -60,7 +73,9 @@ function Dashboard() {
         setAlerts(alertRes.data);
         setLogs(logRes.data);
       } catch {
-        setError("Unable to load dashboard data. Please check JSON Server.");
+        setError(
+          "Unable to load dashboard data. Please check JSON Server."
+        );
       } finally {
         setLoading(false);
       }
@@ -69,37 +84,47 @@ function Dashboard() {
     loadDashboard();
   }, []);
 
-  const activeMeters = meters.filter((m) => m.status === "Active").length;
+  // Dashboard calculations
+
+  const activeMeters = meters.filter(
+    (meter) => meter.status === "Active"
+  ).length;
+
   const inactiveMeters = meters.length - activeMeters;
 
   const activeConsumers = consumers.filter(
-    (u) => u.status === "Active"
+    (consumer) => consumer.status === "Active"
   ).length;
 
   const activeAdmins = admins.filter(
-    (u) => u.status === "Active"
+    (admin) => admin.status === "Active"
   ).length;
 
-  const openAlerts = alerts.filter((a) => a.status === "Open");
+  const openAlerts = alerts.filter(
+    (alert) => alert.status === "Open"
+  );
+
   const criticalAlerts = alerts.filter(
-    (a) => a.severity === "Critical" && a.status !== "Resolved"
+    (alert) =>
+      alert.severity === "Critical" &&
+      alert.status !== "Resolved"
   );
 
   const monthlyTotal = consumption.reduce(
-    (sum, item) => sum + item.monthly,
+    (sum, item) => sum + Number(item.monthly || 0),
     0
   );
 
   const highestZone = [...consumption].sort(
-    (a, b) => b.monthly - a.monthly
+    (a, b) => Number(b.monthly) - Number(a.monthly)
   )[0];
 
   const lowestZone = [...consumption].sort(
-    (a, b) => a.monthly - b.monthly
+    (a, b) => Number(a.monthly) - Number(b.monthly)
   )[0];
 
   const getZoneName = (zoneId: string) =>
-    zones.find((z) => z.id === zoneId)?.name ?? zoneId;
+    zones.find((zone) => zone.id === zoneId)?.name ?? zoneId;
 
   const formatNumber = (value: number) =>
     value.toLocaleString("en-IN");
@@ -112,6 +137,8 @@ function Dashboard() {
       minute: "2-digit",
     });
 
+  // Recent alerts
+
   const recentAlerts = [...alerts]
     .sort(
       (a, b) =>
@@ -119,6 +146,8 @@ function Dashboard() {
         new Date(a.timestamp).getTime()
     )
     .slice(0, 5);
+
+  // Recent audit logs
 
   const recentLogs = [...logs]
     .sort(
@@ -128,17 +157,38 @@ function Dashboard() {
     )
     .slice(0, 5);
 
+  // Zone consumption chart data
+
   const sortedConsumption = [...consumption].sort(
-    (a, b) => b.monthly - a.monthly
+    (a, b) => Number(b.monthly) - Number(a.monthly)
   );
 
-  const maxConsumption = Math.max(
-    ...sortedConsumption.map((item) => item.monthly),
-    1
-  );
+  const zoneChartData = sortedConsumption.map((item) => ({
+    zone: getZoneName(item.zoneId),
+    monthly: Number(item.monthly) || 0,
+  }));
+
+  // Meter distribution chart data
+
+  const meterStatusData = [
+    {
+      name: "Active",
+      value: activeMeters,
+      color: "#16a34a",
+    },
+    {
+      name: "Inactive",
+      value: inactiveMeters,
+      color: "#f59e0b",
+    },
+  ].filter((item) => item.value > 0);
 
   if (loading) {
-    return <div className="page-loading">Loading enterprise overview...</div>;
+    return (
+      <div className="page-loading">
+        Loading enterprise overview...
+      </div>
+    );
   }
 
   if (error) {
@@ -147,10 +197,17 @@ function Dashboard() {
 
   return (
     <div className="command-dashboard">
+
+      {/* HERO */}
+
       <section className="command-hero">
         <div>
-          <span className="command-eyebrow">ENTERPRISE CONTROL CENTER</span>
+          <span className="command-eyebrow">
+            ENTERPRISE CONTROL CENTER
+          </span>
+
           <h2>Good day, Enterprise Admin</h2>
+
           <p>
             Here's an overview of your electricity distribution operations.
           </p>
@@ -158,12 +215,17 @@ function Dashboard() {
 
         <div className="command-date">
           <span>REPORTING PERIOD</span>
-          <strong>{new Date().toLocaleDateString("en-IN", {
-            month: "long",
-            year: "numeric",
-          })}</strong>
+
+          <strong>
+            {new Date().toLocaleDateString("en-IN", {
+              month: "long",
+              year: "numeric",
+            })}
+          </strong>
         </div>
       </section>
+
+      {/* KPI CARDS */}
 
       <section className="command-kpis">
         <Link to={APP_ROUTES.enterprise.zones} className="command-kpi">
@@ -171,7 +233,9 @@ function Dashboard() {
             <span className="command-kpi-icon blue">⌖</span>
             <span className="command-kpi-label">ZONE NETWORK</span>
           </div>
+
           <strong>{zones.length}</strong>
+
           <span className="command-kpi-caption">
             Distribution zones managed
           </span>
@@ -182,7 +246,9 @@ function Dashboard() {
             <span className="command-kpi-icon purple">▤</span>
             <span className="command-kpi-label">METER NETWORK</span>
           </div>
+
           <strong>{formatNumber(meters.length)}</strong>
+
           <span className="command-kpi-caption">
             {activeMeters} active · {inactiveMeters} inactive
           </span>
@@ -193,7 +259,9 @@ function Dashboard() {
             <span className="command-kpi-icon green">♙</span>
             <span className="command-kpi-label">CONSUMERS</span>
           </div>
+
           <strong>{formatNumber(consumers.length)}</strong>
+
           <span className="command-kpi-caption">
             {activeConsumers} active consumers
           </span>
@@ -204,20 +272,35 @@ function Dashboard() {
             <span className="command-kpi-icon red">⚠</span>
             <span className="command-kpi-label">OPEN ALERTS</span>
           </div>
+
           <strong>{openAlerts.length}</strong>
+
           <span className="command-kpi-caption">
             {criticalAlerts.length} unresolved critical alerts
           </span>
         </Link>
+
       </section>
 
+      {/* ANALYTICS */}
+
       <section className="command-analytics-grid">
+
+        {/* ZONE CONSUMPTION BAR CHART */}
+
         <div className="command-panel consumption-panel">
+
           <div className="command-panel-heading">
             <div>
-              <span className="command-section-label">ENERGY ANALYTICS</span>
+              <span className="command-section-label">
+                ENERGY ANALYTICS
+              </span>
+
               <h3>Zone Consumption</h3>
-              <p>Monthly consumption across distribution zones</p>
+
+              <p>
+                Monthly electricity consumption by distribution zone
+              </p>
             </div>
             <Link to={APP_ROUTES.enterprise.reports}>View reports →</Link>
           </div>
@@ -227,63 +310,269 @@ function Dashboard() {
             <span>kWh total monthly consumption</span>
           </div>
 
-          <div className="command-bars">
-            {sortedConsumption.map((item, index) => (
-              <div className="command-bar-row" key={item.id}>
-                <div className="command-bar-label">
-                  <span>{getZoneName(item.zoneId)}</span>
-                  <strong>{formatNumber(item.monthly)} kWh</strong>
-                </div>
-                <div className="command-bar-track">
-                  <div
-                    className={`command-bar-fill bar-${index % 4}`}
+          <div
+            className="enterprise-chart-container consumption-chart"
+            style={{
+              width: "100%",
+              height: 340,
+              minHeight: 340,
+              minWidth: 0,
+              marginTop: 18,
+              overflowX: "auto",
+              overflowY: "hidden",
+            }}
+          >
+            {zoneChartData.length > 0 ? (
+              <BarChart
+                width={800}
+                height={320}
+                data={zoneChartData}
+                layout="vertical"
+                margin={{ top: 12, right: 105, left: 12, bottom: 12 }}
+              >
+                <defs>
+                  <linearGradient
+                    id="consumptionGradient"
+                    x1="0"
+                    y1="0"
+                    x2="1"
+                    y2="0"
+                  >
+                    <stop offset="0%" stopColor="#2563eb" />
+                    <stop offset="100%" stopColor="#06b6d4" />
+                  </linearGradient>
+                </defs>
+
+                <CartesianGrid
+                  strokeDasharray="3 5"
+                  horizontal={false}
+                  stroke="#cbd5e1"
+                />
+
+                <XAxis
+                  type="number"
+                  domain={[0, "dataMax"]}
+                  axisLine={false}
+                  tickLine={false}
+                  tick={{ fill: "#64748b", fontSize: 11 }}
+                  tickFormatter={(value) =>
+                    Number(value).toLocaleString("en-IN")
+                  }
+                />
+
+                <YAxis
+                  type="category"
+                  dataKey="zone"
+                  width={105}
+                  axisLine={false}
+                  tickLine={false}
+                  tick={{ fill: "#64748b", fontSize: 12, fontWeight: 600 }}
+                />
+
+                <Tooltip
+                  cursor={{ fill: "#eff6ff", opacity: 0.65 }}
+                  contentStyle={{
+                    border: "1px solid #cbd5e1",
+                    borderRadius: "10px",
+                    boxShadow: "0 8px 25px rgba(15,23,42,0.10)",
+                    fontSize: "12px",
+                  }}
+                  formatter={(value) => [
+                    `${Number(value).toLocaleString("en-IN")} kWh`,
+                    "Monthly Consumption",
+                  ]}
+                />
+
+                <Bar
+                  dataKey="monthly"
+                  name="Monthly Consumption"
+                  fill="url(#consumptionGradient)"
+                  radius={[0, 7, 7, 0]}
+                  barSize={30}
+                  isAnimationActive
+                  animationDuration={1200}
+                  animationEasing="ease-out"
+                >
+                  <LabelList
+                    dataKey="monthly"
+                    position="right"
+                    offset={8}
+                    formatter={(value) =>
+                      `${Number(value).toLocaleString("en-IN")} kWh`
+                    }
                     style={{
-                      width: `${(item.monthly / maxConsumption) * 100}%`,
+                      fill: "#64748b",
+                      fontSize: 11,
+                      fontWeight: 700,
                     }}
                   />
-                </div>
-              </div>
-            ))}
-            {sortedConsumption.length === 0 && (
-              <p className="command-empty">No consumption data available.</p>
+                </Bar>
+              </BarChart>
+            ) : (
+              <p className="command-empty">
+                No consumption data available.
+              </p>
             )}
           </div>
 
           <div className="consumption-insights">
             <div>
               <span>Highest consumption</span>
+
               <strong>
-                {highestZone ? getZoneName(highestZone.zoneId) : "—"}
+                {highestZone
+                  ? getZoneName(highestZone.zoneId)
+                  : "—"}
               </strong>
             </div>
+
             <div>
               <span>Lowest consumption</span>
+
               <strong>
-                {lowestZone ? getZoneName(lowestZone.zoneId) : "—"}
+                {lowestZone
+                  ? getZoneName(lowestZone.zoneId)
+                  : "—"}
               </strong>
             </div>
           </div>
+
         </div>
 
+        {/* SYSTEM HEALTH */}
+
         <div className="command-panel health-panel">
+
           <div className="command-panel-heading">
             <div>
-              <span className="command-section-label">SYSTEM HEALTH</span>
+              <span className="command-section-label">
+                SYSTEM HEALTH
+              </span>
+
               <h3>Operational Status</h3>
-              <p>Current status of registered resources</p>
+
+              <p>
+                Current status of registered resources
+              </p>
             </div>
           </div>
+
+          {/* DONUT CHART */}
+
+          <div
+            className="meter-distribution"
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))",
+              alignItems: "center",
+              gap: 20,
+              width: "100%",
+              minHeight: 210,
+              margin: "12px 0 20px",
+            }}
+          >
+
+            <div
+              className="meter-donut"
+              style={{ width: "100%", height: 200, minWidth: 0, position: "relative" }}
+            >
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={meterStatusData}
+                    dataKey="value"
+                    nameKey="name"
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={58}
+                    outerRadius={82}
+                    paddingAngle={4}
+                    stroke="none"
+                    isAnimationActive={true}
+                    animationDuration={1400}
+                    animationEasing="ease-out"
+                  >
+                    {meterStatusData.map((entry) => (
+                      <Cell
+                        key={entry.name}
+                        fill={entry.color}
+                      />
+                    ))}
+                  </Pie>
+
+                  <Tooltip />
+                </PieChart>
+              </ResponsiveContainer>
+
+              <div
+                className="donut-center"
+                style={{
+                  position: "absolute",
+                  inset: 0,
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  pointerEvents: "none",
+                }}
+              >
+                <strong>{meters.length}</strong>
+                <span>Total Meters</span>
+              </div>
+            </div>
+
+            <div
+              className="meter-legend"
+              style={{ display: "flex", flexDirection: "column", gap: 18, minWidth: 0 }}
+            >
+              {[
+                {
+                  name: "Active",
+                  value: activeMeters,
+                  color: "#16a34a",
+                },
+                {
+                  name: "Inactive",
+                  value: inactiveMeters,
+                  color: "#f59e0b",
+                },
+              ].map((item) => (
+                <div
+                  className="meter-legend-item"
+                  key={item.name}
+                  style={{ display: "flex", alignItems: "center", gap: 9 }}
+                >
+                  <span
+                    className="meter-legend-dot"
+                    style={{ background: item.color }}
+                  />
+
+                  <span>{item.name}</span>
+
+                  <strong style={{ marginLeft: "auto" }}>{item.value}</strong>
+                </div>
+              ))}
+            </div>
+
+          </div>
+
+          {/* OPERATIONAL METRICS */}
 
           <div className="health-metric">
             <div className="health-metric-heading">
               <span>Active meters</span>
               <strong>{activeMeters}/{meters.length}</strong>
             </div>
+
             <div className="health-track">
               <div
                 className="health-fill green-fill"
                 style={{
-                  width: `${meters.length ? (activeMeters / meters.length) * 100 : 0}%`,
+                  width: `${
+                    meters.length
+                      ? (activeMeters / meters.length) * 100
+                      : 0
+                  }%`,
                 }}
               />
             </div>
@@ -292,13 +581,20 @@ function Dashboard() {
           <div className="health-metric">
             <div className="health-metric-heading">
               <span>Active consumers</span>
-              <strong>{activeConsumers}/{consumers.length}</strong>
+              <strong>
+                {activeConsumers}/{consumers.length}
+              </strong>
             </div>
+
             <div className="health-track">
               <div
                 className="health-fill blue-fill"
                 style={{
-                  width: `${consumers.length ? (activeConsumers / consumers.length) * 100 : 0}%`,
+                  width: `${
+                    consumers.length
+                      ? (activeConsumers / consumers.length) * 100
+                      : 0
+                  }%`,
                 }}
               />
             </div>
@@ -309,11 +605,16 @@ function Dashboard() {
               <span>Active zone admins</span>
               <strong>{activeAdmins}/{admins.length}</strong>
             </div>
+
             <div className="health-track">
               <div
                 className="health-fill purple-fill"
                 style={{
-                  width: `${admins.length ? (activeAdmins / admins.length) * 100 : 0}%`,
+                  width: `${
+                    admins.length
+                      ? (activeAdmins / admins.length) * 100
+                      : 0
+                  }%`,
                 }}
               />
             </div>
@@ -323,15 +624,27 @@ function Dashboard() {
             <span className="health-live-dot" />
             Data loaded from configured API endpoints
           </div>
+
         </div>
+
       </section>
 
+      {/* ALERTS AND ZONES */}
+
       <section className="command-lower-grid">
+
+        {/* RECENT ALERTS */}
+
         <div className="command-panel">
+
           <div className="command-panel-heading">
             <div>
-              <span className="command-section-label">ATTENTION REQUIRED</span>
+              <span className="command-section-label">
+                ATTENTION REQUIRED
+              </span>
+
               <h3>Recent Alerts</h3>
+
               <p>Latest meter and network notifications</p>
             </div>
             <Link to={APP_ROUTES.enterprise.alerts}>View all →</Link>
@@ -339,38 +652,58 @@ function Dashboard() {
 
           <div className="command-list">
             {recentAlerts.map((alert) => (
-              <div className="command-list-item" key={alert.id}>
+              <div
+                className="command-list-item"
+                key={alert.id}
+              >
                 <span
                   className={`command-severity ${alert.severity.toLowerCase()}`}
                 />
+
                 <div className="command-list-content">
                   <strong>{alert.title}</strong>
+
                   <span>
                     {alert.meterId} · {getZoneName(alert.zoneId)}
                   </span>
                 </div>
+
                 <div className="command-list-meta">
                   <span
                     className={`command-alert-status ${alert.status.toLowerCase()}`}
                   >
                     {alert.status}
                   </span>
+
                   <small>{formatDate(alert.timestamp)}</small>
                 </div>
               </div>
             ))}
+
             {recentAlerts.length === 0 && (
-              <p className="command-empty">No alerts available.</p>
+              <p className="command-empty">
+                No alerts available.
+              </p>
             )}
           </div>
+
         </div>
 
+        {/* ZONE OVERVIEW */}
+
         <div className="command-panel">
+
           <div className="command-panel-heading">
             <div>
-              <span className="command-section-label">ZONE MANAGEMENT</span>
+              <span className="command-section-label">
+                ZONE MANAGEMENT
+              </span>
+
               <h3>Zone Overview</h3>
-              <p>Distribution coverage and meter allocation</p>
+
+              <p>
+                Distribution coverage and meter allocation
+              </p>
             </div>
             <Link to={APP_ROUTES.enterprise.zones}>View all →</Link>
           </div>
@@ -390,13 +723,21 @@ function Dashboard() {
                   <div className="command-zone-avatar">
                     {zone.name.charAt(0)}
                   </div>
+
                   <div className="command-list-content">
                     <strong>{zone.name}</strong>
-                    <span>{zone.id} · {zone.admin}</span>
+
+                    <span>
+                      {zone.id} · {zone.admin}
+                    </span>
                   </div>
+
                   <div className="command-list-meta">
                     <strong>{zoneMeters} meters</strong>
-                    <span className={`zone-state ${zone.status.toLowerCase()}`}>
+
+                    <span
+                      className={`zone-state ${zone.status.toLowerCase()}`}
+                    >
                       {zone.status}
                     </span>
                   </div>
@@ -404,21 +745,33 @@ function Dashboard() {
               );
             })}
           </div>
+
         </div>
+
       </section>
 
+      {/* AUDIT ACTIVITY */}
+
       <section className="command-panel activity-panel">
+
         <div className="command-panel-heading">
           <div>
-            <span className="command-section-label">SYSTEM MONITORING</span>
+            <span className="command-section-label">
+              SYSTEM MONITORING
+            </span>
+
             <h3>Recent Activity</h3>
-            <p>Latest recorded events from the audit log</p>
+
+            <p>
+              Latest recorded events from the audit log
+            </p>
           </div>
           <Link to={APP_ROUTES.enterprise.auditLogs}>View audit logs →</Link>
         </div>
 
         <div className="activity-table-wrap">
           <table className="enterprise-table">
+
             <thead>
               <tr>
                 <th>LOG ID</th>
@@ -429,6 +782,7 @@ function Dashboard() {
                 <th>STATUS</th>
               </tr>
             </thead>
+
             <tbody>
               {recentLogs.map((log) => (
                 <tr key={log.id}>
@@ -437,13 +791,17 @@ function Dashboard() {
                   <td>{log.action}</td>
                   <td>{log.resource}</td>
                   <td>{formatDate(log.timestamp)}</td>
+
                   <td>
-                    <span className={`audit-status ${log.status.toLowerCase()}`}>
+                    <span
+                      className={`audit-status ${log.status.toLowerCase()}`}
+                    >
                       {log.status}
                     </span>
                   </td>
                 </tr>
               ))}
+
               {recentLogs.length === 0 && (
                 <tr>
                   <td colSpan={6} className="command-empty">
@@ -452,9 +810,12 @@ function Dashboard() {
                 </tr>
               )}
             </tbody>
+
           </table>
         </div>
+
       </section>
+
     </div>
   );
 }
