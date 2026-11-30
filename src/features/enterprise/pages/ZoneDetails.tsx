@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { DataTable } from "../../../shared/components/SharedComponents";
 import { APP_ROUTES } from "../../../shared/routes/routePaths";
 
 import { getZoneById } from "../services/zoneService";
@@ -194,49 +195,31 @@ function ZoneDetails() {
             <h3>Zone Meters</h3>
             <p>All meters registered under {zone.name}.</p>
 
-            <div className="table-scroll">
-              <table className="zones-table">
-                <thead>
-                  <tr>
-                    <th>Meter ID</th>
-                    <th>Meter Number</th>
-                    <th>Meter Type</th>
-                    <th>End User ID</th>
-                    <th>Status</th>
-                  </tr>
-                </thead>
-
-                <tbody>
-                  {meters.map((meter) => (
-                    <tr key={meter.id}>
-                      <td>{meter.id}</td>
-                      <td><strong>{meter.meterNumber}</strong></td>
-                      <td>{meter.type}</td>
-                      <td>{meter.endUserId}</td>
-                      <td>
-                        <span
-                          className={`zone-status ${
-                            meter.status === "Active"
-                              ? "active"
-                              : "inactive"
-                          }`}
-                        >
-                          {meter.status}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-
-                  {meters.length === 0 && (
-                    <tr>
-                      <td colSpan={5} className="empty-state">
-                        No meters found in this zone.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
+            <DataTable
+              data={meters}
+              getRowKey={(meter) => meter.id}
+              ariaLabel="Meters in this zone"
+              scrollClassName="table-scroll"
+              tableClassName="zones-table"
+              hidePagination
+              emptyTitle="No meters found"
+              emptyDescription="No meters are registered in this zone."
+              columns={[
+                { id: "meter-id", header: "Meter ID", render: (meter) => meter.id },
+                { id: "meter-number", header: "Meter Number", render: (meter) => <strong>{meter.meterNumber}</strong> },
+                { id: "meter-type", header: "Meter Type", render: (meter) => meter.type },
+                { id: "end-user-id", header: "End User ID", render: (meter) => meter.endUserId },
+                {
+                  id: "status",
+                  header: "Status",
+                  render: (meter) => (
+                    <span className={`zone-status ${meter.status === "Active" ? "active" : "inactive"}`}>
+                      {meter.status}
+                    </span>
+                  ),
+                },
+              ]}
+            />
           </div>
         )}
 
@@ -246,47 +229,30 @@ function ZoneDetails() {
             <h3>Zone End Users</h3>
             <p>All end users registered under {zone.name}.</p>
 
-            <div className="table-scroll">
-              <table className="zones-table">
-                <thead>
-                  <tr>
-                    <th>User ID</th>
-                    <th>Name</th>
-                    <th>Email</th>
-                    <th>Status</th>
-                  </tr>
-                </thead>
-
-                <tbody>
-                  {endUsers.map((user) => (
-                    <tr key={user.id}>
-                      <td>{user.id}</td>
-                      <td><strong>{user.name}</strong></td>
-                      <td>{user.email}</td>
-                      <td>
-                        <span
-                          className={`zone-status ${
-                            user.status === "Active"
-                              ? "active"
-                              : "inactive"
-                          }`}
-                        >
-                          {user.status}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-
-                  {endUsers.length === 0 && (
-                    <tr>
-                      <td colSpan={4} className="empty-state">
-                        No end users found in this zone.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
+            <DataTable
+              data={endUsers}
+              getRowKey={(user) => user.id}
+              ariaLabel="End users in this zone"
+              scrollClassName="table-scroll"
+              tableClassName="zones-table"
+              hidePagination
+              emptyTitle="No end users found"
+              emptyDescription="No end users are registered in this zone."
+              columns={[
+                { id: "user-id", header: "User ID", render: (user) => user.id },
+                { id: "name", header: "Name", render: (user) => <strong>{user.name}</strong> },
+                { id: "email", header: "Email", render: (user) => user.email },
+                {
+                  id: "status",
+                  header: "Status",
+                  render: (user) => (
+                    <span className={`zone-status ${user.status === "Active" ? "active" : "inactive"}`}>
+                      {user.status}
+                    </span>
+                  ),
+                },
+              ]}
+            />
           </div>
         )}
       </section>

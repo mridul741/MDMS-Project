@@ -3,8 +3,8 @@ import { ZONE_IDS } from "../../../shared/contracts/data";
 export const ZONE_ID = ZONE_IDS.MANGALORE;
 
 export type RecordStatus = "Active" | "Deactivated";
-export type AlertSeverity = "Critical" | "Warning" | "Low";
-export type AlertStatus = "Pending" | "Resolved";
+export type AlertSeverity = "Critical" | "High" | "Medium" | "Warning" | "Low";
+export type AlertStatus = "Open" | "Acknowledged" | "Resolved";
 export type ConsumptionRange = "Week" | "Month";
 
 export interface ZoneUser {
@@ -24,22 +24,20 @@ export interface MeterReading {
   meterId: string;
   zoneId: string;
   date: string;
-  reading: number;
   consumption: number;
-  note: string;
+  source: "Daily" | "Hourly total";
 }
 
 export interface ZoneMeter {
   id: string;
+  meterNumber: string;
+  meterType: string;
   ownerId: string;
   ownerName: string;
   zoneId: string;
   status: RecordStatus;
-  lastReading: number;
-  lastReadingAt: string;
-  installedAt: string;
-  tariffCategory: "Residential" | "Commercial" | "Industrial";
-  address: string;
+  latestConsumption: number | null;
+  latestReadingDate: string | null;
 }
 
 export interface ZoneAlert {
@@ -61,7 +59,7 @@ export interface ConsumptionPoint {
   label: string;
   date: string;
   usage: number;
-  previous: number;
+  previous?: number;
 }
 
 export interface ZoneSettings {
@@ -82,6 +80,8 @@ export interface ZoneStats {
   id: string;
   zoneId: string;
   name: string;
+  latestReadingDate: string | null;
+  readingMeterCount: number;
   activeMeters: number;
   totalMeters: number;
   averageUsage: number;

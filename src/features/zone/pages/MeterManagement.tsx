@@ -2,26 +2,20 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Eye, Gauge, MoreHorizontal, Pencil, Plus, Power } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { DataTable, Modal, PageHeader, SearchField, StatusBadge } from "../components/ZoneShared";
-import { getMeters, getUsers } from "../services/zoneService";
+import { getMeters, getUsers, saveMeter, updateMeterStatus } from "../services/zoneService";
 import type { PaginatedResponse, ZoneMeter, ZoneUser } from "../types/zone";
 
 type FormMode = "add" | ZoneMeter | null;
 type MeterFormValues = {
-  id: string;
+  meterNumber: string;
   ownerId: string;
-  address: string;
-  installedAt: string;
-  tariffCategory: string;
-  lastReading: string;
+  meterType: string;
 };
 
 const initialValues: MeterFormValues = {
-  id: "",
+  meterNumber: "",
   ownerId: "",
-  address: "",
-  installedAt: "",
-  tariffCategory: "",
-  lastReading: "",
+  meterType: "Smart Meter",
 };
 
 export default function MeterManagement() {
@@ -34,11 +28,14 @@ export default function MeterManagement() {
   const [result, setResult] = useState<PaginatedResponse<ZoneMeter> | null>(null);
   const [customers, setCustomers] = useState<ZoneUser[]>([]);
   const [customerError, setCustomerError] = useState("");
-  const queryKey = JSON.stringify([page, search, status]);
+  const [refreshKey, setRefreshKey] = useState(0);
+  const queryKey = JSON.stringify([page, search, status, refreshKey]);
   const [loadState, setLoadState] = useState<{ key: string; error?: string } | null>(null);
   const loading = loadState?.key !== queryKey;
   const error = loadState?.key === queryKey ? loadState.error ?? "" : "";
   const [message, setMessage] = useState("");
+  const [actionError, setActionError] = useState("");
+  const [saving, setSaving] = useState(false);
   const [confirm, setConfirm] = useState<ZoneMeter | null>(null);
 
   useEffect(() => {
@@ -53,7 +50,7 @@ export default function MeterManagement() {
       .catch((cause: unknown) => {
         console.error(cause);
         if (active) setLoadState({ key: queryKey, error: "Unable to load meters. Confirm JSON Server is running." });
-      })
+      });
     return () => { active = false; };
   }, [page, queryKey, search, status]);
 
@@ -76,16 +73,54 @@ export default function MeterManagement() {
     callback();
     setPage(1);
   };
-  const closeForm = () => setForm(null);
+  const closeForm = () => {
+    setForm(null);
+    setActionError("");
+  };
+
+  const submitMeter = async (values: MeterFormValues) => {
+    if (!form) return;
+    setSaving(true);
+    setActionError("");
+    try {
+      await saveMeter(values, form === "add" ? undefined : form.id);
+      setForm(null);
+      setMessage(form === "add" ? "Meter added successfully." : "Meter details saved.");
+      setRefreshKey((value) => value + 1);
+    } catch (cause) {
+      console.error("Unable to save meter.", cause);
+      setActionError(cause instanceof Error ? cause.message : "Unable to save meter changes.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const changeMeterStatus = async () => {
+    if (!confirm) return;
+    setSaving(true);
+    setActionError("");
+    try {
+      await updateMeterStatus(confirm.id, confirm.status !== "Active");
+      setMessage(`${confirm.meterNumber} status updated.`);
+      setConfirm(null);
+      setRefreshKey((value) => value + 1);
+    } catch (cause) {
+      console.error("Unable to update meter status.", cause);
+      setActionError(cause instanceof Error ? cause.message : "Unable to update meter status.");
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <>
       <PageHeader
         title="Meter Management"
         subtitle="Monitor and manage the smart meters assigned to Mangalore Zone."
-        actions={<button type="button" className="zone-button" onClick={() => { setMessage(""); setForm("add"); }}><Plus size={17} /> Add meter</button>}
+        actions={<button type="button" className="zone-button" onClick={() => { setMessage(""); setActionError(""); setForm("add"); }}><Plus size={17} /> Add meter</button>}
       />
       {error && <p className="zone-error" role="alert">{error}</p>}
+      {actionError && !form && <p className="zone-error" role="alert">{actionError}</p>}
       {message && <p className="zone-inline-message" role="status">{message}</p>}
       <section className="zone-panel">
         <div className="zone-table-toolbar">
@@ -105,17 +140,19 @@ export default function MeterManagement() {
           onPageChange={setPage}
           loading={loading}
           columns={[
-            { label: "METER ID", render: (meter) => <Link className="zone-meter-link" to={`/zone/meters/${meter.id}`}><Gauge size={16} /> {meter.id}</Link> },
+            { label: "METER ID", render: (meter) => <Link className="zone-meter-link" to={`/zone/meters/${meter.id}`}><Gauge size={16} /> {meter.meterNumber}<small>{meter.id}</small></Link> },
             { label: "OWNER", render: (meter) => <div className="zone-person-cell"><span className="zone-small-avatar">{meter.ownerName.split(" ").map((part) => part[0]).join("")}</span><span><strong>{meter.ownerName}</strong><small>{meter.ownerId}</small></span></div> },
             { label: "STATUS", render: (meter) => <StatusBadge value={meter.status} /> },
-            { label: "LAST READING", render: (meter) => <div><strong>{meter.lastReading.toLocaleString()} <span className="zone-muted">kWh</span></strong><small className="zone-cell-subtitle">{new Date(meter.lastReadingAt).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}</small></div> },
+            { label: "LATEST CONSUMPTION", render: (meter) => meter.latestConsumption === null
+              ? <span className="zone-muted">No readings</span>
+              : <div><strong>{meter.latestConsumption.toFixed(2)} <span className="zone-muted">kWh</span></strong><small className="zone-cell-subtitle">{meter.latestReadingDate}</small></div> },
             { label: "ACTIONS", render: (meter) => (
               <details className="zone-row-menu">
-                <summary aria-label={`Actions for ${meter.id}`}><MoreHorizontal size={19} /></summary>
+                <summary aria-label={`Actions for ${meter.meterNumber}`}><MoreHorizontal size={19} /></summary>
                 <div>
                   <Link to={`/zone/meters/${meter.id}`}><Eye size={15} /> View details</Link>
-                  <button type="button" onClick={() => { setMessage(""); setForm(meter); }}><Pencil size={15} /> Edit details</button>
-                  <button type="button" onClick={() => setConfirm(meter)}><Power size={15} /> {meter.status === "Active" ? "Deactivate" : "Activate"}</button>
+                  <button type="button" onClick={() => { setMessage(""); setActionError(""); setForm(meter); }}><Pencil size={15} /> Edit meter type</button>
+                  <button type="button" onClick={() => { setActionError(""); setConfirm(meter); }}><Power size={15} /> {meter.status === "Active" ? "Deactivate" : "Activate"}</button>
                 </div>
               </details>
             ) },
@@ -127,15 +164,23 @@ export default function MeterManagement() {
         mode={form}
         customers={customers}
         customerError={customerError}
+        actionError={actionError}
+        saving={saving}
         onClose={closeForm}
-        onValidated={() => {
-          setForm(null);
-          setMessage("Meter details are valid. This Phase 1 preview does not save changes.");
-        }}
+        onSubmit={submitMeter}
       />
-      <Modal title={`${confirm?.status === "Active" ? "Deactivate" : "Activate"} meter?`} description="Meter status changes are not persisted in this read-only phase." open={confirm !== null} onClose={() => setConfirm(null)}>
-        <p>Confirm the status action for <strong>{confirm?.id}</strong>?</p>
-        <div className="zone-form-actions"><button type="button" className="zone-button zone-button-outline" onClick={() => setConfirm(null)}>Cancel</button><button type="button" className="zone-button" onClick={() => { setMessage(`Status action previewed for ${confirm?.id}. No data was changed.`); setConfirm(null); }}>Confirm action</button></div>
+      <Modal
+        title={`${confirm?.status === "Active" ? "Deactivate" : "Activate"} meter?`}
+        description="The status change will be saved to the Zone meter record."
+        open={confirm !== null}
+        onClose={() => { if (!saving) setConfirm(null); }}
+      >
+        {actionError && <p className="zone-error" role="alert">{actionError}</p>}
+        <p>Confirm the status action for <strong>{confirm?.meterNumber}</strong>?</p>
+        <div className="zone-form-actions">
+          <button type="button" className="zone-button zone-button-outline" disabled={saving} onClick={() => setConfirm(null)}>Cancel</button>
+          <button type="button" className="zone-button" disabled={saving} onClick={changeMeterStatus}>{saving ? "Saving…" : "Confirm action"}</button>
+        </div>
       </Modal>
     </>
   );
@@ -145,56 +190,59 @@ function MeterForm({
   mode,
   customers,
   customerError,
+  actionError,
+  saving,
   onClose,
-  onValidated,
+  onSubmit,
 }: {
   mode: FormMode;
   customers: ZoneUser[];
   customerError: string;
+  actionError: string;
+  saving: boolean;
   onClose: () => void;
-  onValidated: () => void;
+  onSubmit: (values: MeterFormValues) => Promise<void>;
 }) {
-  const initial = mode && mode !== "add"
-    ? {
-        id: mode.id,
-        ownerId: mode.ownerId,
-        address: mode.address,
-        installedAt: mode.installedAt,
-        tariffCategory: mode.tariffCategory,
-        lastReading: String(mode.lastReading),
-      }
-    : initialValues;
-  const [values, setValues] = useState<MeterFormValues>(initial);
+  const [values, setValues] = useState<MeterFormValues>(() => mode && mode !== "add"
+    ? { meterNumber: mode.meterNumber, ownerId: mode.ownerId, meterType: mode.meterType }
+    : initialValues);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const edit = mode !== null && mode !== "add";
 
-  const submit = (event: FormEvent<HTMLFormElement>) => {
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const next: Record<string, string> = {};
-    for (const [field, value] of Object.entries(values)) {
-      if (!value.trim()) next[field] = "This field is required.";
+    if (!values.meterNumber.trim()) next.meterNumber = "Meter number is required.";
+    if (!edit && !/^MNG\d{4}$/.test(values.meterNumber)) {
+      next.meterNumber = "Use MNG followed by four digits.";
     }
-    if (values.id && !/^MTR-\d{5}$/.test(values.id)) next.id = "Use MTR- followed by five digits.";
-    if (values.lastReading && (!Number.isFinite(Number(values.lastReading)) || Number(values.lastReading) < 0)) {
-      next.lastReading = "Enter a valid non-negative reading.";
-    }
+    if (!values.ownerId) next.ownerId = "Select a customer.";
+    if (!values.meterType.trim()) next.meterType = "Select a meter type.";
     setErrors(next);
-    if (!Object.keys(next).length) onValidated();
+    if (Object.keys(next).length === 0) await onSubmit(values);
   };
 
   return (
-    <Modal title={edit ? "Edit meter" : "Add meter"} description="Complete the form to validate meter information. Changes are not saved." open={mode !== null} onClose={onClose}>
+    <Modal
+      title={edit ? "Edit meter" : "Add meter"}
+      description={edit
+        ? "Update the meter type. Meter number and customer ownership are retained to preserve reading and billing history."
+        : "Register a meter using the fields stored in the Zone data."}
+      open={mode !== null}
+      onClose={() => { if (!saving) onClose(); }}
+    >
       <form className="zone-form" noValidate onSubmit={submit}>
         {customerError && <p className="zone-error" role="alert">{customerError}</p>}
+        {actionError && <p className="zone-error" role="alert">{actionError}</p>}
         <div className="zone-form-grid">
-          <label>Meter ID<input disabled={edit} value={values.id} onChange={(event) => setValues({ ...values, id: event.target.value })} placeholder="MTR-10029" />{errors.id && <small className="zone-field-error">{errors.id}</small>}</label>
-          <label>Customer / owner<select value={values.ownerId} onChange={(event) => setValues({ ...values, ownerId: event.target.value })}><option value="">Select customer</option>{customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name}</option>)}</select>{errors.ownerId && <small className="zone-field-error">{errors.ownerId}</small>}</label>
-          <label className="zone-form-wide">Installation address<input value={values.address} onChange={(event) => setValues({ ...values, address: event.target.value })} placeholder="Street address, Mangalore" />{errors.address && <small className="zone-field-error">{errors.address}</small>}</label>
-          <label>Installed date<input type="date" value={values.installedAt} onChange={(event) => setValues({ ...values, installedAt: event.target.value })} />{errors.installedAt && <small className="zone-field-error">{errors.installedAt}</small>}</label>
-          <label>Tariff category<select value={values.tariffCategory} onChange={(event) => setValues({ ...values, tariffCategory: event.target.value })}><option value="">Select category</option><option>Residential</option><option>Commercial</option><option>Industrial</option></select>{errors.tariffCategory && <small className="zone-field-error">{errors.tariffCategory}</small>}</label>
-          <label>Last reading (kWh)<input type="number" min="0" step="0.1" value={values.lastReading} onChange={(event) => setValues({ ...values, lastReading: event.target.value })} />{errors.lastReading && <small className="zone-field-error">{errors.lastReading}</small>}</label>
+          <label>Meter number<input disabled={edit || saving} value={values.meterNumber} onChange={(event) => setValues({ ...values, meterNumber: event.target.value.trim().toUpperCase() })} placeholder="MNG1050" />{errors.meterNumber && <small className="zone-field-error">{errors.meterNumber}</small>}</label>
+          <label>Customer / owner<select disabled={edit || saving} value={values.ownerId} onChange={(event) => setValues({ ...values, ownerId: event.target.value })}><option value="">Select customer</option>{customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name} · {customer.id}</option>)}</select>{errors.ownerId && <small className="zone-field-error">{errors.ownerId}</small>}</label>
+          <label>Meter type<select disabled={saving} value={values.meterType} onChange={(event) => setValues({ ...values, meterType: event.target.value })}><option value="">Select meter type</option><option>Smart Meter</option><option>Prepaid Meter</option><option>Conventional Meter</option></select>{errors.meterType && <small className="zone-field-error">{errors.meterType}</small>}</label>
         </div>
-        <div className="zone-form-actions"><button type="button" className="zone-button zone-button-outline" onClick={onClose}>Cancel</button><button type="submit" className="zone-button">Validate meter</button></div>
+        <div className="zone-form-actions">
+          <button type="button" className="zone-button zone-button-outline" disabled={saving} onClick={onClose}>Cancel</button>
+          <button type="submit" className="zone-button" disabled={saving || Boolean(customerError)}>{saving ? "Saving…" : edit ? "Save meter" : "Add meter"}</button>
+        </div>
       </form>
     </Modal>
   );

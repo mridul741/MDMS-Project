@@ -39,7 +39,10 @@
   font-weight: 600;
 }
 
-.meter-data-filters input {
+.meter-data-filters input,
+.meter-data-filters select {
+  box-sizing: border-box;
+  min-width: 180px;
   padding: 10px;
   border: 1px solid var(--border);
   border-radius: 8px;

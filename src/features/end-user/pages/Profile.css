@@ -55,7 +55,7 @@
   margin: 0 0 6px;
 }
 
-.profile-sidebar > p {
+.profile-identity .mdms-account-detail {
   color: var(--text);
   font-size: 13px;
   margin: 0 0 24px;
@@ -93,6 +93,23 @@
   color: var(--text);
   font-size: 14px;
   margin: 0 0 28px;
+}
+
+.profile-message {
+  padding: 11px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.profile-message.success {
+  color: #166534;
+  background: #dcfce7;
+}
+
+.profile-message.error {
+  color: #991b1b;
+  background: #fee2e2;
 }
 
 .profile-form-grid {
@@ -145,6 +162,11 @@
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
+}
+
+.profile-save-button:disabled {
+  cursor: wait;
+  opacity: 0.65;
 }
 
 .notification-setting {

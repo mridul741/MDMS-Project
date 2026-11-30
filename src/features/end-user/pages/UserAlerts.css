@@ -112,6 +112,29 @@
   color: #1e40af;
 }
 
+.alert-type.billing,
+.alert-type.payment {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.alert-type.meter,
+.alert-type.system {
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+.alert-type.alert {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.user-alerts-error {
+  color: #b91c1c;
+  font-size: 13px;
+  margin: 0 0 16px;
+}
+
 .alert-card-content > p {
   color: var(--text);
   font-size: 14px;

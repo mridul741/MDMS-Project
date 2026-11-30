@@ -76,7 +76,7 @@ export default function UserManagement() {
             { label: "CUSTOMER ID", render: (customer) => <span className="zone-id">{customer.id}</span> },
             { label: "CUSTOMER NAME", render: (customer) => <div className="zone-person-cell"><span className="zone-small-avatar">{customer.name.split(" ").map((part) => part[0]).join("")}</span><strong>{customer.name}</strong></div> },
             { label: "EMAIL", render: (customer) => <span className="zone-muted">{customer.email}</span> },
-            { label: "PHONE", render: (customer) => customer.phone },
+            { label: "PHONE", render: (customer) => customer.phone || <span className="zone-muted">Not recorded</span> },
             { label: "METERS", render: (customer) => <span className="zone-count-badge">{customer.meterCount}</span> },
             { label: "STATUS", render: (customer) => <StatusBadge value={customer.status} /> },
             { label: "ACTIONS", render: (customer) => <button type="button" className="zone-row-button" onClick={() => viewCustomer(customer)}><Eye size={15} /> View</button> },
@@ -90,12 +90,12 @@ export default function UserManagement() {
           <>
             <dl className="zone-detail-grid zone-customer-details">
               <div><dt>Customer ID</dt><dd>{selected.id}</dd></div><div><dt>Full name</dt><dd>{selected.name}</dd></div>
-              <div><dt>Email</dt><dd>{selected.email}</dd></div><div><dt>Phone</dt><dd>{selected.phone}</dd></div>
-              <div className="zone-form-wide"><dt>Address</dt><dd>{selected.address}</dd></div><div><dt>Account status</dt><dd><StatusBadge value={selected.status} /></dd></div>
+              <div><dt>Email</dt><dd>{selected.email}</dd></div><div><dt>Phone</dt><dd>{selected.phone || "Not recorded"}</dd></div>
+              <div className="zone-form-wide"><dt>Address</dt><dd>{selected.address || "Not recorded"}</dd></div><div><dt>Account status</dt><dd><StatusBadge value={selected.status} /></dd></div>
             </dl>
             <div className="zone-modal-subheading"><h3>Owned meters</h3><span>{ownedMeters.length}</span></div>
             {ownedMeters.length === 0 ? <p className="zone-muted">No meters are currently assigned.</p> : (
-              <div className="zone-owned-meters">{ownedMeters.map((meter) => <div key={meter.id}><span>{meter.id}<small>{meter.tariffCategory}</small></span><StatusBadge value={meter.status} /><strong>{meter.lastReading.toLocaleString()} kWh</strong></div>)}</div>
+              <div className="zone-owned-meters">{ownedMeters.map((meter) => <div key={meter.id}><span>{meter.meterNumber}<small>{meter.meterType}</small></span><StatusBadge value={meter.status} /><strong>{meter.latestConsumption === null ? "No readings" : `${meter.latestConsumption.toFixed(2)} kWh`}</strong></div>)}</div>
             )}
           </>
         )}

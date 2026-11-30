@@ -30,6 +30,44 @@ export function PageHeading({
   );
 }
 
+export function AccountIdentity({
+  name,
+  role,
+  detail,
+  className = "",
+  avatarClassName = "",
+  nameClassName = "",
+  detailClassName = "",
+}: {
+  name: string;
+  role: string;
+  detail?: string;
+  className?: string;
+  avatarClassName?: string;
+  nameClassName?: string;
+  detailClassName?: string;
+}) {
+  const initials = name
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((part) => part[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+
+  return (
+    <div className={`mdms-account-identity ${className}`.trim()}>
+      <div className={`mdms-account-avatar ${avatarClassName}`.trim()} aria-hidden="true">
+        {initials}
+      </div>
+      <h2 className={`mdms-account-name ${nameClassName}`.trim()}>{name}</h2>
+      <p className={`mdms-account-detail ${detailClassName}`.trim()}>
+        {role}{detail ? ` · ${detail}` : ""}
+      </p>
+    </div>
+  );
+}
+
 export function StatusBadge({
   value,
   className = "mdms-status",
@@ -255,6 +293,17 @@ export interface DataTableColumn<Row> {
   className?: string;
 }
 
+export interface DataTablePagination {
+  page: number;
+  pages: number;
+  total: number;
+  perPage: number;
+  onPageChange: (page: number) => void;
+  onPerPageChange?: (perPage: number) => void;
+  itemLabel?: string;
+  disabled?: boolean;
+}
+
 export function PaginationControls({
   page,
   pages,
@@ -263,6 +312,7 @@ export function PaginationControls({
   onPageChange,
   onPerPageChange,
   itemLabel = "records",
+  disabled = false,
 }: {
   page: number;
   pages: number;
@@ -271,6 +321,7 @@ export function PaginationControls({
   onPageChange: (page: number) => void;
   onPerPageChange?: (perPage: number) => void;
   itemLabel?: string;
+  disabled?: boolean;
 }) {
   const pageCount = Math.max(pages, 1);
   const firstItem = total === 0 ? 0 : (page - 1) * perPage + 1;
@@ -298,7 +349,7 @@ export function PaginationControls({
         <button
           type="button"
           aria-label="Previous page"
-          disabled={page <= 1}
+          disabled={disabled || page <= 1}
           onClick={() => onPageChange(page - 1)}
         >
           <ChevronLeft size={16} />
@@ -307,7 +358,7 @@ export function PaginationControls({
         <button
           type="button"
           aria-label="Next page"
-          disabled={page >= pageCount}
+          disabled={disabled || page >= pageCount}
           onClick={() => onPageChange(page + 1)}
         >
           <ChevronRight size={16} />
@@ -326,6 +377,13 @@ export function DataTable<Row>({
   pageSizeOptions = [10, 25, 50],
   emptyTitle = "No records found",
   emptyDescription = "There are no records to display.",
+  pagination,
+  hidePagination = false,
+  loading = false,
+  loadingText = "Loading records...",
+  containerClassName = "",
+  scrollClassName = "",
+  tableClassName = "",
 }: {
   columns: readonly DataTableColumn<Row>[];
   data: readonly Row[];
@@ -335,6 +393,13 @@ export function DataTable<Row>({
   pageSizeOptions?: readonly number[];
   emptyTitle?: string;
   emptyDescription?: string;
+  pagination?: DataTablePagination;
+  hidePagination?: boolean;
+  loading?: boolean;
+  loadingText?: string;
+  containerClassName?: string;
+  scrollClassName?: string;
+  tableClassName?: string;
 }) {
   const defaultPageSize = Number.isInteger(pageSize) && pageSize > 0 ? pageSize : 10;
   const availablePageSizes = Array.from(
@@ -349,12 +414,12 @@ export function DataTable<Row>({
   const currentPage = Math.min(page, pageCount);
   const firstRow = data.length === 0 ? 0 : (currentPage - 1) * rowsPerPage + 1;
   const lastRow = Math.min(currentPage * rowsPerPage, data.length);
-  const visibleRows = data.slice(firstRow - 1, lastRow);
+  const visibleRows = pagination || hidePagination ? data : data.slice(firstRow - 1, lastRow);
 
   return (
-    <div className="mdms-data-table">
-      <div className="mdms-table-scroll">
-        <table aria-label={ariaLabel}>
+    <div className={`mdms-data-table ${containerClassName}`.trim()}>
+      <div className={`mdms-table-scroll ${scrollClassName}`.trim()}>
+        <table aria-label={ariaLabel} className={tableClassName}>
           <thead>
             <tr>
               {columns.map((column) => (
@@ -365,7 +430,13 @@ export function DataTable<Row>({
             </tr>
           </thead>
           <tbody>
-            {visibleRows.length > 0 ? (
+            {loading ? (
+              <tr>
+                <td className="mdms-empty-cell" colSpan={Math.max(columns.length, 1)} role="status">
+                  {loadingText}
+                </td>
+              </tr>
+            ) : visibleRows.length > 0 ? (
               visibleRows.map((row) => (
                 <tr key={getRowKey(row)}>
                   {columns.map((column) => (
@@ -385,44 +456,57 @@ export function DataTable<Row>({
           </tbody>
         </table>
       </div>
-      <footer className="mdms-table-footer">
-        <label>
-          Rows per page
-          <select
-            value={rowsPerPage}
-            onChange={(event) => {
-              setRowsPerPage(Number(event.target.value));
-              setPage(1);
-            }}
-          >
-            {availablePageSizes.map((size) => (
-              <option key={size} value={size}>{size}</option>
-            ))}
-          </select>
-        </label>
-        <span aria-live="polite">
-          {firstRow}-{lastRow} of {data.length}
-        </span>
-        <div className="mdms-table-pagination">
-          <button
-            type="button"
-            aria-label="Previous page"
-            disabled={currentPage <= 1}
-            onClick={() => setPage(currentPage - 1)}
-          >
-            <ChevronLeft size={16} />
-          </button>
-          <span>{currentPage} / {pageCount}</span>
-          <button
-            type="button"
-            aria-label="Next page"
-            disabled={currentPage >= pageCount}
-            onClick={() => setPage(currentPage + 1)}
-          >
-            <ChevronRight size={16} />
-          </button>
-        </div>
-      </footer>
+      {pagination ? (
+        <PaginationControls
+          page={pagination.page}
+          pages={pagination.pages}
+          total={pagination.total}
+          perPage={pagination.perPage}
+          onPageChange={pagination.onPageChange}
+          onPerPageChange={pagination.onPerPageChange}
+          itemLabel={pagination.itemLabel}
+          disabled={pagination.disabled}
+        />
+      ) : !hidePagination && (
+        <footer className="mdms-table-footer">
+          <label>
+            Rows per page
+            <select
+              value={rowsPerPage}
+              onChange={(event) => {
+                setRowsPerPage(Number(event.target.value));
+                setPage(1);
+              }}
+            >
+              {availablePageSizes.map((size) => (
+                <option key={size} value={size}>{size}</option>
+              ))}
+            </select>
+          </label>
+          <span aria-live="polite">
+            {firstRow}-{lastRow} of {data.length}
+          </span>
+          <div className="mdms-table-pagination">
+            <button
+              type="button"
+              aria-label="Previous page"
+              disabled={currentPage <= 1}
+              onClick={() => setPage(currentPage - 1)}
+            >
+              <ChevronLeft size={16} />
+            </button>
+            <span>{currentPage} / {pageCount}</span>
+            <button
+              type="button"
+              aria-label="Next page"
+              disabled={currentPage >= pageCount}
+              onClick={() => setPage(currentPage + 1)}
+            >
+              <ChevronRight size={16} />
+            </button>
+          </div>
+        </footer>
+      )}
     </div>
   );
 }

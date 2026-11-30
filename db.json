@@ -68,7 +68,7 @@
       "location": "Mangalore",
       "pincode": "",
       "description": "Mangalore electricity distribution zone",
-      "meterCount": 13,
+      "meterCount": 14,
       "status": "Active"
     },
     {
@@ -100,6 +100,60 @@
       "description": "Mulki electricity distribution zone",
       "meterCount": 12,
       "status": "Active"
+    }
+  ],
+  "zoneSettings": [
+    {
+      "id": "Z001",
+      "zoneId": "Z001",
+      "highConsumption": 300,
+      "lowConsumption": 10,
+      "readingFrequencyMinutes": 60,
+      "inactiveMeterHours": 24,
+      "notifications": {
+        "email": true,
+        "sms": false,
+        "inApp": true
+      }
+    },
+    {
+      "id": "Z002",
+      "zoneId": "Z002",
+      "highConsumption": 300,
+      "lowConsumption": 10,
+      "readingFrequencyMinutes": 60,
+      "inactiveMeterHours": 24,
+      "notifications": {
+        "email": true,
+        "sms": false,
+        "inApp": true
+      }
+    },
+    {
+      "id": "Z003",
+      "zoneId": "Z003",
+      "highConsumption": 300,
+      "lowConsumption": 10,
+      "readingFrequencyMinutes": 60,
+      "inactiveMeterHours": 24,
+      "notifications": {
+        "email": true,
+        "sms": false,
+        "inApp": true
+      }
+    },
+    {
+      "id": "Z004",
+      "zoneId": "Z004",
+      "highConsumption": 300,
+      "lowConsumption": 10,
+      "readingFrequencyMinutes": 60,
+      "inactiveMeterHours": 24,
+      "notifications": {
+        "email": true,
+        "sms": false,
+        "inApp": true
+      }
     }
   ],
   "endUsers": [
@@ -1388,6 +1442,14 @@
       "zoneId": "Z004",
       "type": "Smart Meter",
       "status": "Active"
+    },
+    {
+      "id": "BdypjeuWJVk",
+      "meterNumber": "MNG3456",
+      "endUserId": "EU018",
+      "zoneId": "Z001",
+      "type": "Smart Meter",
+      "status": "Active"
     }
   ],
   "enterpriseSettings": {
@@ -1551,8 +1613,8 @@
       "unitsConsumed": 224.74,
       "amount": 1171.42,
       "dueDate": "2026-08-15",
-      "paidDate": null,
-      "status": "Pending"
+      "paidDate": "2026-11-30",
+      "status": "Paid"
     },
     {
       "id": "BILL00011",
@@ -1968,7 +2030,7 @@
       "billingPeriod": "2026-02",
       "billingStartDate": "2026-02-01",
       "billingEndDate": "2026-02-28",
-      "unitsConsumed": 124.0,
+      "unitsConsumed": 124,
       "amount": 702.91,
       "dueDate": "2026-02-15",
       "paidDate": null,
@@ -2081,7 +2143,7 @@
       "billingStartDate": "2026-10-01",
       "billingEndDate": "2026-10-31",
       "unitsConsumed": 86.75,
-      "amount": 514.0,
+      "amount": 514,
       "dueDate": "2026-10-15",
       "paidDate": "2026-10-13",
       "status": "Paid"
@@ -2991,7 +3053,7 @@
       "billingStartDate": "2026-03-01",
       "billingEndDate": "2026-03-31",
       "unitsConsumed": 85.58,
-      "amount": 540.0,
+      "amount": 540,
       "dueDate": "2026-03-15",
       "paidDate": "2026-03-13",
       "status": "Paid"
@@ -3733,7 +3795,7 @@
       "billingStartDate": "2026-08-01",
       "billingEndDate": "2026-08-31",
       "unitsConsumed": 224.99,
-      "amount": 1284.0,
+      "amount": 1284,
       "dueDate": "2026-08-15",
       "paidDate": "2026-08-13",
       "status": "Paid"
@@ -5216,7 +5278,7 @@
       "billingPeriod": "2026-06",
       "billingStartDate": "2026-06-01",
       "billingEndDate": "2026-06-30",
-      "unitsConsumed": 95.0,
+      "unitsConsumed": 95,
       "amount": 498.63,
       "dueDate": "2026-06-15",
       "paidDate": "2026-06-13",
@@ -5595,7 +5657,7 @@
       "billingStartDate": "2026-09-01",
       "billingEndDate": "2026-09-30",
       "unitsConsumed": 204.72,
-      "amount": 1172.0,
+      "amount": 1172,
       "dueDate": "2026-09-15",
       "paidDate": "2026-09-13",
       "status": "Paid"
@@ -5734,7 +5796,7 @@
       "billingPeriod": "2026-07",
       "billingStartDate": "2026-07-01",
       "billingEndDate": "2026-07-31",
-      "unitsConsumed": 213.0,
+      "unitsConsumed": 213,
       "amount": 1241.47,
       "dueDate": "2026-07-15",
       "paidDate": "2026-07-13",
@@ -7555,7 +7617,7 @@
       "billingStartDate": "2026-05-01",
       "billingEndDate": "2026-05-31",
       "unitsConsumed": 119.55,
-      "amount": 829.0,
+      "amount": 829,
       "dueDate": "2026-05-15",
       "paidDate": "2026-05-13",
       "status": "Paid"
@@ -8157,7 +8219,7 @@
       "billingStartDate": "2025-12-01",
       "billingEndDate": "2025-12-31",
       "unitsConsumed": 227.15,
-      "amount": 1587.0,
+      "amount": 1587,
       "dueDate": "2025-12-15",
       "paidDate": "2025-12-13",
       "status": "Paid"
@@ -8591,7 +8653,7 @@
       "billingStartDate": "2026-07-01",
       "billingEndDate": "2026-07-31",
       "unitsConsumed": 102.3,
-      "amount": 707.0,
+      "amount": 707,
       "dueDate": "2026-07-15",
       "paidDate": "2026-07-13",
       "status": "Paid"
@@ -8661,7 +8723,7 @@
       "billingStartDate": "2025-12-01",
       "billingEndDate": "2025-12-31",
       "unitsConsumed": 77.75,
-      "amount": 521.0,
+      "amount": 521,
       "dueDate": "2025-12-15",
       "paidDate": "2025-12-13",
       "status": "Paid"
@@ -8926,7 +8988,7 @@
       "billingPeriod": "2026-07",
       "billingStartDate": "2026-07-01",
       "billingEndDate": "2026-07-31",
-      "unitsConsumed": 187.0,
+      "unitsConsumed": 187,
       "amount": 1007.64,
       "dueDate": "2026-07-15",
       "paidDate": "2026-07-13",
@@ -8941,7 +9003,7 @@
       "billingStartDate": "2026-08-01",
       "billingEndDate": "2026-08-31",
       "unitsConsumed": 204.83,
-      "amount": 1397.0,
+      "amount": 1397,
       "dueDate": "2026-08-15",
       "paidDate": "2026-08-13",
       "status": "Paid"
@@ -9109,7 +9171,7 @@
       "billingStartDate": "2026-08-01",
       "billingEndDate": "2026-08-31",
       "unitsConsumed": 183.5,
-      "amount": 1150.0,
+      "amount": 1150,
       "dueDate": "2026-08-15",
       "paidDate": null,
       "status": "Pending"
@@ -9234,7 +9296,7 @@
       "billingPeriod": "2026-05",
       "billingStartDate": "2026-05-01",
       "billingEndDate": "2026-05-31",
-      "unitsConsumed": 143.0,
+      "unitsConsumed": 143,
       "amount": 950.8,
       "dueDate": "2026-05-15",
       "paidDate": "2026-05-13",
@@ -9332,7 +9394,7 @@
       "billingPeriod": "2025-12",
       "billingStartDate": "2025-12-01",
       "billingEndDate": "2025-12-31",
-      "unitsConsumed": 205.0,
+      "unitsConsumed": 205,
       "amount": 1186.35,
       "dueDate": "2025-12-15",
       "paidDate": "2025-12-13",
@@ -9582,7 +9644,7 @@
       "meterId": "M001",
       "zoneId": "Z001",
       "date": "2025-11-13",
-      "units": 7.0
+      "units": 7
     },
     {
       "id": "BD00014",
@@ -11894,7 +11956,7 @@
       "meterId": "M001",
       "zoneId": "Z001",
       "date": "2026-08-29",
-      "units": 9.0
+      "units": 9
     },
     {
       "id": "BD00303",
@@ -12603,7 +12665,7 @@
       "title": "Monthly bill generated",
       "message": "Demo notification for Aarav Kumar.",
       "type": "Billing",
-      "read": false,
+      "read": true,
       "createdAt": "2026-11-02T09:30:00"
     },
     {
@@ -12746,5 +12808,6 @@
       "read": true,
       "createdAt": "2026-11-16T09:30:00"
     }
-  ]
+  ],
+  "$schema": "./node_modules/json-server/schema.json"
 }

@@ -1,53 +1,154 @@
-
 import "./Profile.css";
-import { useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { AccountIdentity, ErrorState, LoadingState } from "../../../shared/components/SharedComponents";
+import { useAuth } from "../../auth/context/useAuth";
+import { changeDemoPassword } from "../../auth/services/authService";
+import {
+  DEFAULT_NOTIFICATION_PREFERENCES,
+  getEndUser,
+  updateEndUser,
+} from "../services/endUserService";
+import type { EndUserRecord, NotificationPreferences } from "../types/endUser";
 
 type ProfileTab = "Personal Information" | "Security" | "Notifications";
+type Message = { type: "success" | "error"; text: string } | null;
 
 function Profile() {
-  const [activeTab, setActiveTab] =
-    useState<ProfileTab>("Personal Information");
-
-  const [name, setName] = useState("Rahul Sharma");
-  const [email, setEmail] = useState("rahul.sharma@example.com");
-  const [phone, setPhone] = useState("9876543210");
-  const [address, setAddress] = useState("Mangalore, Karnataka");
-  const [emailNotifications, setEmailNotifications] = useState(true);
-  const [smsNotifications, setSmsNotifications] = useState(true);
-  const [billReminders, setBillReminders] = useState(true);
-  const [consumptionAlerts, setConsumptionAlerts] = useState(true);
-
+  const { user } = useAuth();
+  const customerId = user?.role === "end-user" ? user.customerId : undefined;
+  const [activeTab, setActiveTab] = useState<ProfileTab>("Personal Information");
+  const [profile, setProfile] = useState<EndUserRecord | null>(null);
+  const [retry, setRetry] = useState(0);
+  const requestKey = JSON.stringify([customerId, retry]);
+  const [loadState, setLoadState] = useState<{ key: string; error?: string } | null>(null);
+  const loading = loadState?.key !== requestKey;
+  const loadError = loadState?.key === requestKey ? loadState.error ?? "" : "";
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [savingPreferences, setSavingPreferences] = useState(false);
+  const [message, setMessage] = useState<Message>(null);
+  const [preferences, setPreferences] = useState<NotificationPreferences>(
+    DEFAULT_NOTIFICATION_PREFERENCES,
+  );
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
 
-  const handleProfileSave = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    alert("Profile information saved successfully (demo only).");
+  useEffect(() => {
+    let active = true;
+    if (!customerId) return () => { active = false; };
+
+    getEndUser(customerId)
+      .then(({ data }) => {
+        if (!active) return;
+        setProfile(data);
+        setPreferences({
+          ...DEFAULT_NOTIFICATION_PREFERENCES,
+          ...data.notificationPreferences,
+        });
+        setLoadState({ key: requestKey });
+      })
+      .catch((cause: unknown) => {
+        console.error("Unable to load customer profile.", cause);
+        if (active) {
+          setLoadState({
+            key: requestKey,
+            error: "Unable to load your profile. Check whether JSON Server is running.",
+          });
+        }
+      });
+
+    return () => { active = false; };
+  }, [customerId, retry, requestKey]);
+
+  const handleProfileSave = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!customerId || !profile) return;
+    setSavingProfile(true);
+    setMessage(null);
+    try {
+      const { data } = await updateEndUser(customerId, {
+        name: profile.name.trim(),
+        email: profile.email.trim(),
+        phone: profile.phone?.trim() ?? "",
+        address: profile.address?.trim() ?? "",
+      });
+      setProfile(data);
+      setMessage({ type: "success", text: "Profile information saved." });
+    } catch (cause: unknown) {
+      console.error("Unable to save customer profile.", cause);
+      setMessage({ type: "error", text: "Unable to save profile changes. Please try again." });
+    } finally {
+      setSavingProfile(false);
+    }
   };
 
-  const handlePasswordChange = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-
+  const handlePasswordChange = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setMessage(null);
     if (newPassword !== confirmPassword) {
-      alert("New password and confirmation do not match.");
+      setMessage({ type: "error", text: "New password and confirmation do not match." });
       return;
     }
-
     if (newPassword.length < 8) {
-      alert("New password must contain at least 8 characters.");
+      setMessage({ type: "error", text: "New password must contain at least 8 characters." });
+      return;
+    }
+    if (!user || !changeDemoPassword(user.email, currentPassword, newPassword)) {
+      setMessage({ type: "error", text: "Current password is incorrect." });
       return;
     }
 
-    alert("Password change is a demo only. No password was changed.");
+    setMessage({ type: "success", text: "Demo account password updated." });
     setCurrentPassword("");
     setNewPassword("");
     setConfirmPassword("");
   };
 
-  const handleNotificationSave = () => {
-    alert("Notification preferences saved successfully (demo only).");
+  const handleNotificationSave = async () => {
+    if (!customerId) return;
+    setSavingPreferences(true);
+    setMessage(null);
+    try {
+      const { data } = await updateEndUser(customerId, {
+        notificationPreferences: preferences,
+      });
+      setProfile(data);
+      setMessage({ type: "success", text: "Notification preferences saved." });
+    } catch (cause: unknown) {
+      console.error("Unable to save notification preferences.", cause);
+      setMessage({ type: "error", text: "Unable to save notification preferences. Please try again." });
+    } finally {
+      setSavingPreferences(false);
+    }
   };
+
+  const updatePreference = (key: keyof NotificationPreferences, value: boolean) => {
+    setPreferences((current) => ({ ...current, [key]: value }));
+    setMessage(null);
+  };
+
+  if (!customerId) {
+    return (
+      <div className="profile-page">
+        <ErrorState
+          title="Profile unavailable"
+          description="The signed-in demo account is not linked to a customer record."
+        />
+      </div>
+    );
+  }
+  if (loading) return <LoadingState label="Loading your profile..." />;
+  if (loadError || !profile) {
+    return (
+      <div className="profile-page">
+        <ErrorState
+          title="Profile unavailable"
+          description={loadError || "No customer profile is available."}
+          onRetry={() => setRetry((current) => current + 1)}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="profile-page">
@@ -58,22 +159,24 @@ function Profile() {
 
       <div className="profile-layout">
         <aside className="profile-sidebar">
-          <div className="profile-avatar">RS</div>
-          <h2>{name}</h2>
-          <p>End User</p>
-
-          <nav className="profile-tabs">
-            {(
-              [
-                "Personal Information",
-                "Security",
-                "Notifications",
-              ] as ProfileTab[]
-            ).map((tab) => (
+          <AccountIdentity
+            name={profile.name}
+            role="End User"
+            detail={profile.id}
+            className="profile-identity"
+            avatarClassName="profile-avatar"
+          />
+          <nav className="profile-tabs" aria-label="Profile sections">
+            {(["Personal Information", "Security", "Notifications"] as const).map((tab) => (
               <button
+                type="button"
                 key={tab}
                 className={activeTab === tab ? "active" : ""}
-                onClick={() => setActiveTab(tab)}
+                aria-current={activeTab === tab ? "page" : undefined}
+                onClick={() => {
+                  setActiveTab(tab);
+                  setMessage(null);
+                }}
               >
                 {tab}
               </button>
@@ -82,60 +185,57 @@ function Profile() {
         </aside>
 
         <main className="profile-content">
+          {message && (
+            <p className={`profile-message ${message.type}`} role={message.type === "error" ? "alert" : "status"}>
+              {message.text}
+            </p>
+          )}
+
           {activeTab === "Personal Information" && (
             <section>
               <h2>Personal Information</h2>
-              <p className="profile-description">
-                Update your personal and contact details.
-              </p>
-
+              <p className="profile-description">Update your personal and contact details.</p>
               <form onSubmit={handleProfileSave}>
                 <div className="profile-form-grid">
                   <div className="profile-field">
                     <label htmlFor="profile-name">Full Name</label>
                     <input
                       id="profile-name"
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
+                      value={profile.name}
+                      onChange={(event) => setProfile({ ...profile, name: event.target.value })}
                       required
                     />
                   </div>
-
                   <div className="profile-field">
                     <label htmlFor="profile-email">Email Address</label>
                     <input
                       id="profile-email"
                       type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
+                      value={profile.email}
+                      onChange={(event) => setProfile({ ...profile, email: event.target.value })}
                       required
                     />
                   </div>
-
                   <div className="profile-field">
                     <label htmlFor="profile-phone">Phone Number</label>
                     <input
                       id="profile-phone"
                       type="tel"
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      required
+                      value={profile.phone ?? ""}
+                      onChange={(event) => setProfile({ ...profile, phone: event.target.value })}
                     />
                   </div>
-
                   <div className="profile-field">
                     <label htmlFor="profile-address">Address</label>
                     <input
                       id="profile-address"
-                      value={address}
-                      onChange={(e) => setAddress(e.target.value)}
-                      required
+                      value={profile.address ?? ""}
+                      onChange={(event) => setProfile({ ...profile, address: event.target.value })}
                     />
                   </div>
                 </div>
-
-                <button type="submit" className="profile-save-button">
-                  Save Changes
+                <button type="submit" className="profile-save-button" disabled={savingProfile}>
+                  {savingProfile ? "Saving..." : "Save Changes"}
                 </button>
               </form>
             </section>
@@ -144,52 +244,42 @@ function Profile() {
           {activeTab === "Security" && (
             <section>
               <h2>Security Settings</h2>
-              <p className="profile-description">
-                Change your account password.
-              </p>
-
+              <p className="profile-description">Change your demo account password.</p>
               <form onSubmit={handlePasswordChange}>
                 <div className="profile-password-fields">
                   <div className="profile-field">
-                    <label htmlFor="current-password">
-                      Current Password
-                    </label>
+                    <label htmlFor="current-password">Current Password</label>
                     <input
                       id="current-password"
                       type="password"
                       value={currentPassword}
-                      onChange={(e) => setCurrentPassword(e.target.value)}
+                      onChange={(event) => setCurrentPassword(event.target.value)}
                       required
                     />
                   </div>
-
                   <div className="profile-field">
                     <label htmlFor="new-password">New Password</label>
                     <input
                       id="new-password"
                       type="password"
                       value={newPassword}
-                      onChange={(e) => setNewPassword(e.target.value)}
+                      onChange={(event) => setNewPassword(event.target.value)}
                       minLength={8}
                       required
                     />
                   </div>
-
                   <div className="profile-field">
-                    <label htmlFor="confirm-password">
-                      Confirm New Password
-                    </label>
+                    <label htmlFor="confirm-password">Confirm New Password</label>
                     <input
                       id="confirm-password"
                       type="password"
                       value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      onChange={(event) => setConfirmPassword(event.target.value)}
                       minLength={8}
                       required
                     />
                   </div>
                 </div>
-
                 <button type="submit" className="profile-save-button">
                   Update Password
                 </button>
@@ -203,72 +293,39 @@ function Profile() {
               <p className="profile-description">
                 Choose which notifications you want to receive.
               </p>
-
-              <div className="notification-setting">
-                <div>
-                  <strong>Email Notifications</strong>
-                  <p>Receive updates through email.</p>
+              {([
+                ["email", "Email Notifications", "Receive updates through email."],
+                ["sms", "SMS Notifications", "Receive updates through text messages."],
+                ["billReminders", "Bill Payment Reminders", "Get reminders about upcoming bill payments."],
+                ["consumptionAlerts", "Consumption Alerts", "Get notified about unusual electricity usage."],
+              ] as const).map(([key, title, description]) => (
+                <div className="notification-setting" key={key}>
+                  <div>
+                    <strong>{title}</strong>
+                    <p>{description}</p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={preferences[key]}
+                    onChange={(event) => updatePreference(key, event.target.checked)}
+                    aria-label={title}
+                  />
                 </div>
-                <input
-                  type="checkbox"
-                  checked={emailNotifications}
-                  onChange={(e) => setEmailNotifications(e.target.checked)}
-                  aria-label="Email notifications"
-                />
-              </div>
-
-              <div className="notification-setting">
-                <div>
-                  <strong>SMS Notifications</strong>
-                  <p>Receive updates through text messages.</p>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={smsNotifications}
-                  onChange={(e) => setSmsNotifications(e.target.checked)}
-                  aria-label="SMS notifications"
-                />
-              </div>
-
-              <div className="notification-setting">
-                <div>
-                  <strong>Bill Payment Reminders</strong>
-                  <p>Get reminders about upcoming bill payments.</p>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={billReminders}
-                  onChange={(e) => setBillReminders(e.target.checked)}
-                  aria-label="Bill payment reminders"
-                />
-              </div>
-
-              <div className="notification-setting">
-                <div>
-                  <strong>Consumption Alerts</strong>
-                  <p>Get notified about unusual electricity usage.</p>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={consumptionAlerts}
-                  onChange={(e) => setConsumptionAlerts(e.target.checked)}
-                  aria-label="Consumption alerts"
-                />
-              </div>
-
+              ))}
               <button
+                type="button"
                 className="profile-save-button"
+                disabled={savingPreferences}
                 onClick={handleNotificationSave}
               >
-                Save Preferences
+                {savingPreferences ? "Saving..." : "Save Preferences"}
               </button>
             </section>
           )}
         </main>
       </div>
-
       <p className="profile-demo-note">
-        Demo profile information. Changes are not saved to a backend.
+        Profile and notification preference changes are stored in the Phase 1 demo data.
       </p>
     </div>
   );

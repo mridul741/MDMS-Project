@@ -1,55 +1,84 @@
-
 import "./Bills.css";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import {
+  DataTable,
+  ErrorState,
+  LoadingState,
+  PaginationControls,
+} from "../../../shared/components/SharedComponents";
+import { useAuth } from "../../auth/context/useAuth";
+import { APP_ROUTES } from "../../../shared/routes/routePaths";
+import { getEndUserBills } from "../services/endUserService";
+import type { EndUserBill, JsonServerPage } from "../types/endUser";
 
-type Bill = {
-  id: number;
-  month: string;
-  amount: number;
-  dueDate: string;
-  status: "Paid" | "Pending" | "Overdue";
+const formatCurrency = (amount: number) =>
+  `₹${amount.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+
+const formatPeriod = (period: string) => {
+  const [year, month] = period.split("-");
+  return new Date(Number(year), Number(month) - 1, 1).toLocaleDateString("en-IN", {
+    month: "long",
+    year: "numeric",
+  });
 };
 
-const bills: Bill[] = [
-  {
-    id: 1,
-    month: "November 2026",
-    amount: 1850,
-    dueDate: "05 Dec 2026",
-    status: "Pending",
-  },
-  {
-    id: 2,
-    month: "October 2026",
-    amount: 1620,
-    dueDate: "05 Nov 2026",
-    status: "Paid",
-  },
-  {
-    id: 3,
-    month: "September 2026",
-    amount: 1740,
-    dueDate: "05 Oct 2026",
-    status: "Paid",
-  },
-  {
-    id: 4,
-    month: "August 2026",
-    amount: 1920,
-    dueDate: "05 Sep 2026",
-    status: "Overdue",
-  },
-];
+const formatDate = (date: string) =>
+  new Date(`${date}T00:00:00`).toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
 
 function Bills() {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const customerId = user?.role === "end-user" ? user.customerId : undefined;
   const [statusFilter, setStatusFilter] = useState("All");
+  const [page, setPage] = useState(1);
+  const [perPage, setPerPage] = useState(10);
+  const [bills, setBills] = useState<EndUserBill[]>([]);
+  const [result, setResult] = useState<JsonServerPage<EndUserBill> | null>(null);
+  const [retry, setRetry] = useState(0);
+  const requestKey = JSON.stringify([customerId, page, perPage, statusFilter, retry]);
+  const [loadState, setLoadState] = useState<{ key: string; error?: string } | null>(null);
+  const loading = loadState?.key !== requestKey;
+  const error = loadState?.key === requestKey ? loadState.error ?? "" : "";
 
-  const filteredBills =
-    statusFilter === "All"
-      ? bills
-      : bills.filter((bill) => bill.status === statusFilter);
+  useEffect(() => {
+    let active = true;
+    if (!customerId) return () => { active = false; };
+
+    getEndUserBills(customerId, page, perPage, statusFilter)
+      .then(({ data }) => {
+        if (!active) return;
+        setBills(data.data);
+        setResult(data);
+        setLoadState({ key: requestKey });
+      })
+      .catch((cause: unknown) => {
+        console.error("Unable to load customer bills.", cause);
+        if (active) {
+          setLoadState({
+            key: requestKey,
+            error: "Unable to load your bills. Check whether JSON Server is running.",
+          });
+        }
+      });
+
+    return () => { active = false; };
+  }, [customerId, page, perPage, statusFilter, retry, requestKey]);
+
+  if (!customerId) {
+    return (
+      <div className="bills-page">
+        <ErrorState
+          title="Bills unavailable"
+          description="The signed-in demo account is not linked to a customer record."
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="bills-page">
@@ -61,7 +90,10 @@ function Bills() {
 
         <select
           value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
+          onChange={(event) => {
+            setStatusFilter(event.target.value);
+            setPage(1);
+          }}
           aria-label="Filter bills by status"
         >
           <option value="All">All Statuses</option>
@@ -71,46 +103,72 @@ function Bills() {
         </select>
       </div>
 
-      <div className="bills-table-container">
-        <table className="bills-table">
-          <thead>
-            <tr>
-              <th>Month</th>
-              <th>Amount</th>
-              <th>Due Date</th>
-              <th>Status</th>
-              <th>Action</th>
-            </tr>
-          </thead>
-
-          <tbody>
-            {filteredBills.map((bill) => (
-              <tr key={bill.id}>
-                <td>{bill.month}</td>
-                <td>₹{bill.amount.toLocaleString("en-IN")}</td>
-                <td>{bill.dueDate}</td>
-                <td>
-                  <span className={`bill-status ${bill.status.toLowerCase()}`}>
-                    {bill.status}
-                  </span>
-                </td>
-                <td>
-                  <button
-                    className="bill-action"
-                    onClick={() => navigate(`/user/bills/${bill.id}`)}
-                  >
-                    {bill.status === "Paid" ? "View" : "View / Pay"}
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      <p className="bills-note">
-        Note: All bills are generated on the 1st of every month.
-      </p>
+      {error && (
+        <ErrorState
+          title="Bills unavailable"
+          description={error}
+          onRetry={() => setRetry((current) => current + 1)}
+        />
+      )}
+      {loading && <LoadingState label="Loading your bills..." />}
+      {!loading && !error && (
+        <>
+        <DataTable
+          data={bills}
+          getRowKey={(bill) => bill.id}
+          ariaLabel="Bill history"
+          containerClassName="bills-table-container"
+          tableClassName="bills-table"
+          hidePagination
+          emptyTitle="No bills found"
+          emptyDescription="There are no bills for the selected status."
+          columns={[
+            { id: "month", header: "Month", render: (bill) => formatPeriod(bill.billingPeriod) },
+            { id: "amount", header: "Amount", render: (bill) => formatCurrency(bill.amount) },
+            { id: "due-date", header: "Due Date", render: (bill) => formatDate(bill.dueDate) },
+            {
+              id: "status",
+              header: "Status",
+              render: (bill) => (
+                <span className={`bill-status ${bill.status.toLowerCase()}`}>
+                  {bill.status}
+                </span>
+              ),
+            },
+            {
+              id: "action",
+              header: "Action",
+              render: (bill) => (
+                <button
+                  type="button"
+                  className="bill-action"
+                  onClick={() => navigate(APP_ROUTES.user.billDetails(bill.id))}
+                >
+                  {bill.status === "Paid" ? "View" : "View / Pay"}
+                </button>
+              ),
+            },
+          ]}
+        />
+          {result && (
+            <PaginationControls
+              page={page}
+              pages={result.pages}
+              total={result.items}
+              perPage={perPage}
+              itemLabel="bills"
+              onPageChange={setPage}
+              onPerPageChange={(nextPerPage) => {
+                setPerPage(nextPerPage);
+                setPage(1);
+              }}
+            />
+          )}
+          <p className="bills-note">
+            Demo payments update bill status in JSON Server. No external payment gateway is used.
+          </p>
+        </>
+      )}
     </div>
   );
 }

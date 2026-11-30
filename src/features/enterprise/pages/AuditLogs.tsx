@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import {
+  DataTable,
   ErrorState,
   LoadingState,
   PaginationControls,
@@ -191,39 +192,36 @@ function AuditLogs() {
           </button>
         </div>
 
-        <div className="table-container">
-          <table className="enterprise-table audit-table">
-            <thead>
-              <tr>
-                <th>LOG ID</th>
-                <th>TIMESTAMP</th>
-                <th>USER</th>
-                <th>ACTION</th>
-                <th>RESOURCE</th>
-                <th>STATUS</th>
-              </tr>
-            </thead>
-            <tbody>
-              {logs.map((log) => (
-                <tr key={log.id}>
-                  <td className="audit-log-id">{log.id}</td>
-                  <td>{formatDate(log.timestamp)}</td>
-                  <td>{log.user}</td>
-                  <td><span className="audit-action">{log.action}</span></td>
-                  <td>{log.resource}</td>
-                  <td>
-                    <span className={`audit-status ${log.status === "Success" ? "success" : "failed"}`}>
-                      {log.status}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-              {logs.length === 0 && (
-                <tr><td colSpan={6} className="empty-table-message">No audit records match your filters.</td></tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          data={logs}
+          getRowKey={(log) => log.id}
+          ariaLabel="Audit logs"
+          scrollClassName="table-container"
+          tableClassName="enterprise-table audit-table"
+          hidePagination
+          emptyTitle="No audit records found"
+          emptyDescription="No audit records match the selected filters."
+          columns={[
+            { id: "log-id", header: "LOG ID", className: "audit-log-id", render: (log) => log.id },
+            { id: "timestamp", header: "TIMESTAMP", render: (log) => formatDate(log.timestamp) },
+            { id: "user", header: "USER", render: (log) => log.user },
+            {
+              id: "action",
+              header: "ACTION",
+              render: (log) => <span className="audit-action">{log.action}</span>,
+            },
+            { id: "resource", header: "RESOURCE", render: (log) => log.resource },
+            {
+              id: "status",
+              header: "STATUS",
+              render: (log) => (
+                <span className={`audit-status ${log.status === "Success" ? "success" : "failed"}`}>
+                  {log.status}
+                </span>
+              ),
+            },
+          ]}
+        />
         {result && (
           <PaginationControls
             page={query.page}

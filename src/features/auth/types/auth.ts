@@ -4,6 +4,7 @@ export interface AuthUser {
   email: string;
   name: string;
   role: AuthRole;
+  customerId?: string;
 }
 
 export interface AuthContextValue {

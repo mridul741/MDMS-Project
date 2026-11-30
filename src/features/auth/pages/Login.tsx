@@ -38,7 +38,6 @@ export default function Login() {
 
       navigate(
         state?.from?.pathname ?? ROLE_DESTINATIONS[authenticatedUser.role],
-        { replace: true },
       );
     } catch (cause) {
       console.error("Unable to sign in.", cause);
@@ -51,10 +50,12 @@ export default function Login() {
       event.preventDefault();
       return;
     }
+    event.preventDefault();
     setError("");
     setLoadingRole(role);
     try {
       switchRole(role);
+      navigate(ROLE_DESTINATIONS[role]);
     } catch (cause) {
       console.error("Unable to open the selected demo workspace.", cause);
       event.preventDefault();

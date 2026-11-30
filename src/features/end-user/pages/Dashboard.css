@@ -178,6 +178,12 @@
   transform: translateY(-2px);
 }
 
+.quick-actions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+  transform: none;
+}
+
 .quick-actions button span {
   font-size: 19px;
 }

@@ -1,28 +1,33 @@
 
 import { useEffect, useMemo, useState } from "react";
 
-import { getZoneConsumption } from "../services/reportService";
-import { getZones } from "../services/zoneService";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Legend,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import { DataTable } from "../../../shared/components/SharedComponents";
+import { getZoneConsumptionComparison } from "../services/reportService";
 
-import type { Zone } from "../types/zone";
-import type {
-  ConsumptionPeriod,
-  ZoneConsumption,
-} from "../types/zoneConsumption";
+import type { ConsumptionPeriod } from "../types/zoneConsumption";
+import type { ZoneConsumptionComparison } from "../services/reportService";
 
 function Reports() {
-  const [records, setRecords] = useState<ZoneConsumption[]>([]);
-  const [zones, setZones] = useState<Zone[]>([]);
+  const [records, setRecords] = useState<ZoneConsumptionComparison[]>([]);
   const [period, setPeriod] = useState<ConsumptionPeriod>("monthly");
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    Promise.all([getZoneConsumption(), getZones()])
-      .then(([consumptionResponse, zoneResponse]) => {
-        setRecords(consumptionResponse.data);
-        setZones(zoneResponse.data);
+    getZoneConsumptionComparison()
+      .then((consumptionRecords) => {
+        setRecords(consumptionRecords);
       })
       .catch((err: unknown) => {
         console.error(err);
@@ -32,16 +37,12 @@ function Reports() {
   }, []);
 
   const reportData = useMemo(() => {
-    return records.map((record) => {
-      const zone = zones.find((item) => item.id === record.zoneId);
-
-      return {
+    return records.map((record) => ({
         zoneId: record.zoneId,
-        zoneName: zone?.name || record.zoneId,
+        zoneName: record.zoneName,
         consumption: record[period],
-      };
-    });
-  }, [records, zones, period]);
+      }));
+  }, [records, period]);
 
   const totalConsumption = reportData.reduce(
     (total, item) => total + item.consumption,
@@ -97,10 +98,7 @@ function Reports() {
 
           <h2>Consumption Intelligence</h2>
 
-          <p>
-            Monitor energy consumption, compare distribution zones,
-            and understand consumption patterns across your network.
-          </p>
+          <p>Monitor energy consumption and compare daily, weekly, and monthly usage across zones.</p>
         </div>
 
         <div className="reports-period">
@@ -191,57 +189,35 @@ function Reports() {
 
               <h3>Zone Consumption Analysis</h3>
 
-              <p>
-                Compare electricity consumption across distribution zones.
-              </p>
+              <p>Grouped comparison of daily, weekly, and monthly zone totals.</p>
             </div>
 
             <span className="chart-unit">kWh</span>
           </div>
 
-          <div className="modern-chart">
-
-            {reportData.length === 0 ? (
-              <p className="empty-state">
-                No consumption records available.
-              </p>
+          <div className="enterprise-chart reports-grouped-chart">
+            {records.length === 0 ? (
+              <p className="enterprise-chart-empty">No consumption records available.</p>
             ) : (
-              rankedZones.map((item, index) => {
-                const width =
-                  (item.consumption / maxConsumption) * 100;
-
-                return (
-                  <div
-                    className="modern-chart-item"
-                    key={item.zoneId}
-                  >
-                    <div className="modern-chart-label">
-
-                      <div>
-                        <span className="chart-rank">
-                          {String(index + 1).padStart(2, "0")}
-                        </span>
-
-                        <strong>{item.zoneName}</strong>
-                      </div>
-
-                      <strong>
-                        {item.consumption.toLocaleString("en-IN")}
-                      </strong>
-
-                    </div>
-
-                    <div className="modern-chart-track">
-                      <div
-                        className="modern-chart-fill"
-                        style={{ width: `${width}%` }}
-                      />
-                    </div>
-                  </div>
-                );
-              })
+              <ResponsiveContainer width="100%" height={340}>
+                <BarChart data={records} margin={{ top: 12, right: 18, left: 8, bottom: 8 }}>
+                  <CartesianGrid stroke="#e9eef5" strokeDasharray="3 3" vertical={false} />
+                  <XAxis dataKey="zoneName" tick={{ fill: "#64748b", fontSize: 11 }} />
+                  <YAxis
+                    width={72}
+                    tick={{ fill: "#64748b", fontSize: 11 }}
+                    tickFormatter={(value: number) => value.toLocaleString("en-IN")}
+                  />
+                  <Tooltip
+                    formatter={(value) => [`${Number(value).toLocaleString("en-IN")} kWh`]}
+                  />
+                  <Legend />
+                  <Bar dataKey="daily" name="Daily" fill="#3268d5" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="weekly" name="Weekly" fill="#20a38a" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="monthly" name="Monthly" fill="#8b5bd1" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
             )}
-
           </div>
         </article>
 
@@ -316,68 +292,39 @@ function Reports() {
           </span>
         </div>
 
-        <div className="table-scroll">
-
-          <table className="zones-table modern-report-table">
-
-            <thead>
-              <tr>
-                <th>ZONE</th>
-                <th>ZONE ID</th>
-                <th>PERIOD</th>
-                <th>CONSUMPTION</th>
-                <th>PERFORMANCE</th>
-              </tr>
-            </thead>
-
-            <tbody>
-
-              {rankedZones.map((item) => (
-                <tr key={item.zoneId}>
-                  <td>
-                    <strong>{item.zoneName}</strong>
-                  </td>
-
-                  <td>{item.zoneId}</td>
-
-                  <td>
-                    <span className="period-tag">
-                      {period}
-                    </span>
-                  </td>
-
-                  <td>
-                    <strong>
-                      {item.consumption.toLocaleString("en-IN")} kWh
-                    </strong>
-                  </td>
-
-                  <td>
-                    <div className="table-performance-track">
-                      <div
-                        style={{
-                          width: `${
-                            (item.consumption / maxConsumption) * 100
-                          }%`,
-                        }}
-                      />
-                    </div>
-                  </td>
-                </tr>
-              ))}
-
-              {rankedZones.length === 0 && (
-                <tr>
-                  <td colSpan={5} className="empty-state">
-                    No consumption records found.
-                  </td>
-                </tr>
-              )}
-
-            </tbody>
-          </table>
-
-        </div>
+        <DataTable
+          data={rankedZones}
+          getRowKey={(item) => item.zoneId}
+          ariaLabel="Zone consumption records"
+          scrollClassName="table-scroll"
+          tableClassName="zones-table modern-report-table"
+          hidePagination
+          emptyTitle="No consumption records found"
+          emptyDescription="There are no zone consumption records for this period."
+          columns={[
+            { id: "zone", header: "ZONE", render: (item) => <strong>{item.zoneName}</strong> },
+            { id: "zone-id", header: "ZONE ID", render: (item) => item.zoneId },
+            {
+              id: "period",
+              header: "PERIOD",
+              render: () => <span className="period-tag">{period}</span>,
+            },
+            {
+              id: "consumption",
+              header: "CONSUMPTION",
+              render: (item) => <strong>{item.consumption.toLocaleString("en-IN")} kWh</strong>,
+            },
+            {
+              id: "performance",
+              header: "PERFORMANCE",
+              render: (item) => (
+                <div className="table-performance-track">
+                  <div style={{ width: `${(item.consumption / maxConsumption) * 100}%` }} />
+                </div>
+              ),
+            },
+          ]}
+        />
       </section>
 
     </div>

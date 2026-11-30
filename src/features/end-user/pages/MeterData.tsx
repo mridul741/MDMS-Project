@@ -1,6 +1,5 @@
-
 import "./MeterData.css";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   CartesianGrid,
   Line,
@@ -10,51 +9,85 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-
-type MeterReading = {
-  date: string;
-  reading: number;
-  consumption: number;
-};
-
-const readings: MeterReading[] = [
-  { date: "01 Nov 2026", reading: 1250, consumption: 8 },
-  { date: "05 Nov 2026", reading: 1290, consumption: 10 },
-  { date: "10 Nov 2026", reading: 1345, consumption: 12 },
-  { date: "15 Nov 2026", reading: 1390, consumption: 9 },
-  { date: "20 Nov 2026", reading: 1445, consumption: 11 },
-  { date: "25 Nov 2026", reading: 1495, consumption: 10 },
-  { date: "30 Nov 2026", reading: 1525, consumption: 7 },
-];
+import { DataTable, EmptyState, ErrorState, LoadingState } from "../../../shared/components/SharedComponents";
+import { useAuth } from "../../auth/context/useAuth";
+import { getEndUserMeters, getEndUserReadings } from "../services/endUserService";
+import type { EndUserMeter, EndUserReading } from "../types/endUser";
 
 function MeterData() {
-  const [startDate, setStartDate] = useState("2026-11-01");
-  const [endDate, setEndDate] = useState("2026-11-30");
+  const { user } = useAuth();
+  const customerId = user?.role === "end-user" ? user.customerId : undefined;
+  const [readings, setReadings] = useState<EndUserReading[]>([]);
+  const [meters, setMeters] = useState<EndUserMeter[]>([]);
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
+  const [meterFilter, setMeterFilter] = useState("All");
+  const [retry, setRetry] = useState(0);
+  const requestKey = JSON.stringify([customerId, retry]);
+  const [loadState, setLoadState] = useState<{ key: string; error?: string } | null>(null);
+  const loading = loadState?.key !== requestKey;
+  const error = loadState?.key === requestKey ? loadState.error ?? "" : "";
 
-  const filteredReadings = readings.filter((item) => {
-    const [day, month, year] = item.date.split(" ");
-    const date = `${year}-${{
-      Jan: "01",
-      Feb: "02",
-      Mar: "03",
-      Apr: "04",
-      May: "05",
-      Jun: "06",
-      Jul: "07",
-      Aug: "08",
-      Sep: "09",
-      Oct: "10",
-      Nov: "11",
-      Dec: "12",
-    }[month]}-${day}`;
+  useEffect(() => {
+    let active = true;
+    if (!customerId) return () => { active = false; };
 
-    return date >= startDate && date <= endDate;
-  });
+    Promise.all([
+      getEndUserReadings(customerId),
+      getEndUserMeters(customerId),
+    ])
+      .then(([readingResponse, meterResponse]) => {
+        if (!active) return;
+        setReadings(readingResponse.data);
+        setMeters(meterResponse.data);
+        setLoadState({ key: requestKey });
+      })
+      .catch((cause: unknown) => {
+        console.error("Unable to load meter readings.", cause);
+        if (active) {
+          setLoadState({
+            key: requestKey,
+            error: "Unable to load your readings. Check whether JSON Server is running.",
+          });
+        }
+      });
 
-  const totalConsumption = filteredReadings.reduce(
-    (total, item) => total + item.consumption,
-    0
+    return () => { active = false; };
+  }, [customerId, retry, requestKey]);
+
+  const filteredReadings = useMemo(
+    () => readings.filter((reading) =>
+      (!startDate || reading.date >= startDate) &&
+      (!endDate || reading.date <= endDate) &&
+      (meterFilter === "All" || reading.meterId === meterFilter),
+    ),
+    [readings, startDate, endDate, meterFilter],
   );
+  const totalConsumption = filteredReadings.reduce((total, item) => total + item.units, 0);
+  const meterNumbers = new Map(meters.map((meter) => [meter.id, meter.meterNumber]));
+
+  if (!customerId) {
+    return (
+      <div className="meter-data-page">
+        <ErrorState
+          title="Meter data unavailable"
+          description="The signed-in demo account is not linked to a customer record."
+        />
+      </div>
+    );
+  }
+  if (loading) return <LoadingState label="Loading your meter readings..." />;
+  if (error) {
+    return (
+      <div className="meter-data-page">
+        <ErrorState
+          title="Meter data unavailable"
+          description={error}
+          onRetry={() => setRetry((current) => current + 1)}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="meter-data-page">
@@ -72,26 +105,39 @@ function MeterData() {
             id="start-date"
             type="date"
             value={startDate}
-            onChange={(e) => setStartDate(e.target.value)}
+            max={endDate || undefined}
+            onChange={(event) => setStartDate(event.target.value)}
           />
         </div>
-
         <div>
           <label htmlFor="end-date">End Date</label>
           <input
             id="end-date"
             type="date"
             value={endDate}
-            min={startDate}
-            onChange={(e) => setEndDate(e.target.value)}
+            min={startDate || undefined}
+            onChange={(event) => setEndDate(event.target.value)}
           />
+        </div>
+        <div>
+          <label htmlFor="meter-filter">Meter</label>
+          <select
+            id="meter-filter"
+            value={meterFilter}
+            onChange={(event) => setMeterFilter(event.target.value)}
+          >
+            <option value="All">All meters</option>
+            {meters.map((meter) => (
+              <option key={meter.id} value={meter.id}>{meter.meterNumber}</option>
+            ))}
+          </select>
         </div>
       </section>
 
       <section className="meter-data-summary">
         <div>
           <p>Total Consumption</p>
-          <h2>{totalConsumption} kWh</h2>
+          <h2>{totalConsumption.toLocaleString("en-IN", { maximumFractionDigits: 2 })} kWh</h2>
         </div>
         <div>
           <p>Number of Readings</p>
@@ -101,19 +147,26 @@ function MeterData() {
 
       <section className="meter-chart-card">
         <h2>Electricity Consumption</h2>
-        <p>Consumption recorded during the selected period.</p>
-
+        <p>Daily consumption from your account’s recorded meter data.</p>
         {filteredReadings.length > 0 ? (
           <div className="meter-chart">
             <ResponsiveContainer width="100%" height={300}>
-              <LineChart data={filteredReadings}>
+              <LineChart
+                data={filteredReadings.map((reading) => ({
+                  ...reading,
+                  dateLabel: new Date(`${reading.date}T00:00:00`).toLocaleDateString("en-IN", {
+                    day: "2-digit",
+                    month: "short",
+                  }),
+                }))}
+              >
                 <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="date" />
+                <XAxis dataKey="dateLabel" />
                 <YAxis />
                 <Tooltip />
                 <Line
                   type="monotone"
-                  dataKey="consumption"
+                  dataKey="units"
                   name="Consumption (kWh)"
                   stroke="#aa3bff"
                   strokeWidth={3}
@@ -123,44 +176,46 @@ function MeterData() {
             </ResponsiveContainer>
           </div>
         ) : (
-          <p className="meter-empty">No readings found for this date range.</p>
+          <EmptyState
+            title="No readings in this range"
+            description="Try a different date range or meter."
+          />
         )}
       </section>
 
       <section className="meter-readings-card">
         <h2>Meter Readings</h2>
-
-        <div className="meter-table-container">
-          <table className="meter-readings-table">
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Meter Reading (kWh)</th>
-                <th>Consumption (kWh)</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredReadings.length > 0 ? (
-                filteredReadings.map((item) => (
-                  <tr key={item.date}>
-                    <td>{item.date}</td>
-                    <td>{item.reading}</td>
-                    <td>{item.consumption}</td>
-                  </tr>
-                ))
-              ) : (
-                <tr>
-                  <td colSpan={3}>No readings available.</td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          data={filteredReadings}
+          getRowKey={(reading) => reading.id}
+          ariaLabel="Meter readings"
+          containerClassName="meter-table-container"
+          tableClassName="meter-readings-table"
+          emptyTitle="No readings available"
+          emptyDescription="No readings are available for this selection."
+          columns={[
+            {
+              id: "date",
+              header: "Date",
+              render: (reading) => new Date(`${reading.date}T00:00:00`).toLocaleDateString("en-IN", {
+                day: "2-digit",
+                month: "short",
+                year: "numeric",
+              }),
+            },
+            {
+              id: "meter-number",
+              header: "Meter Number",
+              render: (reading) => meterNumbers.get(reading.meterId) ?? reading.meterId,
+            },
+            {
+              id: "consumption",
+              header: "Daily Consumption (kWh)",
+              render: (reading) => reading.units.toLocaleString("en-IN", { maximumFractionDigits: 2 }),
+            },
+          ]}
+        />
       </section>
-
-      <p className="meter-demo-note">
-        Sample meter readings for the Phase 1 prototype.
-      </p>
     </div>
   );
 }

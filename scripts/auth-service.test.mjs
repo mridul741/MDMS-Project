@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import {
   authenticate,
+  changeDemoPassword,
   createPasswordResetToken,
   getDemoUserForRole,
   getStoredUser,
@@ -41,6 +42,7 @@ test("demo accounts authenticate only with matching credentials", () => {
     assert.equal(authenticate(email, password)?.role, role);
     assert.equal(authenticate(email, "incorrect"), null);
   }
+  assert.equal(authenticate("user@mdms.com", "user123")?.customerId, "EU001");
 });
 
 test("demo sessions persist and role switching resolves the matching account", () => {
@@ -49,6 +51,24 @@ test("demo sessions persist and role switching resolves the matching account", (
   storeUser(user);
   assert.deepEqual(getStoredUser(), user);
   assert.equal(getDemoUserForRole("enterprise")?.email, "enterprise@mdms.com");
+});
+
+test("stored legacy end-user account resolves to the seeded customer", () => {
+  localStorage.setItem("mdms-demo-accounts", JSON.stringify([
+    {
+      email: "user@mdms.com",
+      password: "user123",
+      role: "end-user",
+      name: "Ananya Rao",
+    },
+  ]));
+
+  assert.deepEqual(getDemoUserForRole("end-user"), {
+    email: "user@mdms.com",
+    name: "Aarav Kumar",
+    role: "end-user",
+    customerId: "EU001",
+  });
 });
 
 test("password reset updates the password and consumes its one-time token", () => {
@@ -65,4 +85,11 @@ test("password reset updates the password and consumes its one-time token", () =
 
 test("password reset does not issue tokens for unknown accounts", () => {
   assert.equal(createPasswordResetToken("unknown@mdms.com"), null);
+});
+
+test("demo password change requires the current password and saves the new one", () => {
+  assert.equal(changeDemoPassword("user@mdms.com", "wrong-password", "new-user-password"), false);
+  assert.equal(changeDemoPassword("user@mdms.com", "user123", "new-user-password"), true);
+  assert.equal(authenticate("user@mdms.com", "user123"), null);
+  assert.equal(authenticate("user@mdms.com", "new-user-password")?.customerId, "EU001");
 });

@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Bell, Mail, Save, SlidersHorizontal, Smartphone } from "lucide-react";
 import { PageHeader } from "../components/ZoneShared";
-import { getZoneSettings } from "../services/zoneService";
+import { getZoneSettings, saveZoneSettings } from "../services/zoneService";
 import type { ZoneSettings as Settings } from "../types/zone";
 
 type SettingsForm = Omit<Settings, "id" | "zoneId">;
@@ -32,6 +32,7 @@ export default function ZoneSettings() {
   const [loadError, setLoadError] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("");
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -62,7 +63,7 @@ export default function ZoneSettings() {
     return () => { active = false; };
   }, []);
 
-  const submit = (event: FormEvent<HTMLFormElement>) => {
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const next: Record<string, string> = {};
     for (const field of thresholdFields) {
@@ -74,7 +75,19 @@ export default function ZoneSettings() {
       next.lowConsumption = "Low threshold must be less than high threshold.";
     }
     setErrors(next);
-    setMessage(Object.keys(next).length ? "" : "Settings are valid. No changes were saved in this read-only phase.");
+    setMessage("");
+    if (Object.keys(next).length) return;
+
+    setSaving(true);
+    try {
+      await saveZoneSettings(values);
+      setMessage("Zone settings saved.");
+    } catch (cause) {
+      console.error("Unable to save zone settings.", cause);
+      setLoadError("Unable to save zone settings. Confirm JSON Server is running and try again.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -95,7 +108,7 @@ export default function ZoneSettings() {
                   <label key={field.key}>
                     {field.label}<small>{field.hint}</small>
                     <span className="zone-unit-input">
-                      <input type="number" min="1" value={values[field.key]} onChange={(event) => {
+                      <input type="number" min="1" disabled={saving} value={values[field.key]} onChange={(event) => {
                         const value = Number(event.target.value);
                         setValues({ ...values, [field.key]: value });
                         setMessage("");
@@ -106,7 +119,7 @@ export default function ZoneSettings() {
                   </label>
                 ))}
               </div>
-              <div className="zone-form-actions zone-settings-save"><span>Validation only · Settings are not persisted</span><button className="zone-button" type="submit"><Save size={16} /> Validate settings</button></div>
+              <div className="zone-form-actions zone-settings-save"><span>Thresholds and notification preferences are saved together.</span><button className="zone-button" type="submit" disabled={saving || loading}><Save size={16} /> {saving ? "Saving…" : "Save settings"}</button></div>
             </form>
           </section>
           <section className="zone-panel zone-settings-panel">
@@ -123,14 +136,14 @@ export default function ZoneSettings() {
                 <label key={key} className="zone-preference-row">
                   <Icon size={19} />
                   <span><strong>{label}</strong><small>{hint}</small></span>
-                  <input type="checkbox" checked={values.notifications[key]} onChange={(event) => {
+                  <input type="checkbox" disabled={saving} checked={values.notifications[key]} onChange={(event) => {
                     setValues({ ...values, notifications: { ...values.notifications, [key]: event.target.checked } });
                     setMessage("");
                   }} />
                 </label>
               ))}
             </div>
-            <div className="zone-form-actions zone-settings-save"><span>Sample preferences</span><button className="zone-button zone-button-outline" type="button" onClick={() => setMessage("Notification preferences previewed. No settings were saved.")}><Save size={16} /> Preview preferences</button></div>
+            <div className="zone-form-actions zone-settings-save"><span>Notification delivery preferences are demo configuration.</span></div>
           </section>
         </div>
       )}

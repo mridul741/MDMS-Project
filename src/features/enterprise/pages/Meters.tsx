@@ -1,8 +1,19 @@
 import { useEffect, useState } from "react";
 import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import {
+  DataTable,
   ErrorState,
   LoadingState,
   PaginationControls,
+  SectionCard,
 } from "../../../shared/components/SharedComponents";
 import { useEnterprisePage } from "../hooks/useEnterprisePage";
 import {
@@ -11,7 +22,9 @@ import {
 } from "../services/meterService";
 import type { EnterpriseListQuery } from "../services/listQuery";
 import { getZones } from "../services/zoneService";
+import { getZoneConsumptionComparison } from "../services/reportService";
 import type { Zone } from "../types/zone";
+import type { ZoneConsumptionComparison } from "../services/reportService";
 
 function Meters() {
   const [zones, setZones] = useState<Zone[]>([]);
@@ -29,6 +42,8 @@ function Meters() {
     inactive: number;
   } | null>(null);
   const [summaryError, setSummaryError] = useState("");
+  const [consumptionByZone, setConsumptionByZone] = useState<ZoneConsumptionComparison[]>([]);
+  const [consumptionError, setConsumptionError] = useState("");
   const { items: meters, result, loading, error } = useEnterprisePage(
     getMetersPage,
     query,
@@ -52,6 +67,14 @@ function Meters() {
       .catch((cause: unknown) => {
         console.error(cause);
         if (active) setSummaryError("Unable to load meter summary counts.");
+      });
+    getZoneConsumptionComparison()
+      .then((records) => {
+        if (active) setConsumptionByZone(records);
+      })
+      .catch((cause: unknown) => {
+        console.error(cause);
+        if (active) setConsumptionError("Unable to load consumption by zone.");
       });
     return () => {
       active = false;
@@ -100,6 +123,35 @@ function Meters() {
       {summaryError && (
         <ErrorState title="Meter summary unavailable" description={summaryError} />
       )}
+
+      <SectionCard
+        title="Monthly Consumption by Zone"
+        description="Reported monthly energy consumption across distribution zones."
+      >
+        {consumptionError ? (
+          <ErrorState title="Consumption chart unavailable" description={consumptionError} />
+        ) : consumptionByZone.length === 0 ? (
+          <p className="enterprise-chart-empty">No zone consumption records are available.</p>
+        ) : (
+          <div className="enterprise-chart">
+            <ResponsiveContainer width="100%" height={300}>
+              <BarChart data={consumptionByZone} margin={{ top: 12, right: 20, left: 8, bottom: 8 }}>
+                <CartesianGrid stroke="#e9eef5" strokeDasharray="3 3" vertical={false} />
+                <XAxis dataKey="zoneName" tick={{ fill: "#64748b", fontSize: 11 }} />
+                <YAxis
+                  width={72}
+                  tick={{ fill: "#64748b", fontSize: 11 }}
+                  tickFormatter={(value: number) => value.toLocaleString("en-IN")}
+                />
+                <Tooltip
+                  formatter={(value) => [`${Number(value).toLocaleString("en-IN")} kWh`, "Monthly consumption"]}
+                />
+                <Bar dataKey="monthly" name="Monthly consumption" fill="#3268d5" radius={[5, 5, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        )}
+      </SectionCard>
 
       <section className="zones-table-card">
         <div className="zones-table-heading">
@@ -162,39 +214,32 @@ function Meters() {
           </select>
         </div>
 
-        <div className="table-scroll">
-          <table className="zones-table">
-            <thead>
-              <tr>
-                <th>Meter ID</th>
-                <th>Meter Number</th>
-                <th>Meter Type</th>
-                <th>Zone</th>
-                <th>End User ID</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {meters.map((meter) => (
-                <tr key={meter.id}>
-                  <td>{meter.id}</td>
-                  <td><strong>{meter.meterNumber}</strong></td>
-                  <td>{meter.type}</td>
-                  <td>{getZoneName(meter.zoneId)}</td>
-                  <td>{meter.endUserId}</td>
-                  <td>
-                    <span className={`zone-status ${meter.status === "Active" ? "active" : "inactive"}`}>
-                      {meter.status}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-              {meters.length === 0 && (
-                <tr><td colSpan={6} className="empty-state">No meters found matching your filters.</td></tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          data={meters}
+          getRowKey={(meter) => meter.id}
+          ariaLabel="Meters"
+          scrollClassName="table-scroll"
+          tableClassName="zones-table"
+          hidePagination
+          emptyTitle="No meters found"
+          emptyDescription="No meters match the selected filters."
+          columns={[
+            { id: "meter-id", header: "Meter ID", render: (meter) => meter.id },
+            { id: "meter-number", header: "Meter Number", render: (meter) => <strong>{meter.meterNumber}</strong> },
+            { id: "meter-type", header: "Meter Type", render: (meter) => meter.type },
+            { id: "zone", header: "Zone", render: (meter) => getZoneName(meter.zoneId) },
+            { id: "end-user", header: "End User ID", render: (meter) => meter.endUserId },
+            {
+              id: "status",
+              header: "Status",
+              render: (meter) => (
+                <span className={`zone-status ${meter.status === "Active" ? "active" : "inactive"}`}>
+                  {meter.status}
+                </span>
+              ),
+            },
+          ]}
+        />
         {result && (
           <PaginationControls
             page={query.page}

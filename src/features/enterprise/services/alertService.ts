@@ -16,6 +16,18 @@ export const getAlertsPage = (query: EnterpriseListQuery) =>
     ["id", "meterId", "title", "description"],
   );
 
+export const getRecentCriticalAlerts = (perPage = 5) =>
+  getPagedResource<Alert>(
+    "/alerts",
+    {
+      page: 1,
+      perPage,
+      filters: { severity: "Critical" },
+      sort: "timestamp",
+      order: "desc",
+    },
+  );
+
 export async function getAlertCounts() {
   const [total, critical, open, resolved] = await Promise.all([
     getResourceCount<Alert>("/alerts"),

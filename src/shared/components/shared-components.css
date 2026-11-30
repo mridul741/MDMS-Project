@@ -28,6 +28,35 @@
   gap: 9px;
 }
 
+.mdms-account-identity {
+  text-align: center;
+}
+
+.mdms-account-avatar {
+  width: 76px;
+  height: 76px;
+  margin: 0 auto 14px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent-bg, #eef2ff);
+  color: var(--accent, #4338ca);
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.mdms-account-name {
+  margin: 0 0 6px;
+  color: var(--text-h, #1d2939);
+  font-size: 18px;
+}
+
+.mdms-account-detail {
+  margin: 0;
+  color: var(--text, #667085);
+  font-size: 13px;
+}
+
 .mdms-status {
   min-height: 21px;
   padding: 2px 7px;

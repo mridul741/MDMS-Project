@@ -2,6 +2,9 @@ export type WorkspaceRole = "end-user" | "zone" | "enterprise";
 
 export const APP_ROUTES = {
   home: "/",
+  shared: {
+    profile: "/profile",
+  },
   auth: {
     login: "/login",
     forgotPassword: "/forgot-password",
@@ -24,11 +27,11 @@ export const APP_ROUTES = {
     notifications: "/user/notifications",
     legacyAlerts: "/user/alerts",
     profile: "/user/profile",
-    legacyProfile: "/profile",
   },
   zone: {
     root: "/zone",
     dashboard: "/zone/dashboard",
+    profile: "/zone/profile",
     meters: "/zone/meters",
     meterDetailsPattern: "/zone/meters/:meterId",
     meterDetails: (meterId: string) => `/zone/meters/${encodeURIComponent(meterId)}`,
@@ -40,6 +43,7 @@ export const APP_ROUTES = {
   enterprise: {
     root: "/enterprise",
     dashboard: "/enterprise/dashboard",
+    profile: "/enterprise/profile",
     zones: "/enterprise/zones",
     zoneDetailsPattern: "/enterprise/zones/:zoneId",
     zoneDetails: (zoneId: string) => `/enterprise/zones/${encodeURIComponent(zoneId)}`,

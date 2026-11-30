@@ -1,31 +1,33 @@
 
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { DataTable } from "../../../shared/components/SharedComponents";
 import { APP_ROUTES } from "../../../shared/routes/routePaths";
 
 import { getZones } from "../services/zoneService";
 import { getAllMeters } from "../services/meterService";
 import { getAllEndUsers } from "../services/userService";
 import { getZoneAdmins } from "../services/userService";
-import { getZoneConsumption } from "../services/reportService";
-import { getAlerts } from "../services/alertService";
+import { getZoneConsumptionComparison } from "../services/reportService";
+import { getAlertCounts, getRecentCriticalAlerts } from "../services/alertService";
 import { getAuditLogs } from "../services/auditLogService";
 
 import type { Zone } from "../types/zone";
 import type { Meter } from "../types/meter";
 import type { EndUser } from "../types/endUser";
 import type { ZoneAdmin } from "../types/zoneAdmin";
-import type { ZoneConsumption } from "../types/zoneConsumption";
 import type { Alert } from "../types/alert";
 import type { AuditLog } from "../types/auditLog";
+import type { ZoneConsumptionComparison } from "../services/reportService";
 
 function Dashboard() {
   const [zones, setZones] = useState<Zone[]>([]);
   const [meters, setMeters] = useState<Meter[]>([]);
   const [consumers, setConsumers] = useState<EndUser[]>([]);
   const [admins, setAdmins] = useState<ZoneAdmin[]>([]);
-  const [consumption, setConsumption] = useState<ZoneConsumption[]>([]);
+  const [consumption, setConsumption] = useState<ZoneConsumptionComparison[]>([]);
   const [alerts, setAlerts] = useState<Alert[]>([]);
+  const [criticalAlertCount, setCriticalAlertCount] = useState(0);
   const [logs, setLogs] = useState<AuditLog[]>([]);
 
   const [loading, setLoading] = useState(true);
@@ -41,14 +43,16 @@ function Dashboard() {
           adminRes,
           consumptionRes,
           alertRes,
+          alertCounts,
           logRes,
         ] = await Promise.all([
           getZones(),
           getAllMeters(),
           getAllEndUsers(),
           getZoneAdmins(),
-          getZoneConsumption(),
-          getAlerts(),
+          getZoneConsumptionComparison(),
+          getRecentCriticalAlerts(),
+          getAlertCounts(),
           getAuditLogs(),
         ]);
 
@@ -56,10 +60,12 @@ function Dashboard() {
         setMeters(meterRes.data);
         setConsumers(consumerRes.data);
         setAdmins(adminRes.data);
-        setConsumption(consumptionRes.data);
-        setAlerts(alertRes.data);
+        setConsumption(consumptionRes);
+        setAlerts(alertRes.data.data);
+        setCriticalAlertCount(alertCounts.critical);
         setLogs(logRes.data);
-      } catch {
+      } catch (cause: unknown) {
+        console.error("Unable to load Enterprise dashboard data.", cause);
         setError("Unable to load dashboard data. Please check JSON Server.");
       } finally {
         setLoading(false);
@@ -80,15 +86,13 @@ function Dashboard() {
     (u) => u.status === "Active"
   ).length;
 
-  const openAlerts = alerts.filter((a) => a.status === "Open");
-  const criticalAlerts = alerts.filter(
-    (a) => a.severity === "Critical" && a.status !== "Resolved"
-  );
-
   const monthlyTotal = consumption.reduce(
     (sum, item) => sum + item.monthly,
     0
   );
+  const averageMonthlyConsumption = consumption.length
+    ? monthlyTotal / consumption.length
+    : 0;
 
   const highestZone = [...consumption].sort(
     (a, b) => b.monthly - a.monthly
@@ -112,13 +116,7 @@ function Dashboard() {
       minute: "2-digit",
     });
 
-  const recentAlerts = [...alerts]
-    .sort(
-      (a, b) =>
-        new Date(b.timestamp).getTime() -
-        new Date(a.timestamp).getTime()
-    )
-    .slice(0, 5);
+  const recentAlerts = alerts;
 
   const recentLogs = [...logs]
     .sort(
@@ -169,18 +167,16 @@ function Dashboard() {
         <Link to={APP_ROUTES.enterprise.zones} className="command-kpi">
           <div className="command-kpi-top">
             <span className="command-kpi-icon blue">⌖</span>
-            <span className="command-kpi-label">ZONE NETWORK</span>
+            <span className="command-kpi-label">TOTAL ZONES</span>
           </div>
           <strong>{zones.length}</strong>
-          <span className="command-kpi-caption">
-            Distribution zones managed
-          </span>
+          <span className="command-kpi-caption">Distribution zones managed</span>
         </Link>
 
         <Link to={APP_ROUTES.enterprise.meters} className="command-kpi">
           <div className="command-kpi-top">
             <span className="command-kpi-icon purple">▤</span>
-            <span className="command-kpi-label">METER NETWORK</span>
+            <span className="command-kpi-label">TOTAL METERS</span>
           </div>
           <strong>{formatNumber(meters.length)}</strong>
           <span className="command-kpi-caption">
@@ -188,25 +184,14 @@ function Dashboard() {
           </span>
         </Link>
 
-        <Link to={APP_ROUTES.enterprise.users} className="command-kpi">
-          <div className="command-kpi-top">
-            <span className="command-kpi-icon green">♙</span>
-            <span className="command-kpi-label">CONSUMERS</span>
-          </div>
-          <strong>{formatNumber(consumers.length)}</strong>
-          <span className="command-kpi-caption">
-            {activeConsumers} active consumers
-          </span>
-        </Link>
-
         <Link to={APP_ROUTES.enterprise.alerts} className="command-kpi">
           <div className="command-kpi-top">
             <span className="command-kpi-icon red">⚠</span>
-            <span className="command-kpi-label">OPEN ALERTS</span>
+            <span className="command-kpi-label">CRITICAL ALERTS</span>
           </div>
-          <strong>{openAlerts.length}</strong>
+          <strong>{criticalAlertCount}</strong>
           <span className="command-kpi-caption">
-            {criticalAlerts.length} unresolved critical alerts
+            Alerts marked critical across all zones
           </span>
         </Link>
       </section>
@@ -216,22 +201,22 @@ function Dashboard() {
           <div className="command-panel-heading">
             <div>
               <span className="command-section-label">ENERGY ANALYTICS</span>
-              <h3>Zone Consumption</h3>
-              <p>Monthly consumption across distribution zones</p>
+              <h3>Average Consumption Per Zone</h3>
+              <p>Monthly consumption across zones with reporting data</p>
             </div>
             <Link to={APP_ROUTES.enterprise.reports}>View reports →</Link>
           </div>
 
           <div className="consumption-total">
-            <strong>{formatNumber(monthlyTotal)}</strong>
-            <span>kWh total monthly consumption</span>
+            <strong>{formatNumber(averageMonthlyConsumption)}</strong>
+            <span>kWh average monthly consumption per zone</span>
           </div>
 
           <div className="command-bars">
             {sortedConsumption.map((item, index) => (
               <div className="command-bar-row" key={item.id}>
                 <div className="command-bar-label">
-                  <span>{getZoneName(item.zoneId)}</span>
+                  <span>{item.zoneName}</span>
                   <strong>{formatNumber(item.monthly)} kWh</strong>
                 </div>
                 <div className="command-bar-track">
@@ -331,8 +316,8 @@ function Dashboard() {
           <div className="command-panel-heading">
             <div>
               <span className="command-section-label">ATTENTION REQUIRED</span>
-              <h3>Recent Alerts</h3>
-              <p>Latest meter and network notifications</p>
+              <h3>Recent Critical Alerts</h3>
+              <p>Latest alerts marked critical</p>
             </div>
             <Link to={APP_ROUTES.enterprise.alerts}>View all →</Link>
           </div>
@@ -417,43 +402,32 @@ function Dashboard() {
           <Link to={APP_ROUTES.enterprise.auditLogs}>View audit logs →</Link>
         </div>
 
-        <div className="activity-table-wrap">
-          <table className="enterprise-table">
-            <thead>
-              <tr>
-                <th>LOG ID</th>
-                <th>USER</th>
-                <th>ACTION</th>
-                <th>RESOURCE</th>
-                <th>TIME</th>
-                <th>STATUS</th>
-              </tr>
-            </thead>
-            <tbody>
-              {recentLogs.map((log) => (
-                <tr key={log.id}>
-                  <td>{log.id}</td>
-                  <td>{log.user}</td>
-                  <td>{log.action}</td>
-                  <td>{log.resource}</td>
-                  <td>{formatDate(log.timestamp)}</td>
-                  <td>
-                    <span className={`audit-status ${log.status.toLowerCase()}`}>
-                      {log.status}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-              {recentLogs.length === 0 && (
-                <tr>
-                  <td colSpan={6} className="command-empty">
-                    No activity records available.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          data={recentLogs}
+          getRowKey={(log) => log.id}
+          ariaLabel="Recent enterprise activity"
+          scrollClassName="activity-table-wrap"
+          tableClassName="enterprise-table"
+          hidePagination
+          emptyTitle="No activity records"
+          emptyDescription="No recent audit activity is available."
+          columns={[
+            { id: "log-id", header: "LOG ID", render: (log) => log.id },
+            { id: "user", header: "USER", render: (log) => log.user },
+            { id: "action", header: "ACTION", render: (log) => log.action },
+            { id: "resource", header: "RESOURCE", render: (log) => log.resource },
+            { id: "time", header: "TIME", render: (log) => formatDate(log.timestamp) },
+            {
+              id: "status",
+              header: "STATUS",
+              render: (log) => (
+                <span className={`audit-status ${log.status.toLowerCase()}`}>
+                  {log.status}
+                </span>
+              ),
+            },
+          ]}
+        />
       </section>
     </div>
   );

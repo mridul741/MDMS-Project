@@ -55,8 +55,8 @@ export default function Alerts() {
         <div className="zone-table-toolbar">
           <div><h2>Zone alerts <span className="zone-count-badge">{result?.items ?? "—"}</span></h2><p>Recent meter events in Mangalore Zone</p></div>
           <div className="zone-table-filters">
-            <select className="zone-select" aria-label="Filter alert severity" value={severity} onChange={(event) => { setSeverity(event.target.value); setPage(1); }}><option value="All">All severities</option><option>Critical</option><option>Warning</option><option>Low</option></select>
-            <select className="zone-select" aria-label="Filter alert status" value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}><option value="All">All statuses</option><option>Pending</option><option>Resolved</option></select>
+            <select className="zone-select" aria-label="Filter alert severity" value={severity} onChange={(event) => { setSeverity(event.target.value); setPage(1); }}><option value="All">All severities</option><option>Critical</option><option>High</option><option>Medium</option><option>Warning</option><option>Low</option></select>
+            <select className="zone-select" aria-label="Filter alert status" value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}><option value="All">All statuses</option><option>Open</option><option>Acknowledged</option><option>Resolved</option></select>
           </div>
         </div>
         <DataTable

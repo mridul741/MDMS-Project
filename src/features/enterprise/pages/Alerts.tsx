@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import {
+  DataTable,
   ErrorState,
   LoadingState,
   PaginationControls,
@@ -189,40 +190,53 @@ function Alerts() {
           </select>
         </div>
 
-        <div className="table-scroll">
-          <table className="zones-table alerts-table">
-            <thead>
-              <tr>
-                <th>ALERT</th>
-                <th>ZONE</th>
-                <th>METER</th>
-                <th>SEVERITY</th>
-                <th>STATUS</th>
-                <th>DATE &amp; TIME</th>
-              </tr>
-            </thead>
-            <tbody>
-              {alerts.map((alert) => (
-                <tr key={alert.id}>
-                  <td>
-                    <div className="alert-title-cell">
-                      <strong>{alert.title}</strong>
-                      <span>{alert.id}</span>
-                    </div>
-                  </td>
-                  <td>{getZoneName(alert.zoneId)}</td>
-                  <td>{alert.meterId}</td>
-                  <td><span className={`severity-badge ${alert.severity.toLowerCase()}`}>{alert.severity}</span></td>
-                  <td><span className={`alert-status ${alert.status.toLowerCase()}`}>{alert.status}</span></td>
-                  <td>{new Date(alert.timestamp).toLocaleString("en-IN")}</td>
-                </tr>
-              ))}
-              {alerts.length === 0 && (
-                <tr><td colSpan={6} className="empty-state">No alerts match your filters.</td></tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          data={alerts}
+          getRowKey={(alert) => alert.id}
+          ariaLabel="Enterprise alerts"
+          scrollClassName="table-scroll"
+          tableClassName="zones-table alerts-table"
+          hidePagination
+          emptyTitle="No alerts found"
+          emptyDescription="No alerts match the selected filters."
+          columns={[
+            {
+              id: "alert",
+              header: "ALERT",
+              render: (alert) => (
+                <div className="alert-title-cell">
+                  <strong>{alert.title}</strong>
+                  <span>{alert.id}</span>
+                </div>
+              ),
+            },
+            { id: "zone", header: "ZONE", render: (alert) => getZoneName(alert.zoneId) },
+            { id: "meter", header: "METER", render: (alert) => alert.meterId },
+            {
+              id: "severity",
+              header: "SEVERITY",
+              render: (alert) => (
+                <span className={`severity-badge ${alert.severity.toLowerCase()}`}>
+                  {alert.severity}
+                </span>
+              ),
+            },
+            {
+              id: "status",
+              header: "STATUS",
+              render: (alert) => (
+                <span className={`alert-status ${alert.status.toLowerCase()}`}>
+                  {alert.status}
+                </span>
+              ),
+            },
+            {
+              id: "date-time",
+              header: "DATE & TIME",
+              render: (alert) => new Date(alert.timestamp).toLocaleString("en-IN"),
+            },
+          ]}
+        />
         {result && (
           <PaginationControls
             page={query.page}

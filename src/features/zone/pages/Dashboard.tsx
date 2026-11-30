@@ -21,7 +21,7 @@ export default function Dashboard() {
     Promise.all([
       getZoneStats(),
       getConsumption(range),
-      getAlerts({ page: 1, perPage: 5, status: "Pending" }),
+      getAlerts({ page: 1, perPage: 5 }),
     ])
       .then(([statsResponse, chartResponse, alertResponse]) => {
         if (!active) return;
@@ -54,7 +54,7 @@ export default function Dashboard() {
         actions={<><span className="zone-chip"><MapPin size={14} /> Mangalore Zone</span><span className="zone-date-chip">{displayDate}</span></>}
       />
       {error && <p className="zone-error" role="alert">{error}</p>}
-      <div className="zone-overview-label"><i /> Zone overview <span>Last updated: Today, 10:30 AM</span></div>
+      <div className="zone-overview-label"><i /> Zone overview <span>Latest reading: {stats?.latestReadingDate ?? "No readings available"}</span></div>
       <div className="zone-stats-grid">
         <article className="zone-stat-card">
           <div className="zone-stat-top"><span>Active meters</span><i className="zone-stat-icon blue"><Gauge size={20} /></i></div>
@@ -62,9 +62,9 @@ export default function Dashboard() {
           <div className="zone-stat-foot"><span className="zone-trend-up"><ArrowUpRight size={14} /> {stats?.connectivity ?? 0}%</span><span>connectivity</span><small>{stats?.totalMeters ?? 0} total</small></div>
         </article>
         <article className="zone-stat-card">
-          <div className="zone-stat-top"><span>Average usage</span><i className="zone-stat-icon teal"><Zap size={20} /></i></div>
+          <div className="zone-stat-top"><span>Average daily usage</span><i className="zone-stat-icon teal"><Zap size={20} /></i></div>
           <strong>{loading ? "—" : stats?.averageUsage ?? 0}<small> kWh</small></strong>
-          <div className="zone-stat-foot"><span className="zone-trend-down"><ArrowDownRight size={14} /> {stats ? Math.abs(Math.round(((stats.averageUsage - stats.previousAverageUsage) / stats.previousAverageUsage) * 100)) : 0}%</span><span>vs. last month</span><small>previous {stats?.previousAverageUsage ?? 0} kWh</small></div>
+          <div className="zone-stat-foot"><span className={stats && stats.averageUsage > stats.previousAverageUsage ? "zone-trend-down" : "zone-trend-up"}>{stats && stats.averageUsage > stats.previousAverageUsage ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />} {stats && stats.previousAverageUsage > 0 ? Math.abs(Math.round(((stats.averageUsage - stats.previousAverageUsage) / stats.previousAverageUsage) * 100)) : 0}%</span><span>vs. previous 30 days</span><small>Observed on {stats?.readingMeterCount ?? 0} of {stats?.totalMeters ?? 0} meters; previous {stats?.previousAverageUsage ?? 0} kWh/day</small></div>
         </article>
         <article className="zone-stat-card">
           <div className="zone-stat-top"><span>Pending alerts</span><i className="zone-stat-icon amber"><Bell size={20} /></i></div>
@@ -106,9 +106,9 @@ export default function Dashboard() {
           <div className="zone-summary-list">
             <div><span>Total customers</span><strong>{stats?.customerCount ?? "—"}</strong></div>
             <div><span>Meter connectivity</span><strong className="zone-trend-up">{stats?.connectivity ?? "—"}% <Activity size={14} /></strong></div>
-            <div><span>Zone status</span><StatusBadge value="Normal" /></div>
+            <div><span>Zone status</span><StatusBadge value={stats?.pendingAlerts ? "Attention required" : "Normal"} /></div>
           </div>
-          <div className="zone-positive-note"><i /> Readings are up to date</div>
+          <div className="zone-positive-note"><i /> {stats?.latestReadingDate ? `Latest available reading: ${stats.latestReadingDate}` : "No meter readings are available."}</div>
         </section>
       </div>
       <section className="zone-quick-actions">
@@ -120,7 +120,7 @@ export default function Dashboard() {
       </section>
       <section className="zone-panel">
         <div className="zone-panel-heading">
-          <div className="zone-panel-title"><h2>Recent alerts</h2><span className="zone-count-badge">{alertResult?.items ?? 0} pending</span></div>
+          <div className="zone-panel-title"><h2>Recent alerts</h2><span className="zone-count-badge">{stats?.pendingAlerts ?? 0} unresolved</span></div>
           <Link className="zone-text-link" to={APP_ROUTES.zone.alerts}>View all alerts <ChevronRight size={16} /></Link>
         </div>
         <DataTable

@@ -22,6 +22,7 @@ export interface EndUserRecord {
   email: string;
   zoneId: ZoneId;
   status: "Active" | "Inactive";
+  createdAt: string;
 }
 
 export interface ZoneAdminRecord {
@@ -30,6 +31,7 @@ export interface ZoneAdminRecord {
   email: string;
   zoneId: ZoneId;
   status: "Active" | "Inactive";
+  createdAt: string;
 }
 
 export interface MeterRecord {

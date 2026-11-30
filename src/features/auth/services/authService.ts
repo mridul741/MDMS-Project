@@ -19,7 +19,8 @@ const demoAccounts: DemoAccount[] = [
     email: "user@mdms.com",
     password: "user123",
     role: "end-user",
-    name: "Ananya Rao",
+    name: "Aarav Kumar",
+    customerId: "EU001",
   },
   {
     email: "zone@mdms.com",
@@ -49,11 +50,18 @@ const isDemoAccount = (value: unknown): value is DemoAccount => {
   );
 };
 
-const toAuthUser = ({ email, name, role }: DemoAccount): AuthUser => ({
-  email,
-  name,
-  role,
-});
+const toAuthUser = ({ email, name, role, customerId }: DemoAccount): AuthUser => {
+  const defaultAccount = demoAccounts.find(
+    (account) => account.email === email && account.role === role,
+  );
+  const linkedCustomerId = customerId ?? defaultAccount?.customerId;
+  return {
+    email,
+    name: defaultAccount?.name ?? name,
+    role,
+    ...(linkedCustomerId ? { customerId: linkedCustomerId } : {}),
+  };
+};
 
 function readAccounts(): DemoAccount[] {
   const serialized = localStorage.getItem(ACCOUNT_STORAGE_KEY);
@@ -185,5 +193,25 @@ export function resetPassword(token: string, password: string): boolean {
   localStorage.setItem(ACCOUNT_STORAGE_KEY, JSON.stringify(accounts));
   delete tokens[token];
   sessionStorage.setItem(RESET_TOKEN_STORAGE_KEY, JSON.stringify(tokens));
+  return true;
+}
+
+export function changeDemoPassword(
+  email: string,
+  currentPassword: string,
+  newPassword: string,
+): boolean {
+  if (newPassword.length < 8) return false;
+
+  const accounts = readAccounts();
+  const accountIndex = accounts.findIndex(
+    (account) =>
+      account.email.toLowerCase() === email.trim().toLowerCase() &&
+      account.password === currentPassword,
+  );
+  if (accountIndex < 0) return false;
+
+  accounts[accountIndex] = { ...accounts[accountIndex], password: newPassword };
+  localStorage.setItem(ACCOUNT_STORAGE_KEY, JSON.stringify(accounts));
   return true;
 }

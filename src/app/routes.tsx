@@ -8,14 +8,26 @@ import ForgotPassword from "../features/auth/pages/ForgotPassword";
 import ResetPassword from "../features/auth/pages/ResetPassword";
 import RequireRole from "../features/auth/components/RequireRole";
 import HomeRedirect from "../features/auth/components/HomeRedirect";
+import ProfileRedirect from "../features/auth/components/ProfileRedirect";
 
-// End-user pages
-import Dashboard from "../features/end-user/pages/Dashboard";
-import Bills from "../features/end-user/pages/Bills";
-import BillDetails from "../features/end-user/pages/BillDetails";
-import MeterData from "../features/end-user/pages/MeterData";
-import UserAlerts from "../features/end-user/pages/UserAlerts";
-import Profile from "../features/end-user/pages/Profile";
+import {
+  AccountProfilePage,
+  Alerts,
+  AuditLogs,
+  BillDetails,
+  Bills,
+  Dashboard,
+  EnterpriseDashboard,
+  Meters,
+  MeterData,
+  Profile,
+  Reports,
+  Settings,
+  UserAlerts,
+  Users,
+  ZoneDetails,
+  Zones,
+} from "./routePages";
 
 // Shared layout
 import AppLayout from "../shared/layout/AppLayout";
@@ -33,19 +45,8 @@ import {
   ZoneSettings,
 } from "../features/zone/components/ZoneRoutePages";
 
-// Enterprise pages
-import EnterpriseDashboard from "../features/enterprise/pages/Dashboard";
-import Zones from "../features/enterprise/pages/Zones";
-import Users from "../features/enterprise/pages/Users";
-import ZoneDetails from "../features/enterprise/pages/ZoneDetails";
-import Meters from "../features/enterprise/pages/Meters";
-import Reports from "../features/enterprise/pages/Reports";
-import Alerts from "../features/enterprise/pages/Alerts";
-import AuditLogs from "../features/enterprise/pages/AuditLogs";
-import Settings from "../features/enterprise/pages/Settings";
 import { APP_ROUTES, ROLE_DESTINATIONS } from "../shared/routes/routePaths";
 import { AccessDeniedPage, MaintenancePage, NotFoundPage } from "../shared/routes/UtilityPages";
-import "../features/enterprise/styles/enterprise.css";
 
 const loadingPage = <LoadingState label="Loading page..." />;
 
@@ -75,6 +76,11 @@ export const router = createBrowserRouter([
     errorElement: <RouteErrorBoundary />,
   },
   {
+    path: APP_ROUTES.shared.profile,
+    element: <ProfileRedirect />,
+    errorElement: <RouteErrorBoundary />,
+  },
+  {
     path: APP_ROUTES.utility.maintenance,
     element: <MaintenancePage />,
     errorElement: <RouteErrorBoundary />,
@@ -94,15 +100,14 @@ export const router = createBrowserRouter([
         element: <AppLayout role="end-user" />,
         errorElement: <RouteErrorBoundary />,
         children: [
-          { path: "user/dashboard", element: <Dashboard /> },
-          { path: "user/bills", element: <Bills /> },
-          { path: "user/bills/:billId", element: <BillDetails /> },
-          { path: "user/readings", element: <MeterData /> },
+          { path: "user/dashboard", element: lazyElement(<Dashboard />) },
+          { path: "user/bills", element: lazyElement(<Bills />) },
+          { path: "user/bills/:billId", element: lazyElement(<BillDetails />) },
+          { path: "user/readings", element: lazyElement(<MeterData />) },
           { path: "user/meter-data", element: <Navigate to={APP_ROUTES.user.readings} replace /> },
-          { path: "user/notifications", element: <UserAlerts /> },
+          { path: "user/notifications", element: lazyElement(<UserAlerts />) },
           { path: "user/alerts", element: <Navigate to={APP_ROUTES.user.notifications} replace /> },
-          { path: "user/profile", element: <Profile /> },
-          { path: "profile", element: <Navigate to={APP_ROUTES.user.profile} replace /> },
+          { path: "user/profile", element: lazyElement(<Profile />) },
         ],
       },
     ],
@@ -122,6 +127,7 @@ export const router = createBrowserRouter([
             element: <Navigate to={ROLE_DESTINATIONS.zone} replace />,
           },
           { path: "dashboard", element: lazyElement(<ZoneDashboard />) },
+          { path: "profile", element: lazyElement(<AccountProfilePage role="zone" />) },
           { path: "meters", element: lazyElement(<MeterManagement />) },
           { path: "meters/:meterId", element: lazyElement(<MeterDetails />) },
           { path: "users", element: lazyElement(<UserManagement />) },
@@ -146,15 +152,16 @@ export const router = createBrowserRouter([
             index: true,
             element: <Navigate to={ROLE_DESTINATIONS.enterprise} replace />,
           },
-          { path: "dashboard", element: <EnterpriseDashboard /> },
-          { path: "zones", element: <Zones /> },
-          { path: "zones/:zoneId", element: <ZoneDetails /> },
-          { path: "users", element: <Users /> },
-          { path: "meters", element: <Meters /> },
-          { path: "reports", element: <Reports /> },
-          { path: "alerts", element: <Alerts /> },
-          { path: "audit-logs", element: <AuditLogs /> },
-          { path: "settings", element: <Settings /> },
+          { path: "dashboard", element: lazyElement(<EnterpriseDashboard />) },
+          { path: "profile", element: lazyElement(<AccountProfilePage role="enterprise" />) },
+          { path: "zones", element: lazyElement(<Zones />) },
+          { path: "zones/:zoneId", element: lazyElement(<ZoneDetails />) },
+          { path: "users", element: lazyElement(<Users />) },
+          { path: "meters", element: lazyElement(<Meters />) },
+          { path: "reports", element: lazyElement(<Reports />) },
+          { path: "alerts", element: lazyElement(<Alerts />) },
+          { path: "audit-logs", element: lazyElement(<AuditLogs />) },
+          { path: "settings", element: lazyElement(<Settings />) },
         ],
       },
     ],

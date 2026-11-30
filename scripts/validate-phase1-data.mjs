@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 const database = JSON.parse(await readFile(new URL("../db.json", import.meta.url), "utf8"));
 const requiredCollections = [
   "zones",
+  "zoneSettings",
   "endUsers",
   "zoneAdmins",
   "meters",
@@ -35,7 +36,12 @@ const adminsByZone = new Map();
 const metersByCustomer = new Map();
 const billsByCustomer = new Map();
 
-assert.equal(database.zones.length, 4, "Phase 1 requires four zones.");
+const seededZoneIds = ["Z001", "Z002", "Z003", "Z004"];
+assert.ok(database.zones.length >= seededZoneIds.length,
+  "Phase 1 requires its four seeded zones.");
+for (const zoneId of seededZoneIds) {
+  assert.ok(zonesById.has(zoneId), `Phase 1 seeded zone ${zoneId} must remain present.`);
+}
 assert.equal(
   database.zones.find((zone) => zone.name === "Mangalore")?.id,
   "Z001",
@@ -48,11 +54,13 @@ for (const admin of database.zoneAdmins) {
 }
 
 for (const zone of database.zones) {
-  assert.equal(
-    database.endUsers.filter((user) => user.zoneId === zone.id).length,
-    12,
-    `Zone ${zone.id} must have 12 end users.`,
-  );
+  if (seededZoneIds.includes(zone.id)) {
+    assert.equal(
+      database.endUsers.filter((user) => user.zoneId === zone.id).length,
+      12,
+      `Seeded zone ${zone.id} must have 12 end users.`,
+    );
+  }
   assert.equal(adminsByZone.get(zone.id), 1, `Zone ${zone.id} must have exactly one admin.`);
   const admin = database.zoneAdmins.find((record) => record.zoneId === zone.id);
   assert.equal(zone.admin, admin.name, `Zone ${zone.id} admin name must match its admin record.`);
@@ -61,6 +69,35 @@ for (const zone of database.zones) {
     database.meters.filter((meter) => meter.zoneId === zone.id).length,
     `Zone ${zone.id} meter count must match its meter records.`,
   );
+}
+
+assert.equal(database.zoneSettings.length, database.zones.length,
+  "Each zone must have one settings record.");
+const settingsByZone = new Map();
+for (const settings of database.zoneSettings) {
+  assert.ok(zonesById.has(settings.zoneId),
+    `Settings ${settings.id} reference unknown zone ${settings.zoneId}.`);
+  assert.ok(!settingsByZone.has(settings.zoneId),
+    `Zone ${settings.zoneId} must have only one settings record.`);
+  settingsByZone.set(settings.zoneId, settings);
+  for (const field of [
+    "highConsumption",
+    "lowConsumption",
+    "readingFrequencyMinutes",
+    "inactiveMeterHours",
+  ]) {
+    assert.ok(Number.isFinite(settings[field]) && settings[field] > 0,
+      `Settings ${settings.id} must have a positive ${field} value.`);
+  }
+  assert.ok(settings.lowConsumption < settings.highConsumption,
+    `Settings ${settings.id} low consumption must be below its high threshold.`);
+  for (const channel of ["email", "sms", "inApp"]) {
+    assert.equal(typeof settings.notifications?.[channel], "boolean",
+      `Settings ${settings.id} must define a boolean ${channel} preference.`);
+  }
+}
+for (const zone of database.zones) {
+  assert.ok(settingsByZone.has(zone.id), `Zone ${zone.id} must have settings.`);
 }
 
 for (const user of database.endUsers) {

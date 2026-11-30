@@ -28,6 +28,7 @@ interface LayoutConfiguration {
   userName: string;
   email: string;
   homePath: string;
+  profilePath: string;
   settingsPath: string;
   notificationsPath: string;
   navigation: NavigationItem[];
@@ -41,6 +42,7 @@ export const APP_NAVIGATION: Record<WorkspaceRole, LayoutConfiguration> = {
     userName: "Ananya Rao",
     email: "ananya.rao@mdms.in",
     homePath: APP_ROUTES.user.dashboard,
+    profilePath: APP_ROUTES.user.profile,
     settingsPath: APP_ROUTES.user.profile,
     notificationsPath: APP_ROUTES.user.notifications,
     navigation: [
@@ -58,6 +60,7 @@ export const APP_NAVIGATION: Record<WorkspaceRole, LayoutConfiguration> = {
     userName: "Rahul Sharma",
     email: "rahul.sharma@mdms.in",
     homePath: APP_ROUTES.zone.dashboard,
+    profilePath: APP_ROUTES.zone.profile,
     settingsPath: APP_ROUTES.zone.settings,
     notificationsPath: APP_ROUTES.zone.alerts,
     navigation: [
@@ -66,6 +69,7 @@ export const APP_NAVIGATION: Record<WorkspaceRole, LayoutConfiguration> = {
       { label: "User Management", path: APP_ROUTES.zone.users, icon: UserRound },
       { label: "Reports & Analytics", path: APP_ROUTES.zone.reports, icon: ChartNoAxesCombined },
       { label: "Alerts", path: APP_ROUTES.zone.alerts, icon: Bell, badge: "18" },
+      { label: "Profile", path: APP_ROUTES.zone.profile, icon: UserRound },
       { label: "Settings", path: APP_ROUTES.zone.settings, icon: Settings },
     ],
   },
@@ -76,6 +80,7 @@ export const APP_NAVIGATION: Record<WorkspaceRole, LayoutConfiguration> = {
     userName: "Enterprise Admin",
     email: "admin@mdms.in",
     homePath: APP_ROUTES.enterprise.dashboard,
+    profilePath: APP_ROUTES.enterprise.profile,
     settingsPath: APP_ROUTES.enterprise.settings,
     notificationsPath: APP_ROUTES.enterprise.alerts,
     navigation: [
@@ -86,6 +91,7 @@ export const APP_NAVIGATION: Record<WorkspaceRole, LayoutConfiguration> = {
       { label: "Reports", path: APP_ROUTES.enterprise.reports, icon: ChartNoAxesCombined },
       { label: "Alerts", path: APP_ROUTES.enterprise.alerts, icon: Bell },
       { label: "Audit logs", path: APP_ROUTES.enterprise.auditLogs, icon: ClipboardList },
+      { label: "Profile", path: APP_ROUTES.enterprise.profile, icon: UserRound },
       { label: "Settings", path: APP_ROUTES.enterprise.settings, icon: Settings },
     ],
   },

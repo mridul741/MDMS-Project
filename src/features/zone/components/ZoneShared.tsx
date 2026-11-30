@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { ChevronLeft, ChevronRight, Inbox } from "lucide-react";
 import {
   Area,
   AreaChart,
@@ -12,11 +11,13 @@ import {
   YAxis,
 } from "recharts";
 import {
+  DataTable as SharedDataTable,
   Modal as SharedModal,
   PageHeading,
   SearchField as SharedSearchField,
   StatusBadge as SharedStatusBadge,
 } from "../../../shared/components/SharedComponents";
+import type { DataTableColumn } from "../../../shared/components/SharedComponents";
 import type { PaginatedResponse } from "../types/zone";
 
 export function PageHeader({
@@ -106,60 +107,36 @@ export function DataTable<T>({
   showPagination?: boolean;
   emptyText?: string;
 }) {
+  const sharedColumns: DataTableColumn<T>[] = columns.map((column) => ({
+    id: column.label,
+    header: column.label,
+    render: column.render,
+  }));
+
   return (
-    <>
-      <div className="zone-table-scroll">
-        <table className="zone-table">
-          <thead>
-            <tr>{columns.map((column) => <th key={column.label}>{column.label}</th>)}</tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={rowKey(row)}>
-                {columns.map((column) => <td key={column.label}>{column.render(row)}</td>)}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {loading && <div className="zone-table-message">Loading records…</div>}
-        {!loading && rows.length === 0 && (
-          <div className="zone-empty">
-            <Inbox size={25} />
-            <strong>{emptyText}</strong>
-            <span>Try changing the search or filters.</span>
-          </div>
-        )}
-      </div>
-      {showPagination && (
-        <div className="zone-pagination">
-          <span>
-            Showing {result?.items ? (page - 1) * pageSize + 1 : 0}–
-            {Math.min(page * pageSize, result?.items ?? 0)} of {result?.items ?? 0}
-          </span>
-          <div>
-            <button
-              type="button"
-              className="zone-icon-button"
-              aria-label="Previous page"
-              disabled={page <= 1 || loading}
-              onClick={() => onPageChange(page - 1)}
-            >
-              <ChevronLeft size={17} />
-            </button>
-            <span>{page} / {Math.max(result?.pages ?? 0, 1)}</span>
-            <button
-              type="button"
-              className="zone-icon-button"
-              aria-label="Next page"
-              disabled={loading || page >= (result?.pages ?? 1)}
-              onClick={() => onPageChange(page + 1)}
-            >
-              <ChevronRight size={17} />
-            </button>
-          </div>
-        </div>
-      )}
-    </>
+    <SharedDataTable
+      columns={sharedColumns}
+      data={rows}
+      getRowKey={rowKey}
+      ariaLabel="Zone data table"
+      loading={loading}
+      loadingText="Loading records..."
+      tableClassName="zone-table"
+      scrollClassName="zone-table-scroll"
+      containerClassName="zone-table-container"
+      emptyTitle={emptyText}
+      emptyDescription="Try changing the search or filters."
+      hidePagination={!showPagination || !result}
+      pagination={showPagination && result ? {
+        page,
+        pages: result.pages,
+        total: result.items,
+        perPage: pageSize,
+        onPageChange,
+        itemLabel: "records",
+        disabled: loading,
+      } : undefined}
+    />
   );
 }
 export function UsageChart({
@@ -189,38 +166,42 @@ export function UsageChart({
         {comparison && <span><i className="zone-legend-previous" /> Previous period</span>}
       </div>
       <div className="zone-chart-canvas">
-        <ResponsiveContainer width="100%" height="100%">
-          {comparison ? (
-            <AreaChart data={data} margin={{ left: 0, right: 12, top: 12, bottom: 0 }}>
-              <defs>
-                <linearGradient id="zoneUsageFill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="var(--zone-primary)" stopOpacity={0.2} />
-                  <stop offset="100%" stopColor="var(--zone-primary)" stopOpacity={0.01} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid vertical={false} stroke="var(--zone-border)" strokeDasharray="4 4" />
-              <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fill: "var(--zone-muted)", fontSize: 11 }} dy={8} />
-              <YAxis axisLine={false} tickLine={false} tick={{ fill: "var(--zone-muted)", fontSize: 11 }} width={42} />
-              <Tooltip
-                contentStyle={{ background: "var(--zone-card)", borderColor: "var(--zone-border)", borderRadius: 8 }}
-                formatter={(value, name) => [`${Number(value).toLocaleString()} kWh`, name === "value" ? "Current period" : "Previous period"]}
-              />
-              <Area isAnimationActive={false} type="monotone" dataKey="previous" stroke="var(--zone-chart-previous)" strokeWidth={2} strokeDasharray="5 5" fill="transparent" />
-              <Area isAnimationActive={false} type="monotone" dataKey="value" stroke="var(--zone-primary)" strokeWidth={3} fill="url(#zoneUsageFill)" />
-            </AreaChart>
-          ) : (
-            <LineChart data={data} margin={{ left: 0, right: 12, top: 12, bottom: 0 }}>
-              <CartesianGrid vertical={false} stroke="var(--zone-border)" strokeDasharray="4 4" />
-              <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fill: "var(--zone-muted)", fontSize: 11 }} dy={8} />
-              <YAxis axisLine={false} tickLine={false} tick={{ fill: "var(--zone-muted)", fontSize: 11 }} width={42} />
-              <Tooltip
-                contentStyle={{ background: "var(--zone-card)", borderColor: "var(--zone-border)", borderRadius: 8 }}
-                formatter={(value) => [`${Number(value).toLocaleString()} kWh`, "Consumption"]}
-              />
-              <Line isAnimationActive={false} type="monotone" dataKey="value" stroke="var(--zone-primary)" strokeWidth={3} dot={{ r: 3 }} />
-            </LineChart>
-          )}
-        </ResponsiveContainer>
+        {data.length === 0 ? (
+          <div className="zone-chart-loading">No actual readings are available for this period.</div>
+        ) : (
+          <ResponsiveContainer width="100%" height="100%">
+            {comparison ? (
+              <AreaChart data={data} margin={{ left: 0, right: 12, top: 12, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="zoneUsageFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="var(--zone-primary)" stopOpacity={0.2} />
+                    <stop offset="100%" stopColor="var(--zone-primary)" stopOpacity={0.01} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid vertical={false} stroke="var(--zone-border)" strokeDasharray="4 4" />
+                <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fill: "var(--zone-muted)", fontSize: 11 }} dy={8} />
+                <YAxis axisLine={false} tickLine={false} tick={{ fill: "var(--zone-muted)", fontSize: 11 }} width={42} />
+                <Tooltip
+                  contentStyle={{ background: "var(--zone-card)", borderColor: "var(--zone-border)", borderRadius: 8 }}
+                  formatter={(value, name) => [`${Number(value).toLocaleString()} kWh`, name === "value" ? "Current period" : "Previous period"]}
+                />
+                <Area isAnimationActive={false} type="monotone" dataKey="previous" stroke="var(--zone-chart-previous)" strokeWidth={2} strokeDasharray="5 5" fill="transparent" />
+                <Area isAnimationActive={false} type="monotone" dataKey="value" stroke="var(--zone-primary)" strokeWidth={3} fill="url(#zoneUsageFill)" />
+              </AreaChart>
+            ) : (
+              <LineChart data={data} margin={{ left: 0, right: 12, top: 12, bottom: 0 }}>
+                <CartesianGrid vertical={false} stroke="var(--zone-border)" strokeDasharray="4 4" />
+                <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fill: "var(--zone-muted)", fontSize: 11 }} dy={8} />
+                <YAxis axisLine={false} tickLine={false} tick={{ fill: "var(--zone-muted)", fontSize: 11 }} width={42} />
+                <Tooltip
+                  contentStyle={{ background: "var(--zone-card)", borderColor: "var(--zone-border)", borderRadius: 8 }}
+                  formatter={(value) => [`${Number(value).toLocaleString()} kWh`, "Consumption"]}
+                />
+                <Line isAnimationActive={false} type="monotone" dataKey="value" stroke="var(--zone-primary)" strokeWidth={3} dot={{ r: 3 }} />
+              </LineChart>
+            )}
+          </ResponsiveContainer>
+        )}
       </div>
     </section>
   );

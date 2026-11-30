@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Activity,
   Bell,
@@ -12,6 +12,7 @@ import {
   Settings,
   ShieldCheck,
   Sun,
+  UserRound,
   Zap,
 } from "lucide-react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
@@ -28,6 +29,8 @@ export default function AppLayout({ role }: { role: WorkspaceRole }) {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, logout, switchRole } = useAuth();
+  const isDashboard = location.pathname === ROLE_DESTINATIONS[role];
+  const logoutRef = useRef(logout);
   const configuration = APP_NAVIGATION[role];
   const userName = user?.name ?? configuration.userName;
   const initials = userName
@@ -39,6 +42,32 @@ export default function AppLayout({ role }: { role: WorkspaceRole }) {
   const currentPage = configuration.navigation.find(({ path }) =>
     location.pathname.startsWith(path),
   );
+
+  useEffect(() => {
+    logoutRef.current = logout;
+  }, [logout]);
+
+  useEffect(() => {
+    if (!isDashboard) return;
+
+    const historyState = window.history.state;
+    // Keep a same-document entry so Back can be redirected even after a direct dashboard load.
+    window.history.pushState(
+      {
+        ...(historyState && typeof historyState === "object" ? historyState : {}),
+        mdmsDashboardBackGuard: true,
+      },
+      "",
+      window.location.href,
+    );
+    const handleDashboardBack = () => {
+      logoutRef.current();
+      window.location.replace(APP_ROUTES.auth.login);
+    };
+
+    window.addEventListener("popstate", handleDashboardBack);
+    return () => window.removeEventListener("popstate", handleDashboardBack);
+  }, [isDashboard, location.key]);
 
   const handleRoleSwitch = (nextRole: string) => {
     if (
@@ -174,7 +203,10 @@ export default function AppLayout({ role }: { role: WorkspaceRole }) {
                     <option value="enterprise">Enterprise administrator</option>
                   </select>
                 </label>
-                <NavLink to={configuration.settingsPath}><Settings size={15} /> Settings</NavLink>
+                <NavLink to={configuration.profilePath}><UserRound size={15} /> Profile</NavLink>
+                {role !== "end-user" && (
+                  <NavLink to={configuration.settingsPath}><Settings size={15} /> Settings</NavLink>
+                )}
                 <button type="button" onClick={handleLogout}>
                   <LogOut size={15} /> Log out
                 </button>
