@@ -65,7 +65,7 @@ export const APP_NAVIGATION: Record<WorkspaceRole, LayoutConfiguration> = {
       { label: "Meter Management", path: APP_ROUTES.zone.meters, icon: Gauge },
       { label: "User Management", path: APP_ROUTES.zone.users, icon: UserRound },
       { label: "Reports & Analytics", path: APP_ROUTES.zone.reports, icon: ChartNoAxesCombined },
-      { label: "Alerts", path: APP_ROUTES.zone.alerts, icon: Bell, badge: "18" },
+      { label: "Alerts", path: APP_ROUTES.zone.alerts, icon: Bell },
       { label: "Settings", path: APP_ROUTES.zone.settings, icon: Settings },
     ],
   },
