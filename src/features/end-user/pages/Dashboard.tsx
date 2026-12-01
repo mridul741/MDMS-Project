@@ -1,13 +1,36 @@
 import "./Dashboard.css";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import { ErrorState, LoadingState } from "../../../shared/components/SharedComponents";
-import type { BillDayRecord, BillRecord, MeterRecord, ZoneRecord } from "../../../shared/contracts/data";
+import type {
+  BillDayRecord,
+  BillRecord,
+  HourlyReadingRecord,
+  MeterRecord,
+  ZoneRecord,
+} from "../../../shared/contracts/data";
 import { APP_ROUTES } from "../../../shared/routes/routePaths";
+import {
+  aggregateDayHourly,
+  aggregateMonthWeekly,
+  aggregateWeekDaily,
+  aggregateYearMonthly,
+  type ChartRange,
+} from "../../../shared/utils/readingCharts";
 import { useAuth } from "../../auth/context/useAuth";
 import {
   getCustomerBills,
   getCustomerDailyReadings,
+  getCustomerHourlyReadings,
   getCustomerMeters,
   getZoneById,
 } from "../services/endUserPortalService";
@@ -16,13 +39,18 @@ function formatCurrency(amount: number): string {
   return `₹${amount.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 }
 
+const CHART_RANGES: readonly ChartRange[] = ["Day", "Week", "Month", "Year"];
+
 function Dashboard() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [meters, setMeters] = useState<MeterRecord[]>([]);
   const [bills, setBills] = useState<BillRecord[]>([]);
   const [dailyReadings, setDailyReadings] = useState<BillDayRecord[]>([]);
+  const [hourlyReadings, setHourlyReadings] = useState<HourlyReadingRecord[]>([]);
   const [zone, setZone] = useState<ZoneRecord | null>(null);
+  const [range, setRange] = useState<ChartRange>("Week");
+  const [selectedMeterId, setSelectedMeterId] = useState("All");
   const [loadState, setLoadState] = useState<{ userId: string; error?: string } | null>(null);
   const loading = Boolean(user) && loadState?.userId !== user?.id;
   const error = loadState?.userId === user?.id ? loadState?.error ?? "" : "";
@@ -35,13 +63,15 @@ function Dashboard() {
       getCustomerMeters(user.id),
       getCustomerBills(user.id),
       getCustomerDailyReadings(user.id),
+      getCustomerHourlyReadings(user.id),
       user.zoneId ? getZoneById(user.zoneId) : Promise.resolve(null),
     ])
-      .then(([metersRes, billsRes, dailyRes, zoneRes]) => {
+      .then(([metersRes, billsRes, dailyRes, hourlyRes, zoneRes]) => {
         if (!active) return;
         setMeters(metersRes.data);
         setBills(billsRes.data);
         setDailyReadings(dailyRes.data);
+        setHourlyReadings(hourlyRes.data);
         setZone(zoneRes ? zoneRes.data : null);
         setLoadState({ userId: user.id });
       })
@@ -89,6 +119,44 @@ function Dashboard() {
       latestPeriod,
     };
   }, [bills, dailyReadings]);
+
+  const anchorDate = useMemo(() => {
+    const hourlyLatest = hourlyReadings.length
+      ? hourlyReadings[hourlyReadings.length - 1].timestamp.slice(0, 10)
+      : "";
+    const dailyLatest = dailyReadings.length
+      ? dailyReadings[dailyReadings.length - 1].date
+      : "";
+    if (hourlyLatest && dailyLatest) {
+      return hourlyLatest > dailyLatest ? hourlyLatest : dailyLatest;
+    }
+    return hourlyLatest || dailyLatest || "2026-12-01";
+  }, [dailyReadings, hourlyReadings]);
+
+  const chartSeries = useMemo(() => {
+    if (!user) return [];
+    const filter = { customerId: user.id, meterId: selectedMeterId };
+    if (range === "Day") {
+      return aggregateDayHourly(hourlyReadings, anchorDate, filter);
+    }
+    if (range === "Week") {
+      return aggregateWeekDaily(hourlyReadings, dailyReadings, anchorDate, filter);
+    }
+    if (range === "Month") {
+      return aggregateMonthWeekly(
+        hourlyReadings,
+        dailyReadings,
+        anchorDate.slice(0, 7),
+        filter,
+      );
+    }
+    return aggregateYearMonthly(
+      hourlyReadings,
+      dailyReadings,
+      anchorDate.slice(0, 4),
+      filter,
+    );
+  }, [anchorDate, dailyReadings, hourlyReadings, range, selectedMeterId, user]);
 
   if (loading) return <LoadingState label="Loading your dashboard..." />;
   if (error) return <ErrorState description={error} />;
@@ -165,6 +233,69 @@ function Dashboard() {
             <p>{stat.detail}</p>
           </article>
         ))}
+      </section>
+
+      <section className="dashboard-panel" style={{ padding: "22px", borderRadius: "13px", border: "1px solid var(--mdms-border, #e7eaf0)", background: "var(--mdms-card, #fff)" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px", marginBottom: "16px" }}>
+          <div>
+            <h2 style={{ margin: "0 0 4px", fontSize: "18px" }}>Consumption Overview</h2>
+            <p style={{ margin: 0, fontSize: "13px", color: "var(--mdms-muted, #788397)" }}>
+              Calculated from recorded meter readings ({range} · {anchorDate})
+            </p>
+          </div>
+          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
+            {meters.length > 1 && (
+              <select
+                aria-label="Filter dashboard chart by meter"
+                value={selectedMeterId}
+                onChange={(e) => setSelectedMeterId(e.target.value)}
+                style={{ padding: "7px 10px", borderRadius: "8px", border: "1px solid #dce2ec" }}
+              >
+                <option value="All">All Meters</option>
+                {meters.map((meter) => (
+                  <option key={meter.id} value={meter.id}>
+                    {meter.meterNumber}
+                  </option>
+                ))}
+              </select>
+            )}
+            <div role="tablist" aria-label="Consumption range" style={{ display: "inline-flex", gap: "4px", background: "#f3f5f9", padding: "4px", borderRadius: "8px" }}>
+              {CHART_RANGES.map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  role="tab"
+                  aria-selected={range === item}
+                  onClick={() => setRange(item)}
+                  style={{
+                    padding: "6px 12px",
+                    border: 0,
+                    borderRadius: "6px",
+                    fontSize: "12px",
+                    fontWeight: 600,
+                    cursor: "pointer",
+                    background: range === item ? "#4268d5" : "transparent",
+                    color: range === item ? "#fff" : "#475467",
+                  }}
+                >
+                  {item}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div style={{ width: "100%", height: 280 }}>
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={chartSeries}>
+              <CartesianGrid strokeDasharray="3 3" />
+              <XAxis dataKey="label" />
+              <YAxis unit=" kWh" />
+              <Tooltip formatter={(value) => [`${value} kWh`, "Consumption"]} />
+              <Bar dataKey="units" name="Consumption (kWh)" fill="#4268d5" radius={[4, 4, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
       </section>
 
       <section className="dashboard-content">

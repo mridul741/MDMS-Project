@@ -154235,7 +154235,7 @@
       "title": "Monthly bill generated",
       "message": "Demo notification for Aarav Kumar.",
       "type": "Billing",
-      "read": false,
+      "read": true,
       "createdAt": "2026-11-02T09:30:00",
       "role": "end-user"
     },
@@ -154401,7 +154401,7 @@
       "title": "Bill due reminder",
       "message": "Your November 2026 electricity bill is ready for review.",
       "type": "Billing",
-      "read": false,
+      "read": true,
       "createdAt": "2026-12-01T08:00:00"
     },
     {
@@ -154423,7 +154423,7 @@
       "title": "Critical voltage alert in Mangalore",
       "message": "Meter MNG1001 reported abnormal voltage above threshold.",
       "type": "Alert",
-      "read": false,
+      "read": true,
       "createdAt": "2026-12-01T09:15:00"
     },
     {

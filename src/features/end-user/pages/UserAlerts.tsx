@@ -2,6 +2,7 @@ import "./UserAlerts.css";
 import { useEffect, useState } from "react";
 import { ErrorState, LoadingState } from "../../../shared/components/SharedComponents";
 import { useToast } from "../../../shared/components/useToast";
+import { notifyNotificationsUpdated } from "../../../shared/services/notificationService";
 import { useAuth } from "../../auth/context/useAuth";
 import {
   getUserNotifications,
@@ -58,6 +59,7 @@ function UserAlerts() {
           alert.id === id ? { ...alert, read: true } : alert,
         ),
       );
+      notifyNotificationsUpdated();
       toast.success("Notification marked as read.");
     } catch (cause) {
       console.error("Unable to mark notification as read.", cause);
@@ -73,6 +75,7 @@ function UserAlerts() {
     try {
       await Promise.all(unread.map((item) => markNotificationRead(item.id)));
       setAlerts((previous) => previous.map((alert) => ({ ...alert, read: true })));
+      notifyNotificationsUpdated();
       toast.success("All notifications marked as read.");
     } catch (cause) {
       console.error("Unable to mark all notifications as read.", cause);

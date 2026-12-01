@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Activity,
   Bell,
+  Check,
+  CheckCheck,
   ChevronDown,
   ChevronRight,
   Globe,
@@ -14,16 +16,27 @@ import {
   Sun,
   Zap,
 } from "lucide-react";
-import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { APP_NAVIGATION, type WorkspaceRole } from "./navigation";
 import { useAppTheme } from "../theme/useAppTheme";
 import { useAuth } from "../../features/auth/context/useAuth";
 import { APP_ROUTES } from "../routes/routePaths";
+import {
+  getNotificationsForUser,
+  markAllNotificationsAsRead,
+  markNotificationAsRead,
+  NOTIFICATIONS_UPDATED_EVENT,
+  type AppNotification,
+} from "../services/notificationService";
 import "./AppLayout.css";
 
 export default function AppLayout({ role }: { role: WorkspaceRole }) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [bellOpen, setBellOpen] = useState(false);
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [markingAll, setMarkingAll] = useState(false);
+  const bellRef = useRef<HTMLDivElement | null>(null);
   const { isDark, toggleTheme } = useAppTheme();
   const location = useLocation();
   const navigate = useNavigate();
@@ -39,6 +52,90 @@ export default function AppLayout({ role }: { role: WorkspaceRole }) {
   const currentPage = configuration.navigation.find(({ path }) =>
     location.pathname.startsWith(path),
   );
+
+  const loadNotifications = useCallback(async () => {
+    if (!user) return;
+    try {
+      const items = await getNotificationsForUser(user);
+      setNotifications(items);
+    } catch (cause) {
+      console.error("Unable to load header notifications.", cause);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+
+    getNotificationsForUser(user)
+      .then((items) => {
+        if (active) setNotifications(items);
+      })
+      .catch((cause: unknown) => {
+        console.error("Unable to load header notifications.", cause);
+      });
+
+    const handleRefresh = () => {
+      void loadNotifications();
+    };
+    window.addEventListener(NOTIFICATIONS_UPDATED_EVENT, handleRefresh);
+    return () => {
+      active = false;
+      window.removeEventListener(NOTIFICATIONS_UPDATED_EVENT, handleRefresh);
+    };
+  }, [loadNotifications, user]);
+
+  useEffect(() => {
+    if (!bellOpen) return;
+    const handleOutsideClick = (event: MouseEvent) => {
+      if (bellRef.current && !bellRef.current.contains(event.target as Node)) {
+        setBellOpen(false);
+      }
+    };
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setBellOpen(false);
+    };
+    document.addEventListener("mousedown", handleOutsideClick);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [bellOpen]);
+
+  const unreadNotifications = notifications.filter((item) => !item.read);
+  const unreadCount = unreadNotifications.length;
+  const latestNotifications = notifications.slice(0, 8);
+
+  const handleMarkOneRead = async (notificationId: string) => {
+    try {
+      await markNotificationAsRead(notificationId);
+      setNotifications((current) =>
+        current.map((item) =>
+          item.id === notificationId ? { ...item, read: true } : item,
+        ),
+      );
+      window.dispatchEvent(new CustomEvent(NOTIFICATIONS_UPDATED_EVENT));
+    } catch (cause) {
+      console.error("Unable to mark notification as read.", cause);
+    }
+  };
+
+  const handleMarkAllRead = async () => {
+    if (unreadCount === 0 || markingAll) return;
+    setMarkingAll(true);
+    try {
+      await markAllNotificationsAsRead(unreadNotifications.map((item) => item.id));
+      setNotifications((current) =>
+        current.map((item) => ({ ...item, read: true })),
+      );
+      window.dispatchEvent(new CustomEvent(NOTIFICATIONS_UPDATED_EVENT));
+    } catch (cause) {
+      console.error("Unable to mark all notifications as read.", cause);
+    } finally {
+      setMarkingAll(false);
+    }
+  };
 
   const handleLogout = () => {
     logout();
@@ -131,14 +228,76 @@ export default function AppLayout({ role }: { role: WorkspaceRole }) {
                 <option>EN</option><option>ಕನ್ನಡ</option><option>हिन्दी</option>
               </select>
             </label>
-            <NavLink
-              to={configuration.notificationsPath}
-              className="mdms-icon-button mdms-notification"
-              aria-label="View notifications"
-            >
-              <Bell size={18} />
-              {role === "zone" && <span className="mdms-notification-count">18</span>}
-            </NavLink>
+            <div className="mdms-notification-menu" ref={bellRef}>
+              <button
+                type="button"
+                className="mdms-icon-button mdms-notification"
+                aria-label="View notifications"
+                aria-expanded={bellOpen}
+                onClick={() => setBellOpen((current) => !current)}
+              >
+                <Bell size={18} />
+                {unreadCount > 0 && (
+                  <span className="mdms-notification-count">{unreadCount}</span>
+                )}
+              </button>
+              {bellOpen && (
+                <div className="mdms-notification-dropdown" role="dialog" aria-label="Latest notifications">
+                  <div className="mdms-notification-header">
+                    <div>
+                      <strong>Notifications</strong>
+                      <small>{unreadCount} unread</small>
+                    </div>
+                    <button
+                      type="button"
+                      className="mdms-notification-mark-all"
+                      disabled={unreadCount === 0 || markingAll}
+                      onClick={() => void handleMarkAllRead()}
+                    >
+                      <CheckCheck size={13} />
+                      {markingAll ? "Saving..." : "Mark all as read"}
+                    </button>
+                  </div>
+                  <div className="mdms-notification-list">
+                    {latestNotifications.length === 0 ? (
+                      <p className="mdms-notification-empty">No notifications yet.</p>
+                    ) : (
+                      latestNotifications.map((item) => (
+                        <div
+                          key={item.id}
+                          className={`mdms-notification-item${item.read ? " is-read" : " is-unread"}`}
+                        >
+                          <div className="mdms-notification-item-copy">
+                            <strong>{item.title}</strong>
+                            <p>{item.message}</p>
+                            <small>{new Date(item.createdAt).toLocaleString("en-IN")}</small>
+                          </div>
+                          {!item.read && (
+                            <button
+                              type="button"
+                              className="mdms-notification-mark-one"
+                              title="Mark as read"
+                              aria-label={`Mark ${item.title} as read`}
+                              onClick={() => void handleMarkOneRead(item.id)}
+                            >
+                              <Check size={13} />
+                            </button>
+                          )}
+                        </div>
+                      ))
+                    )}
+                  </div>
+                  <div className="mdms-notification-footer">
+                    <Link
+                      to={configuration.notificationsPath}
+                      onClick={() => setBellOpen(false)}
+                    >
+                      View all notifications
+                    </Link>
+                  </div>
+                </div>
+              )}
+            </div>
             <details className="mdms-profile-menu">
               <summary>
                 <span className="mdms-avatar">{initials}</span>
