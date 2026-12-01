@@ -1,54 +1,48 @@
-
 import "./UserAlerts.css";
-import { useState } from "react";
-
-type Alert = {
-  id: number;
-  title: string;
-  message: string;
-  date: string;
-  type: "High Consumption" | "Payment Due" | "Meter Issue";
-  read: boolean;
-};
-
-const initialAlerts: Alert[] = [
-  {
-    id: 1,
-    title: "High Electricity Consumption",
-    message: "Your electricity consumption is higher than your usual usage.",
-    date: "26 Nov 2026",
-    type: "High Consumption",
-    read: false,
-  },
-  {
-    id: 2,
-    title: "Upcoming Bill Payment",
-    message: "Your November electricity bill of ₹1,850 is due on 05 Dec 2026.",
-    date: "25 Nov 2026",
-    type: "Payment Due",
-    read: false,
-  },
-  {
-    id: 3,
-    title: "Meter Reading Updated",
-    message: "Your latest meter reading has been successfully recorded.",
-    date: "23 Nov 2026",
-    type: "Meter Issue",
-    read: true,
-  },
-  {
-    id: 4,
-    title: "Previous Payment Successful",
-    message: "Your October electricity bill payment was successful.",
-    date: "04 Nov 2026",
-    type: "Payment Due",
-    read: true,
-  },
-];
+import { useEffect, useState } from "react";
+import { ErrorState, LoadingState } from "../../../shared/components/SharedComponents";
+import { useToast } from "../../../shared/components/useToast";
+import { useAuth } from "../../auth/context/useAuth";
+import {
+  getUserNotifications,
+  markNotificationRead,
+  type UserNotificationRecord,
+} from "../services/endUserPortalService";
 
 function UserAlerts() {
-  const [alerts, setAlerts] = useState(initialAlerts);
+  const { user } = useAuth();
+  const toast = useToast();
+  const [alerts, setAlerts] = useState<UserNotificationRecord[]>([]);
   const [filter, setFilter] = useState("All");
+  const [loadState, setLoadState] = useState<{ userId: string; error?: string } | null>(null);
+  const loading = Boolean(user) && loadState?.userId !== user?.id;
+  const error = loadState?.userId === user?.id ? loadState?.error ?? "" : "";
+  const [savingAll, setSavingAll] = useState(false);
+
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+
+    getUserNotifications(user.id)
+      .then((response) => {
+        if (!active) return;
+        setAlerts(response.data);
+        setLoadState({ userId: user.id });
+      })
+      .catch((cause: unknown) => {
+        console.error("Unable to load notifications.", cause);
+        if (active) {
+          setLoadState({
+            userId: user.id,
+            error: "Unable to load notifications. Confirm JSON Server is running.",
+          });
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [user]);
 
   const filteredAlerts = alerts.filter((alert) => {
     if (filter === "Read") return alert.read;
@@ -56,15 +50,42 @@ function UserAlerts() {
     return true;
   });
 
-  const markAsRead = (id: number) => {
-    setAlerts((previous) =>
-      previous.map((alert) =>
-        alert.id === id ? { ...alert, read: true } : alert
-      )
-    );
+  const markAsRead = async (id: string) => {
+    try {
+      await markNotificationRead(id);
+      setAlerts((previous) =>
+        previous.map((alert) =>
+          alert.id === id ? { ...alert, read: true } : alert,
+        ),
+      );
+      toast.success("Notification marked as read.");
+    } catch (cause) {
+      console.error("Unable to mark notification as read.", cause);
+      toast.error("Failed to update notification.");
+    }
+  };
+
+  const markAllAsRead = async () => {
+    const unread = alerts.filter((alert) => !alert.read);
+    if (unread.length === 0 || savingAll) return;
+
+    setSavingAll(true);
+    try {
+      await Promise.all(unread.map((item) => markNotificationRead(item.id)));
+      setAlerts((previous) => previous.map((alert) => ({ ...alert, read: true })));
+      toast.success("All notifications marked as read.");
+    } catch (cause) {
+      console.error("Unable to mark all notifications as read.", cause);
+      toast.error("Failed to mark all notifications as read.");
+    } finally {
+      setSavingAll(false);
+    }
   };
 
   const unreadCount = alerts.filter((alert) => !alert.read).length;
+
+  if (loading) return <LoadingState label="Loading notifications..." />;
+  if (error) return <ErrorState description={error} />;
 
   return (
     <div className="user-alerts-page">
@@ -74,9 +95,7 @@ function UserAlerts() {
           <p>Stay updated about your electricity service.</p>
         </div>
 
-        <span className="unread-count">
-          {unreadCount} Unread
-        </span>
+        <span className="unread-count">{unreadCount} Unread</span>
       </div>
 
       <div className="alerts-toolbar">
@@ -91,13 +110,11 @@ function UserAlerts() {
         </select>
 
         <button
-          onClick={() =>
-            setAlerts((previous) =>
-              previous.map((alert) => ({ ...alert, read: true }))
-            )
-          }
+          type="button"
+          disabled={unreadCount === 0 || savingAll}
+          onClick={() => void markAllAsRead()}
         >
-          Mark All as Read
+          {savingAll ? "Saving..." : "Mark All as Read"}
         </button>
       </div>
 
@@ -111,7 +128,9 @@ function UserAlerts() {
               <div className="alert-card-content">
                 <div className="alert-card-heading">
                   <h2>{alert.title}</h2>
-                  <span className={`alert-type ${alert.type.toLowerCase().replace(" ", "-")}`}>
+                  <span
+                    className={`alert-type ${alert.type.toLowerCase().replace(/\s+/g, "-")}`}
+                  >
                     {alert.type}
                   </span>
                 </div>
@@ -119,11 +138,11 @@ function UserAlerts() {
                 <p>{alert.message}</p>
 
                 <div className="alert-card-footer">
-                  <span>{alert.date}</span>
+                  <span>{new Date(alert.createdAt).toLocaleString("en-IN")}</span>
                   {alert.read ? (
                     <span className="read-label">Read</span>
                   ) : (
-                    <button onClick={() => markAsRead(alert.id)}>
+                    <button type="button" onClick={() => void markAsRead(alert.id)}>
                       Mark as Read
                     </button>
                   )}
@@ -138,10 +157,6 @@ function UserAlerts() {
           </div>
         )}
       </div>
-
-      <p className="alerts-demo-note">
-        Sample notifications for the Phase 1 prototype.
-      </p>
     </div>
   );
 }

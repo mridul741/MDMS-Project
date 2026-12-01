@@ -120,7 +120,7 @@
       "createdAt": "2025-01-01T10:00:00",
       "phone": "+91 98450 10000",
       "address": "12, Mangalore, Karnataka",
-      "passwordHash": "$2b$10$blLSzF6S0jBfVMwXcefu..FSffeZHdXcY/pzreKnusc/KPNQHbxNq",
+      "passwordHash": "$2b$10$vGTrZGkBQPoJZhqwaZHCQOEc4VOO1sedcvtxztS.su7KklTG590.q",
       "deactivatedAt": null,
       "notificationPreferences": {
         "email": true,
@@ -154555,6 +154555,47 @@
       }
     }
   ],
-  "passwordResetTokens": [],
-  "mails": []
+  "passwordResetTokens": [
+    {
+      "id": "oZGDdMKxq94",
+      "token": "5034f0d0-a859-4915-ab45-9401b52fa396",
+      "email": "aarav@gmail.com",
+      "userId": "EU001",
+      "role": "end-user",
+      "expiresAt": 1796108719030,
+      "used": true,
+      "createdAt": "2026-12-01T06:35:19.030Z"
+    },
+    {
+      "id": "o5jWDimm2Yk",
+      "token": "832510ed-bc80-4b36-8c7b-9a8de1aa0b61",
+      "email": "aarav@gmail.com",
+      "userId": "EU001",
+      "role": "end-user",
+      "expiresAt": 1796108890431,
+      "used": true,
+      "createdAt": "2026-12-01T06:38:10.431Z"
+    }
+  ],
+  "mails": [
+    {
+      "id": "lOhyANBHEac",
+      "to": "aarav@gmail.com",
+      "subject": "MDMS Password Reset Request",
+      "body": "Hello Aarav Kumar,\n\nWe received a request to reset your MDMS password. This link is valid for 30 minutes and can be used only once:\n/reset-password/5034f0d0-a859-4915-ab45-9401b52fa396",
+      "link": "/reset-password/5034f0d0-a859-4915-ab45-9401b52fa396",
+      "type": "reset",
+      "createdAt": "2026-12-01T06:35:19.108Z"
+    },
+    {
+      "id": "2NmEBVgJwak",
+      "to": "aarav@gmail.com",
+      "subject": "MDMS Password Reset Request",
+      "body": "Hello Aarav Kumar,\n\nWe received a request to reset your MDMS password. This link is valid for 30 minutes and can be used only once:\n/reset-password/832510ed-bc80-4b36-8c7b-9a8de1aa0b61",
+      "link": "/reset-password/832510ed-bc80-4b36-8c7b-9a8de1aa0b61",
+      "type": "reset",
+      "createdAt": "2026-12-01T06:38:10.527Z"
+    }
+  ],
+  "$schema": "./node_modules/json-server/schema.json"
 }

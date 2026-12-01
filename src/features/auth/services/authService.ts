@@ -1,5 +1,8 @@
+import bcrypt from "bcryptjs";
 import API from "../../../services/http";
-import type { AuthResult, AuthUser } from "../types/auth";
+import { APP_ROUTES } from "../../../shared/routes/routePaths";
+import { sendPasswordResetEmail } from "../../../shared/services/emailService";
+import type { AuthResult, AuthRole, AuthUser } from "../types/auth";
 import {
   authenticateAgainstDirectory,
   clearStoredUser,
@@ -19,12 +22,23 @@ export {
   type StoredAccountRecord,
 };
 
-const RESET_TOKEN_STORAGE_KEY = "mdms-password-reset-tokens";
 const RESET_TOKEN_LIFETIME_MS = 30 * 60 * 1000;
 
-interface LegacyResetToken {
+export interface PasswordResetTokenRecord {
+  id: string;
+  token: string;
   email: string;
+  userId: string;
+  role: AuthRole;
   expiresAt: number;
+  used: boolean;
+  createdAt: string;
+}
+
+export function getAccountCollectionPath(role: AuthRole): string {
+  if (role === "end-user") return "/endUsers";
+  if (role === "zone") return "/zoneAdmins";
+  return "/enterpriseAdmins";
 }
 
 export async function fetchAllAccounts(): Promise<DirectoryAccount[]> {
@@ -55,12 +69,7 @@ export async function authenticate(
 export async function verifyActiveSession(
   user: AuthUser,
 ): Promise<AuthUser | null> {
-  const endpoint =
-    user.role === "end-user"
-      ? `/endUsers/${encodeURIComponent(user.id)}`
-      : user.role === "zone"
-        ? `/zoneAdmins/${encodeURIComponent(user.id)}`
-        : `/enterpriseAdmins/${encodeURIComponent(user.id)}`;
+  const endpoint = `${getAccountCollectionPath(user.role)}/${encodeURIComponent(user.id)}`;
 
   try {
     const response = await API.get<StoredAccountRecord>(endpoint);
@@ -74,37 +83,102 @@ export async function verifyActiveSession(
   }
 }
 
-function readLegacyResetTokens(): Record<string, LegacyResetToken> {
-  const serialized = sessionStorage.getItem(RESET_TOKEN_STORAGE_KEY);
-  if (!serialized) return {};
-  try {
-    const parsed: unknown = JSON.parse(serialized);
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
-      ? (parsed as Record<string, LegacyResetToken>)
-      : {};
-  } catch {
-    return {};
-  }
-}
+export async function requestPasswordReset(email: string): Promise<void> {
+  const normalizedEmail = email.trim().toLowerCase();
+  if (!normalizedEmail) return;
 
-// Temporary P0 bridge so ForgotPassword/ResetPassword compile until P1 wires /passwordResetTokens + email flow.
-export function createPasswordResetToken(email: string): string | null {
-  const tokens = readLegacyResetTokens();
+  const accounts = await fetchAllAccounts();
+  const account = accounts.find(
+    (candidate) => candidate.email.trim().toLowerCase() === normalizedEmail,
+  );
+
+  // Never reveal whether an email exists; silently return if not found.
+  if (!account) return;
+
   const token = crypto.randomUUID();
-  tokens[token] = {
-    email: email.trim().toLowerCase(),
+  const record: PasswordResetTokenRecord = {
+    id: token,
+    token,
+    email: account.email,
+    userId: account.id,
+    role: account.role,
     expiresAt: Date.now() + RESET_TOKEN_LIFETIME_MS,
+    used: false,
+    createdAt: new Date().toISOString(),
   };
-  sessionStorage.setItem(RESET_TOKEN_STORAGE_KEY, JSON.stringify(tokens));
-  return token;
+
+  await API.post<PasswordResetTokenRecord>("/passwordResetTokens", record);
+  await sendPasswordResetEmail({
+    to: account.email,
+    name: account.name,
+    resetPath: APP_ROUTES.auth.resetPasswordForToken(token),
+  });
 }
 
-export function resetPassword(token: string, password: string): boolean {
-  if (password.length < 8) return false;
-  const tokens = readLegacyResetTokens();
-  const entry = tokens[token];
-  if (!entry || entry.expiresAt <= Date.now()) return false;
-  delete tokens[token];
-  sessionStorage.setItem(RESET_TOKEN_STORAGE_KEY, JSON.stringify(tokens));
-  return true;
+export async function validateResetToken(token: string): Promise<{
+  valid: boolean;
+  reason?: string;
+  record?: PasswordResetTokenRecord;
+}> {
+  if (!token.trim()) {
+    return { valid: false, reason: "This reset link is invalid." };
+  }
+
+  const response = await API.get<PasswordResetTokenRecord[]>(
+    "/passwordResetTokens",
+    { params: { token } },
+  );
+  const record = response.data[0];
+
+  if (!record) {
+    return { valid: false, reason: "This reset link is invalid or does not exist." };
+  }
+  if (record.used) {
+    return {
+      valid: false,
+      reason: "This reset link has already been used. Please request a new one.",
+    };
+  }
+  if (record.expiresAt <= Date.now()) {
+    return {
+      valid: false,
+      reason: "This reset link has expired. Please request a new one.",
+    };
+  }
+
+  return { valid: true, record };
+}
+
+export async function completePasswordReset(
+  token: string,
+  newPassword: string,
+): Promise<{ ok: boolean; message: string }> {
+  if (newPassword.length < 8) {
+    return {
+      ok: false,
+      message: "Password must be at least 8 characters long.",
+    };
+  }
+
+  const validation = await validateResetToken(token);
+  if (!validation.valid || !validation.record) {
+    return {
+      ok: false,
+      message: validation.reason ?? "This reset link is invalid or has expired.",
+    };
+  }
+
+  const { record } = validation;
+  const passwordHash = bcrypt.hashSync(newPassword, 10);
+  const userEndpoint = `${getAccountCollectionPath(record.role)}/${encodeURIComponent(record.userId)}`;
+
+  await API.patch(userEndpoint, { passwordHash });
+  await API.patch(`/passwordResetTokens/${encodeURIComponent(record.id)}`, {
+    used: true,
+  });
+
+  return {
+    ok: true,
+    message: "Password updated. Sign in with your new password.",
+  };
 }

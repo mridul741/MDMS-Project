@@ -152,12 +152,18 @@
 }
 
 @media print {
+  .mdms-sidebar,
+  .mdms-header,
+  .mdms-footer,
   .bill-back-button,
   .bill-details-actions {
-    display: none;
+    display: none !important;
   }
 
+  .mdms-main,
+  .mdms-content,
   .bill-details-page {
-    padding: 0;
+    padding: 0 !important;
+    margin: 0 !important;
   }
 }
