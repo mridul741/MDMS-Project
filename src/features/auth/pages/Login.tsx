@@ -1,22 +1,20 @@
-import { useState, type FormEvent, type MouseEvent } from "react";
-import { ArrowRight, Building2, MapPin, UserRound } from "lucide-react";
+import { useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { APP_ROUTES, ROLE_DESTINATIONS } from "../../../shared/routes/routePaths";
-import type { AuthRole } from "../types/auth";
 import { useAuth } from "../context/useAuth";
 import AuthPageShell from "./AuthPageShell";
 
 interface LoginLocationState {
-  from?: { pathname?: string };
+  from?: { pathname?: string; search?: string; hash?: string };
   message?: string;
 }
 
 export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [loadingRole, setLoadingRole] = useState<AuthRole | null>(null);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
-  const { user, login, switchRole } = useAuth();
+  const { user, login } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const state = location.state as LoginLocationState | null;
@@ -25,47 +23,44 @@ export default function Login() {
     return <Navigate to={ROLE_DESTINATIONS[user.role]} replace />;
   }
 
-  const submit = (event: FormEvent<HTMLFormElement>) => {
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (submitting) return;
     setError("");
+    setSubmitting(true);
 
     try {
-      const authenticatedUser = login(email, password);
-      if (!authenticatedUser) {
-        setError("Email or password is incorrect.");
+      const result = await login(email, password);
+      if (!result.ok) {
+        setError(result.message);
         return;
       }
 
-      navigate(
-        state?.from?.pathname ?? ROLE_DESTINATIONS[authenticatedUser.role],
-        { replace: true },
-      );
+      const targetFrom = state?.from?.pathname
+        ? `${state.from.pathname}${state.from.search ?? ""}${state.from.hash ?? ""}`
+        : ROLE_DESTINATIONS[result.user.role];
+
+      navigate(targetFrom, { replace: true });
     } catch (cause) {
       console.error("Unable to sign in.", cause);
-      setError("Sign in failed. Please try again.");
-    }
-  };
-
-  const chooseRole = (role: AuthRole, event: MouseEvent<HTMLAnchorElement>) => {
-    if (loadingRole !== null) {
-      event.preventDefault();
-      return;
-    }
-    setError("");
-    setLoadingRole(role);
-    try {
-      switchRole(role);
-    } catch (cause) {
-      console.error("Unable to open the selected demo workspace.", cause);
-      event.preventDefault();
-      setLoadingRole(null);
-      setError("Unable to open this workspace. Please try again.");
+      setError(
+        "Unable to connect to the server. Confirm JSON Server is running on port 3000.",
+      );
+    } finally {
+      setSubmitting(false);
     }
   };
 
   return (
-    <AuthPageShell title="Welcome back" description="Sign in to continue to your MDMS workspace.">
-      {state?.message && <p className="mdms-auth-success" role="status">{state.message}</p>}
+    <AuthPageShell
+      title="Welcome back"
+      description="Sign in to continue to your MDMS workspace."
+    >
+      {state?.message && (
+        <p className="mdms-auth-success" role="status">
+          {state.message}
+        </p>
+      )}
       <form className="mdms-auth-form" onSubmit={submit}>
         <label>
           Email address
@@ -87,49 +82,22 @@ export default function Login() {
             required
           />
         </label>
-        {error && <p className="mdms-auth-error" role="alert">{error}</p>}
+        {error && (
+          <p className="mdms-auth-error" role="alert">
+            {error}
+          </p>
+        )}
         <div className="mdms-auth-form-links">
           <Link to={APP_ROUTES.auth.forgotPassword}>Forgot password?</Link>
         </div>
-        <button className="mdms-auth-submit" type="submit">Sign in</button>
+        <button
+          className="mdms-auth-submit"
+          type="submit"
+          disabled={submitting}
+        >
+          {submitting ? "Signing in..." : "Sign in"}
+        </button>
       </form>
-
-      <div className="mdms-auth-role-section">
-        <p>Or continue directly to a workspace</p>
-        <div className="mdms-auth-role-list">
-          <a
-            className="mdms-auth-role"
-            href={ROLE_DESTINATIONS["end-user"]}
-            onClick={(event) => chooseRole("end-user", event)}
-            aria-disabled={loadingRole !== null}
-          >
-            <UserRound size={20} aria-hidden="true" />
-            <span><strong>End-user</strong><small>Customer dashboard</small></span>
-            <ArrowRight size={17} aria-hidden="true" />
-          </a>
-          <a
-            className="mdms-auth-role"
-            href={ROLE_DESTINATIONS.zone}
-            onClick={(event) => chooseRole("zone", event)}
-            aria-disabled={loadingRole !== null}
-          >
-            <MapPin size={20} aria-hidden="true" />
-            <span><strong>Zone Administrator</strong><small>Zone operations dashboard</small></span>
-            <ArrowRight size={17} aria-hidden="true" />
-          </a>
-          <a
-            className="mdms-auth-role"
-            href={ROLE_DESTINATIONS.enterprise}
-            onClick={(event) => chooseRole("enterprise", event)}
-            aria-disabled={loadingRole !== null}
-          >
-            <Building2 size={20} aria-hidden="true" />
-            <span><strong>Enterprise Administrator</strong><small>Enterprise dashboard</small></span>
-            <ArrowRight size={17} aria-hidden="true" />
-          </a>
-        </div>
-      </div>
-      {loadingRole && <p className="mdms-auth-success" role="status">Opening workspace…</p>}
     </AuthPageShell>
   );
 }

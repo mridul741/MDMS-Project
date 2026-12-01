@@ -1,18 +1,21 @@
 import { ArrowLeft, Clock3, Home, ShieldX, TriangleAlert } from "lucide-react";
 import { Link } from "react-router-dom";
-import { APP_ROUTES } from "./routePaths";
+import { useAuth } from "../../features/auth/context/useAuth";
+import { APP_ROUTES, ROLE_DESTINATIONS } from "./routePaths";
 
 function UtilityPage({
   code,
   title,
   description,
   icon: Icon,
+  linkTo = APP_ROUTES.home,
   linkLabel = "Return to home",
 }: {
   code: string;
   title: string;
   description: string;
   icon: typeof TriangleAlert;
+  linkTo?: string;
   linkLabel?: string;
 }) {
   return (
@@ -22,7 +25,7 @@ function UtilityPage({
         <p className="mdms-utility-code">{code}</p>
         <h1>{title}</h1>
         <p>{description}</p>
-        <Link className="mdms-utility-link" to={APP_ROUTES.home}>
+        <Link className="mdms-utility-link" to={linkTo}>
           {code === "403" ? <ArrowLeft size={16} /> : <Home size={16} />}
           {linkLabel}
         </Link>
@@ -54,13 +57,17 @@ export function MaintenancePage() {
 }
 
 export function AccessDeniedPage() {
+  const { user } = useAuth();
+  const dashboardPath = user ? ROLE_DESTINATIONS[user.role] : APP_ROUTES.auth.login;
+
   return (
     <UtilityPage
       code="403"
       title="Access denied"
-      description="You do not have permission to view this page. Contact your administrator if you think this is a mistake."
+      description="You do not have permission to open this page."
       icon={ShieldX}
-      linkLabel="Go to dashboard"
+      linkTo={dashboardPath}
+      linkLabel={user ? "Go to my dashboard" : "Go to login"}
     />
   );
 }

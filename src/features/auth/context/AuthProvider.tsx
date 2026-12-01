@@ -1,36 +1,59 @@
-import { useState, type ReactNode } from "react";
-import type { AuthContextValue, AuthRole } from "../types/auth";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import type { AuthContextValue, AuthResult, AuthUser } from "../types/auth";
 import {
   authenticate,
   clearStoredUser,
-  getDemoUserForRole,
   getStoredUser,
   storeUser,
+  verifyActiveSession,
 } from "../services/authService";
 import { AuthContext } from "./AuthContext";
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState(getStoredUser);
+  const [user, setUser] = useState<AuthUser | null>(getStoredUser);
+
+  const logout = useCallback(() => {
+    clearStoredUser();
+    setUser(null);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const stored = getStoredUser();
+    if (!stored) return;
+
+    verifyActiveSession(stored).then((verified) => {
+      if (!active) return;
+      if (!verified) {
+        clearStoredUser();
+        setUser(null);
+        return;
+      }
+      storeUser(verified);
+      setUser(verified);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const login = useCallback(
+    async (email: string, password: string): Promise<AuthResult> => {
+      const result = await authenticate(email, password);
+      if (result.ok) {
+        storeUser(result.user);
+        setUser(result.user);
+      }
+      return result;
+    },
+    [],
+  );
 
   const value: AuthContextValue = {
     user,
-    login: (email, password) => {
-      const authenticatedUser = authenticate(email, password);
-      if (!authenticatedUser) return null;
-      storeUser(authenticatedUser);
-      setUser(authenticatedUser);
-      return authenticatedUser;
-    },
-    logout: () => {
-      clearStoredUser();
-      setUser(null);
-    },
-    switchRole: (role: AuthRole) => {
-      const demoUser = getDemoUserForRole(role);
-      if (!demoUser) throw new Error(`No demo account is configured for ${role}.`);
-      storeUser(demoUser);
-      setUser(demoUser);
-    },
+    login,
+    logout,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

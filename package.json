@@ -11,10 +11,12 @@
     "server": "json-server db.json --port 3000",
     "test:auth": "node --test scripts/auth-service.test.mjs",
     "seed:zone": "node scripts/seed-zone-data.mjs",
+    "seed:phase2": "node scripts/seed-phase2-data.mjs",
     "validate:data": "node scripts/validate-phase1-data.mjs"
   },
   "dependencies": {
     "axios": "^1.21.1",
+    "bcryptjs": "^3.0.3",
     "lucide-react": "^1.81.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -26,6 +28,7 @@
     "@eslint/js": "^10.0.1",
     "@rolldown/plugin-babel": "^0.3.0",
     "@types/babel__core": "^7.20.5",
+    "@types/bcryptjs": "^2.4.6",
     "@types/node": "^24.19.2",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
