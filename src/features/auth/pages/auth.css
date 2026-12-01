@@ -121,8 +121,13 @@
   cursor: pointer;
 }
 
-.mdms-auth-submit:hover {
+.mdms-auth-submit:hover:not(:disabled) {
   background: #3155bd;
+}
+
+.mdms-auth-submit:disabled {
+  opacity: 0.65;
+  cursor: wait;
 }
 
 .mdms-auth-error,

@@ -18,7 +18,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { APP_NAVIGATION, type WorkspaceRole } from "./navigation";
 import { useAppTheme } from "../theme/useAppTheme";
 import { useAuth } from "../../features/auth/context/useAuth";
-import { APP_ROUTES, ROLE_DESTINATIONS } from "../routes/routePaths";
+import { APP_ROUTES } from "../routes/routePaths";
 import "./AppLayout.css";
 
 export default function AppLayout({ role }: { role: WorkspaceRole }) {
@@ -27,7 +27,7 @@ export default function AppLayout({ role }: { role: WorkspaceRole }) {
   const { isDark, toggleTheme } = useAppTheme();
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, logout, switchRole } = useAuth();
+  const { user, logout } = useAuth();
   const configuration = APP_NAVIGATION[role];
   const userName = user?.name ?? configuration.userName;
   const initials = userName
@@ -39,19 +39,6 @@ export default function AppLayout({ role }: { role: WorkspaceRole }) {
   const currentPage = configuration.navigation.find(({ path }) =>
     location.pathname.startsWith(path),
   );
-
-  const handleRoleSwitch = (nextRole: string) => {
-    if (
-      nextRole !== "end-user" &&
-      nextRole !== "zone" &&
-      nextRole !== "enterprise"
-    ) {
-      return;
-    }
-
-    switchRole(nextRole);
-    window.location.assign(ROLE_DESTINATIONS[nextRole]);
-  };
 
   const handleLogout = () => {
     logout();
@@ -162,18 +149,6 @@ export default function AppLayout({ role }: { role: WorkspaceRole }) {
               </summary>
               <div className="mdms-profile-dropdown">
                 <div><strong>{userName}</strong><small>{user?.email ?? configuration.email}</small></div>
-                <label className="mdms-role-switcher">
-                  Temporary demo role
-                  <select
-                    aria-label="Switch demo role"
-                    value={user?.role ?? role}
-                    onChange={(event) => handleRoleSwitch(event.target.value)}
-                  >
-                    <option value="end-user">End-user</option>
-                    <option value="zone">Zone administrator</option>
-                    <option value="enterprise">Enterprise administrator</option>
-                  </select>
-                </label>
                 <NavLink to={configuration.settingsPath}><Settings size={15} /> Settings</NavLink>
                 <button type="button" onClick={handleLogout}>
                   <LogOut size={15} /> Log out

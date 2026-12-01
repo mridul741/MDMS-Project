@@ -7,10 +7,9 @@ import { getStoredUser } from "../services/authService";
 export default function RequireRole({ role }: { role: AuthRole }) {
   const { user } = useAuth();
   const location = useLocation();
-  const activeUser =
-    user?.role === role ? user : getStoredUser();
+  const activeUser = user ?? getStoredUser();
 
-  if (!user && !activeUser) {
+  if (!activeUser || activeUser.status !== "Active") {
     return (
       <Navigate
         to={APP_ROUTES.auth.login}
@@ -20,7 +19,7 @@ export default function RequireRole({ role }: { role: AuthRole }) {
     );
   }
 
-  if (!activeUser || activeUser.role !== role) {
+  if (activeUser.role !== role) {
     return <Navigate to={APP_ROUTES.utility.accessDenied} replace />;
   }
 
