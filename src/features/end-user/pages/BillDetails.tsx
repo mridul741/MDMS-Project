@@ -1,82 +1,110 @@
-
 import "./BillDetails.css";
+import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { ErrorState, LoadingState } from "../../../shared/components/SharedComponents";
+import { useToast } from "../../../shared/components/useToast";
+import type { BillRecord, MeterRecord, ZoneRecord } from "../../../shared/contracts/data";
 import { APP_ROUTES } from "../../../shared/routes/routePaths";
-
-type Bill = {
-  id: number;
-  month: string;
-  amount: number;
-  dueDate: string;
-  status: "Paid" | "Pending" | "Overdue";
-  units: number;
-  meterNumber: string;
-  billingPeriod: string;
-};
-
-const bills: Bill[] = [
-  {
-    id: 1,
-    month: "November 2026",
-    amount: 1850,
-    dueDate: "05 Dec 2026",
-    status: "Pending",
-    units: 245,
-    meterNumber: "MTR-1001",
-    billingPeriod: "01 Nov – 30 Nov 2026",
-  },
-  {
-    id: 2,
-    month: "October 2026",
-    amount: 1620,
-    dueDate: "05 Nov 2026",
-    status: "Paid",
-    units: 216,
-    meterNumber: "MTR-1001",
-    billingPeriod: "01 Oct – 31 Oct 2026",
-  },
-  {
-    id: 3,
-    month: "September 2026",
-    amount: 1740,
-    dueDate: "05 Oct 2026",
-    status: "Paid",
-    units: 232,
-    meterNumber: "MTR-1001",
-    billingPeriod: "01 Sep – 30 Sep 2026",
-  },
-  {
-    id: 4,
-    month: "August 2026",
-    amount: 1920,
-    dueDate: "05 Sep 2026",
-    status: "Overdue",
-    units: 256,
-    meterNumber: "MTR-1001",
-    billingPeriod: "01 Aug – 31 Aug 2026",
-  },
-];
+import { exportBillPdf } from "../../../shared/utils/pdfUtils";
+import { useAuth } from "../../auth/context/useAuth";
+import {
+  getBillById,
+  getCustomerMeters,
+  getZoneById,
+} from "../services/endUserPortalService";
 
 function BillDetails() {
-  const { billId } = useParams();
+  const { billId = "" } = useParams();
+  const { user } = useAuth();
   const navigate = useNavigate();
+  const toast = useToast();
 
-  const bill = bills.find((item) => item.id === Number(billId));
+  const [bill, setBill] = useState<BillRecord | null>(null);
+  const [meter, setMeter] = useState<MeterRecord | null>(null);
+  const [zone, setZone] = useState<ZoneRecord | null>(null);
+  const requestKey = `${user?.id ?? ""}:${billId}`;
+  const [loadState, setLoadState] = useState<{ key: string; error?: string } | null>(null);
+  const loading = Boolean(user && billId) && loadState?.key !== requestKey;
+  const error = loadState?.key === requestKey ? loadState?.error ?? "" : "";
 
-  if (!bill) {
+  useEffect(() => {
+    if (!user || !billId) return;
+    let active = true;
+
+    Promise.all([getBillById(billId), getCustomerMeters(user.id)])
+      .then(async ([billRes, metersRes]) => {
+        if (!active) return;
+        const found = billRes.data;
+        if (!found || found.customerId !== user.id) {
+          setLoadState({
+            key: requestKey,
+            error: "This bill was not found or does not belong to your account.",
+          });
+          return;
+        }
+        setBill(found);
+        setMeter(metersRes.data.find((m) => m.id === found.meterId) ?? null);
+        try {
+          const zoneRes = await getZoneById(found.zoneId);
+          if (active) setZone(zoneRes.data);
+        } catch {
+          // Zone lookup is supplemental
+        }
+        if (active) setLoadState({ key: requestKey });
+      })
+      .catch((cause: unknown) => {
+        console.error("Unable to load bill details.", cause);
+        if (active) {
+          setLoadState({
+            key: requestKey,
+            error: "Unable to load bill details. Confirm the bill exists and JSON Server is running.",
+          });
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [billId, requestKey, user]);
+
+  if (loading) return <LoadingState label="Loading bill details..." />;
+
+  if (error || !bill) {
     return (
       <div className="bill-details-page">
-        <h2>Bill not found</h2>
-        <button onClick={() => navigate(APP_ROUTES.user.bills)}>
+        <ErrorState
+          title="Bill unavailable"
+          description={error || "Bill not found."}
+        />
+        <button
+          type="button"
+          onClick={() => navigate(APP_ROUTES.user.bills)}
+          style={{ marginTop: "16px" }}
+        >
           Back to Bills
         </button>
       </div>
     );
   }
 
+  const meterLabel = meter?.meterNumber ?? bill.meterId;
+  const zoneLabel = zone?.name ?? bill.zoneId;
+
+  const handleDownloadPdf = () => {
+    exportBillPdf({
+      bill,
+      customerName: user?.name ?? "Customer",
+      customerEmail: user?.email ?? "",
+      meterNumber: meterLabel,
+      zoneName: zoneLabel,
+    });
+    toast.success(`Downloaded PDF for bill ${bill.id}.`);
+  };
+
   return (
     <div className="bill-details-page">
       <button
+        type="button"
         className="bill-back-button"
         onClick={() => navigate(APP_ROUTES.user.bills)}
       >
@@ -86,7 +114,7 @@ function BillDetails() {
       <div className="bill-details-header">
         <div>
           <h1>Bill Details</h1>
-          <p>View your electricity bill information.</p>
+          <p>Official electricity statement for {user?.name ?? "Customer"}.</p>
         </div>
         <span className={`bill-status ${bill.status.toLowerCase()}`}>
           {bill.status}
@@ -96,7 +124,7 @@ function BillDetails() {
       <section className="bill-summary">
         <p>Total Amount</p>
         <h2>₹{bill.amount.toLocaleString("en-IN")}</h2>
-        <p>Billing Month: {bill.month}</p>
+        <p>Billing Period: {bill.billingPeriod}</p>
       </section>
 
       <section className="bill-info-card">
@@ -104,15 +132,21 @@ function BillDetails() {
         <div className="bill-info-grid">
           <div>
             <span>Bill ID</span>
-            <strong>#{bill.id}</strong>
+            <strong>{bill.id}</strong>
           </div>
           <div>
             <span>Meter Number</span>
-            <strong>{bill.meterNumber}</strong>
+            <strong>{meterLabel}</strong>
           </div>
           <div>
-            <span>Billing Period</span>
-            <strong>{bill.billingPeriod}</strong>
+            <span>Zone</span>
+            <strong>{zoneLabel}</strong>
+          </div>
+          <div>
+            <span>Billing Dates</span>
+            <strong>
+              {bill.billingStartDate} to {bill.billingEndDate}
+            </strong>
           </div>
           <div>
             <span>Due Date</span>
@@ -120,27 +154,27 @@ function BillDetails() {
           </div>
           <div>
             <span>Units Consumed</span>
-            <strong>{bill.units} kWh</strong>
+            <strong>{bill.unitsConsumed.toFixed(2)} kWh</strong>
           </div>
           <div>
             <span>Payment Status</span>
             <strong>{bill.status}</strong>
           </div>
+          <div>
+            <span>Paid Date</span>
+            <strong>{bill.paidDate ?? "Not paid"}</strong>
+          </div>
         </div>
       </section>
 
       <div className="bill-details-actions">
-        <button onClick={() => window.print()}>Print Bill</button>
-        {bill.status !== "Paid" && (
-          <button className="bill-pay-button" onClick={() => alert("Payment integration will be added later.")}>
-            Pay Now
-          </button>
-        )}
+        <button type="button" onClick={handleDownloadPdf}>
+          Download PDF
+        </button>
+        <button type="button" onClick={() => window.print()}>
+          Print Bill
+        </button>
       </div>
-
-      <p className="bill-demo-note">
-        Sample bill information for the Phase 1 prototype.
-      </p>
     </div>
   );
 }

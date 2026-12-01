@@ -9,6 +9,7 @@ export const APP_ROUTES = {
     resetPasswordPattern: "/reset-password/:token",
     resetPasswordForToken: (token: string) =>
       `/reset-password/${encodeURIComponent(token)}`,
+    devMailbox: "/dev/mailbox",
   },
   utility: {
     maintenance: "/maintenance",

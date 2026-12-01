@@ -6,6 +6,7 @@ import { createBrowserRouter, Navigate } from "react-router-dom";
 import Login from "../features/auth/pages/Login";
 import ForgotPassword from "../features/auth/pages/ForgotPassword";
 import ResetPassword from "../features/auth/pages/ResetPassword";
+import DevMailbox from "../features/auth/pages/DevMailbox";
 import RequireRole from "../features/auth/components/RequireRole";
 import HomeRedirect from "../features/auth/components/HomeRedirect";
 
@@ -72,6 +73,11 @@ export const router = createBrowserRouter([
   {
     path: APP_ROUTES.auth.resetPasswordPattern,
     element: <ResetPassword />,
+    errorElement: <RouteErrorBoundary />,
+  },
+  {
+    path: APP_ROUTES.auth.devMailbox,
+    element: <DevMailbox />,
     errorElement: <RouteErrorBoundary />,
   },
   {

@@ -1,41 +1,130 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { APP_ROUTES } from "../../../shared/routes/routePaths";
-import { resetPassword } from "../services/authService";
+import { useToast } from "../../../shared/components/useToast";
+import {
+  completePasswordReset,
+  validateResetToken,
+} from "../services/authService";
 import AuthPageShell from "./AuthPageShell";
 
 export default function ResetPassword() {
   const { token = "" } = useParams<{ token: string }>();
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
+  const [validationState, setValidationState] = useState<{
+    token: string;
+    error: string;
+  } | null>(null);
+  const checking = validationState?.token !== token;
+  const tokenError = validationState?.token === token ? validationState.error : "";
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const navigate = useNavigate();
+  const toast = useToast();
 
-  const submit = (event: FormEvent<HTMLFormElement>) => {
+  useEffect(() => {
+    let active = true;
+
+    validateResetToken(token)
+      .then((result) => {
+        if (!active) return;
+        setValidationState({
+          token,
+          error: result.valid
+            ? ""
+            : result.reason ?? "This reset link is invalid or has expired.",
+        });
+      })
+      .catch((cause: unknown) => {
+        console.error("Unable to validate reset token.", cause);
+        if (active) {
+          setValidationState({
+            token,
+            error: "Unable to verify reset link. Confirm JSON Server is running.",
+          });
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [token]);
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (submitting) return;
     setError("");
+
+    if (password.length < 8) {
+      setError("Password must contain at least 8 characters.");
+      return;
+    }
     if (password !== confirmation) {
       setError("The passwords do not match.");
       return;
     }
 
+    setSubmitting(true);
     try {
-      if (!resetPassword(token, password)) {
-        setError("This reset link is invalid or has expired. Request a new one.");
+      const result = await completePasswordReset(token, password);
+      if (!result.ok) {
+        setError(result.message);
         return;
       }
+
+      toast.success(result.message);
       navigate(APP_ROUTES.auth.login, {
         replace: true,
-        state: { message: "Password updated. Sign in with your new password." },
+        state: { message: result.message },
       });
     } catch (cause) {
-      console.error("Unable to reset the demo password.", cause);
+      console.error("Unable to reset password.", cause);
       setError("Unable to reset the password. Please request a new link.");
+    } finally {
+      setSubmitting(false);
     }
   };
 
+  if (checking) {
+    return (
+      <AuthPageShell
+        title="Verifying reset link"
+        description="Please wait while we validate your password reset link."
+      >
+        <p style={{ fontSize: "13px", color: "#788397", margin: 0 }}>
+          Checking token...
+        </p>
+      </AuthPageShell>
+    );
+  }
+
+  if (tokenError) {
+    return (
+      <AuthPageShell
+        title="Reset link unavailable"
+        description="This password reset link cannot be used."
+      >
+        <p className="mdms-auth-error" role="alert" style={{ marginBottom: "16px" }}>
+          {tokenError}
+        </p>
+        <div style={{ display: "flex", justifyContent: "space-between", gap: "12px" }}>
+          <Link className="mdms-auth-back-link" to={APP_ROUTES.auth.forgotPassword}>
+            Request a new reset link
+          </Link>
+          <Link className="mdms-auth-back-link" to={APP_ROUTES.auth.login}>
+            Back to Login
+          </Link>
+        </div>
+      </AuthPageShell>
+    );
+  }
+
   return (
-    <AuthPageShell title="Choose a new password" description="Use at least eight characters for your new password.">
+    <AuthPageShell
+      title="Choose a new password"
+      description="Use at least eight characters for your new password."
+    >
       <form className="mdms-auth-form" onSubmit={submit}>
         <label>
           New password
@@ -60,9 +149,17 @@ export default function ResetPassword() {
           />
         </label>
         {error && <p className="mdms-auth-error" role="alert">{error}</p>}
-        <button className="mdms-auth-submit" type="submit">Update password</button>
+        <button className="mdms-auth-submit" type="submit" disabled={submitting}>
+          {submitting ? "Updating password..." : "Update password"}
+        </button>
       </form>
-      <Link className="mdms-auth-back-link" to={APP_ROUTES.auth.forgotPassword}>Request another link</Link>
+      <Link
+        className="mdms-auth-back-link"
+        to={APP_ROUTES.auth.forgotPassword}
+        style={{ display: "inline-block", marginTop: "14px" }}
+      >
+        Request another link
+      </Link>
     </AuthPageShell>
   );
 }

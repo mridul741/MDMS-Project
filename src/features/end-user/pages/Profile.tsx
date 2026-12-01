@@ -1,53 +1,212 @@
-
 import "./Profile.css";
-import { useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import bcrypt from "bcryptjs";
+import API from "../../../services/http";
+import { ErrorState, LoadingState } from "../../../shared/components/SharedComponents";
+import { useToast } from "../../../shared/components/useToast";
+import { useAuth } from "../../auth/context/useAuth";
+import {
+  fetchAllAccounts,
+  getAccountCollectionPath,
+  storeUser,
+} from "../../auth/services/authService";
+import type { EndUserProfileRecord } from "../services/endUserPortalService";
 
 type ProfileTab = "Personal Information" | "Security" | "Notifications";
 
 function Profile() {
+  const { user } = useAuth();
+  const toast = useToast();
   const [activeTab, setActiveTab] =
     useState<ProfileTab>("Personal Information");
 
-  const [name, setName] = useState("Rahul Sharma");
-  const [email, setEmail] = useState("rahul.sharma@example.com");
-  const [phone, setPhone] = useState("9876543210");
-  const [address, setAddress] = useState("Mangalore, Karnataka");
-  const [emailNotifications, setEmailNotifications] = useState(true);
-  const [smsNotifications, setSmsNotifications] = useState(true);
-  const [billReminders, setBillReminders] = useState(true);
-  const [consumptionAlerts, setConsumptionAlerts] = useState(true);
+  const [profile, setProfile] = useState<EndUserProfileRecord | null>(null);
+  const [loadState, setLoadState] = useState<{ userId: string; error?: string } | null>(null);
+  const loading = Boolean(user) && loadState?.userId !== user?.id;
+  const loadError = loadState?.userId === user?.id ? loadState?.error ?? "" : "";
+
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [address, setAddress] = useState("");
+  const [profileError, setProfileError] = useState("");
+  const [savingProfile, setSavingProfile] = useState(false);
 
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [passwordError, setPasswordError] = useState("");
+  const [savingPassword, setSavingPassword] = useState(false);
 
-  const handleProfileSave = (e: React.FormEvent<HTMLFormElement>) => {
+  const [emailNotifications, setEmailNotifications] = useState(true);
+  const [smsNotifications, setSmsNotifications] = useState(false);
+  const [billReminders, setBillReminders] = useState(true);
+  const [consumptionAlerts, setConsumptionAlerts] = useState(true);
+  const [savingNotifications, setSavingNotifications] = useState(false);
+
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+
+    const endpoint = `${getAccountCollectionPath(user.role)}/${encodeURIComponent(user.id)}`;
+    API.get<EndUserProfileRecord>(endpoint)
+      .then((response) => {
+        if (!active) return;
+        const data = response.data;
+        setProfile(data);
+        setName(data.name ?? "");
+        setEmail(data.email ?? "");
+        setPhone(data.phone ?? "");
+        setAddress(data.address ?? "");
+        setEmailNotifications(data.notificationPreferences?.email ?? true);
+        setSmsNotifications(data.notificationPreferences?.sms ?? false);
+        setBillReminders(data.notificationPreferences?.billReminders ?? true);
+        setConsumptionAlerts(
+          data.notificationPreferences?.consumptionAlerts ?? true,
+        );
+        setLoadState({ userId: user.id });
+      })
+      .catch((cause: unknown) => {
+        console.error("Unable to load profile.", cause);
+        if (active) {
+          setLoadState({
+            userId: user.id,
+            error: "Unable to load your profile. Confirm JSON Server is running.",
+          });
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [user]);
+
+  if (loading) return <LoadingState label="Loading profile..." />;
+  if (loadError || !profile || !user) {
+    return <ErrorState description={loadError || "Profile unavailable."} />;
+  }
+
+  const endpoint = `${getAccountCollectionPath(user.role)}/${encodeURIComponent(user.id)}`;
+
+  const handleProfileSave = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    alert("Profile information saved successfully (demo only).");
+    if (savingProfile) return;
+    setProfileError("");
+
+    const trimmedName = name.trim();
+    const trimmedEmail = email.trim();
+    if (!trimmedName || !trimmedEmail) {
+      setProfileError("Name and email are required.");
+      return;
+    }
+
+    setSavingProfile(true);
+    try {
+      if (trimmedEmail.toLowerCase() !== profile.email.toLowerCase()) {
+        const accounts = await fetchAllAccounts();
+        const duplicate = accounts.find(
+          (candidate) =>
+            candidate.id !== user.id &&
+            candidate.email.trim().toLowerCase() === trimmedEmail.toLowerCase(),
+        );
+        if (duplicate) {
+          setProfileError("That email address is already in use by another account.");
+          return;
+        }
+      }
+
+      const response = await API.patch<EndUserProfileRecord>(endpoint, {
+        name: trimmedName,
+        email: trimmedEmail,
+        phone: phone.trim(),
+        address: address.trim(),
+      });
+      setProfile(response.data);
+      storeUser({
+        ...user,
+        name: response.data.name,
+        email: response.data.email,
+      });
+      toast.success("Profile details saved.");
+    } catch (cause) {
+      console.error("Unable to save profile.", cause);
+      toast.error("Failed to save profile details.");
+    } finally {
+      setSavingProfile(false);
+    }
   };
 
-  const handlePasswordChange = (e: React.FormEvent<HTMLFormElement>) => {
+  const handlePasswordChange = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (savingPassword) return;
+    setPasswordError("");
 
-    if (newPassword !== confirmPassword) {
-      alert("New password and confirmation do not match.");
+    if (
+      !profile.passwordHash ||
+      !bcrypt.compareSync(currentPassword, profile.passwordHash)
+    ) {
+      setPasswordError("Current password is incorrect.");
       return;
     }
 
     if (newPassword.length < 8) {
-      alert("New password must contain at least 8 characters.");
+      setPasswordError("New password must contain at least 8 characters.");
       return;
     }
 
-    alert("Password change is a demo only. No password was changed.");
-    setCurrentPassword("");
-    setNewPassword("");
-    setConfirmPassword("");
+    if (newPassword !== confirmPassword) {
+      setPasswordError("New password and confirmation do not match.");
+      return;
+    }
+
+    setSavingPassword(true);
+    try {
+      const passwordHash = bcrypt.hashSync(newPassword, 10);
+      const response = await API.patch<EndUserProfileRecord>(endpoint, {
+        passwordHash,
+      });
+      setProfile(response.data);
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      toast.success("Password updated successfully.");
+    } catch (cause) {
+      console.error("Unable to update password.", cause);
+      toast.error("Failed to update password.");
+    } finally {
+      setSavingPassword(false);
+    }
   };
 
-  const handleNotificationSave = () => {
-    alert("Notification preferences saved successfully (demo only).");
+  const handleNotificationSave = async () => {
+    if (savingNotifications) return;
+    setSavingNotifications(true);
+    try {
+      const notificationPreferences = {
+        email: emailNotifications,
+        sms: smsNotifications,
+        billReminders,
+        consumptionAlerts,
+      };
+      const response = await API.patch<EndUserProfileRecord>(endpoint, {
+        notificationPreferences,
+      });
+      setProfile(response.data);
+      toast.success("Notification preferences saved.");
+    } catch (cause) {
+      console.error("Unable to save notification preferences.", cause);
+      toast.error("Failed to save notification preferences.");
+    } finally {
+      setSavingNotifications(false);
+    }
   };
+
+  const initials = (name || user.name)
+    .split(/\s+/)
+    .map((part) => part[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
 
   return (
     <div className="profile-page">
@@ -58,9 +217,9 @@ function Profile() {
 
       <div className="profile-layout">
         <aside className="profile-sidebar">
-          <div className="profile-avatar">RS</div>
-          <h2>{name}</h2>
-          <p>End User</p>
+          <div className="profile-avatar">{initials}</div>
+          <h2>{name || user.name}</h2>
+          <p>{user.role === "end-user" ? "Consumer" : user.role}</p>
 
           <nav className="profile-tabs">
             {(
@@ -71,6 +230,7 @@ function Profile() {
               ] as ProfileTab[]
             ).map((tab) => (
               <button
+                type="button"
                 key={tab}
                 className={activeTab === tab ? "active" : ""}
                 onClick={() => setActiveTab(tab)}
@@ -134,8 +294,18 @@ function Profile() {
                   </div>
                 </div>
 
-                <button type="submit" className="profile-save-button">
-                  Save Changes
+                {profileError && (
+                  <p className="mdms-auth-error" role="alert" style={{ marginBottom: "12px" }}>
+                    {profileError}
+                  </p>
+                )}
+
+                <button
+                  type="submit"
+                  className="profile-save-button"
+                  disabled={savingProfile}
+                >
+                  {savingProfile ? "Saving..." : "Save Changes"}
                 </button>
               </form>
             </section>
@@ -151,9 +321,7 @@ function Profile() {
               <form onSubmit={handlePasswordChange}>
                 <div className="profile-password-fields">
                   <div className="profile-field">
-                    <label htmlFor="current-password">
-                      Current Password
-                    </label>
+                    <label htmlFor="current-password">Current Password</label>
                     <input
                       id="current-password"
                       type="password"
@@ -190,8 +358,18 @@ function Profile() {
                   </div>
                 </div>
 
-                <button type="submit" className="profile-save-button">
-                  Update Password
+                {passwordError && (
+                  <p className="mdms-auth-error" role="alert" style={{ marginBottom: "12px" }}>
+                    {passwordError}
+                  </p>
+                )}
+
+                <button
+                  type="submit"
+                  className="profile-save-button"
+                  disabled={savingPassword}
+                >
+                  {savingPassword ? "Updating..." : "Update Password"}
                 </button>
               </form>
             </section>
@@ -257,19 +435,17 @@ function Profile() {
               </div>
 
               <button
+                type="button"
                 className="profile-save-button"
-                onClick={handleNotificationSave}
+                disabled={savingNotifications}
+                onClick={() => void handleNotificationSave()}
               >
-                Save Preferences
+                {savingNotifications ? "Saving..." : "Save Preferences"}
               </button>
             </section>
           )}
         </main>
       </div>
-
-      <p className="profile-demo-note">
-        Demo profile information. Changes are not saved to a backend.
-      </p>
     </div>
   );
 }
