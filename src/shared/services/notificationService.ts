@@ -40,7 +40,8 @@ export async function markNotificationAsRead(
 }
 
 export async function markAllNotificationsAsRead(
-  _notificationIds: string[],
+  notificationIds: string[],
 ): Promise<void> {
+  if (notificationIds.length === 0) return;
   await API.post("/notifications/read-all");
 }
