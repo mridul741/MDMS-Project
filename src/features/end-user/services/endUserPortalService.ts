@@ -88,13 +88,12 @@ export const getCustomerHourlyReadings = (customerId: string) =>
 
 export const getUserNotifications = (userId: string) =>
   API.get<UserNotificationRecord[]>("/notifications", {
-    params: { userId, _sort: "-createdAt" },
+    params: { userId },
   });
 
 export const markNotificationRead = (notificationId: string) =>
   API.patch<UserNotificationRecord>(
-    `/notifications/${encodeURIComponent(notificationId)}`,
-    { read: true },
+    `/notifications/${encodeURIComponent(notificationId)}/read`,
   );
 
 export type { JsonServerPage };

@@ -43,7 +43,7 @@ export default function Reports() {
       })
       .catch((cause: unknown) => {
         console.error(cause);
-        if (active) setLoadState({ key: queryKey, error: "Unable to load report readings. Confirm JSON Server is running." });
+        if (active) setLoadState({ key: queryKey, error: "Unable to load report readings. Confirm the backend API is running." });
       })
     return () => { active = false; };
   }, [from, to, meterId, page, queryKey, validRange]);
@@ -72,7 +72,7 @@ export default function Reports() {
       </div>
       <UsageChart
         title="Energy consumption trend"
-        subtitle={`Mangalore Zone · ${meterId === "All" ? "All meters" : meterId} · ${from} to ${to}`}
+        subtitle={`your assigned zone · ${meterId === "All" ? "All meters" : meterId} · ${from} to ${to}`}
         comparison={false}
         data={[...visibleReadings].reverse().map((reading) => ({
           label: new Date(`${reading.date}T00:00:00`).toLocaleDateString("en-GB", { day: "2-digit", month: "short" }),

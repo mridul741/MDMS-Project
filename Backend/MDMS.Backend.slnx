@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="MDMS.API/MDMS.API.csproj" />
+  <Project Path="MDMS.Application/MDMS.Application.csproj" />
+  <Project Path="MDMS.Domain/MDMS.Domain.csproj" />
+  <Project Path="MDMS.Infrastructure/MDMS.Infrastructure.csproj" />
+</Solution>

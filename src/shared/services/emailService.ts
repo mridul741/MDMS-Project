@@ -64,8 +64,6 @@ export function sendPasswordResetEmail(params: {
 }
 
 export async function getMails(): Promise<MailRecord[]> {
-  const response = await API.get<MailRecord[]>("/mails", {
-    params: { _sort: "-createdAt" },
-  });
+  const response = await API.get<MailRecord[]>("/mails");
   return response.data;
 }

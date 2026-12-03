@@ -30,7 +30,7 @@ export default function UserManagement() {
       })
       .catch((cause: unknown) => {
         console.error(cause);
-        if (active) setLoadState({ key: queryKey, error: "Unable to load customers. Confirm JSON Server is running." });
+        if (active) setLoadState({ key: queryKey, error: "Unable to load customers. Confirm the backend API is running." });
       })
     return () => { active = false; };
   }, [page, queryKey, search, status]);
@@ -53,11 +53,11 @@ export default function UserManagement() {
 
   return (
     <>
-      <PageHeader title="User Management" subtitle="View customers and their meters registered under Mangalore Zone." />
+      <PageHeader title="User Management" subtitle="View customers and their meters registered under your assigned zone." />
       {error && <p className="zone-error" role="alert">{error}</p>}
       <section className="zone-panel">
         <div className="zone-table-toolbar">
-          <div><h2>Customers <span className="zone-count-badge">{result?.items ?? "—"} total</span></h2><p><UserRound size={13} /> Mangalore Zone</p></div>
+          <div><h2>Customers <span className="zone-count-badge">{result?.items ?? "—"} total</span></h2><p><UserRound size={13} /> your assigned zone</p></div>
           <div className="zone-table-filters">
             <SearchField value={search} onChange={(value) => { setSearch(value); setPage(1); }} placeholder="Search name, ID, email..." />
             <select className="zone-select" aria-label="Filter customer status" value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}>

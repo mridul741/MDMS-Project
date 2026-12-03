@@ -1,15 +1,11 @@
 import "./Profile.css";
 import { useEffect, useState, type FormEvent } from "react";
-import bcrypt from "bcryptjs";
+import axios from "axios";
 import API from "../../../services/http";
 import { ErrorState, LoadingState } from "../../../shared/components/SharedComponents";
 import { useToast } from "../../../shared/components/useToast";
 import { useAuth } from "../../auth/context/useAuth";
-import {
-  fetchAllAccounts,
-  getAccountCollectionPath,
-  storeUser,
-} from "../../auth/services/authService";
+import { storeUser } from "../../auth/services/authService";
 import type { EndUserProfileRecord } from "../services/endUserPortalService";
 
 type ProfileTab = "Personal Information" | "Security" | "Notifications";
@@ -48,8 +44,9 @@ function Profile() {
     if (!user) return;
     let active = true;
 
-    const endpoint = `${getAccountCollectionPath(user.role)}/${encodeURIComponent(user.id)}`;
-    API.get<EndUserProfileRecord>(endpoint)
+    API.get<EndUserProfileRecord>("/settings/profile", {
+      params: { userId: user.id },
+    })
       .then((response) => {
         if (!active) return;
         const data = response.data;
@@ -71,7 +68,7 @@ function Profile() {
         if (active) {
           setLoadState({
             userId: user.id,
-            error: "Unable to load your profile. Confirm JSON Server is running.",
+            error: "Unable to load your profile. Confirm the backend API is running.",
           });
         }
       });
@@ -85,8 +82,6 @@ function Profile() {
   if (loadError || !profile || !user) {
     return <ErrorState description={loadError || "Profile unavailable."} />;
   }
-
-  const endpoint = `${getAccountCollectionPath(user.role)}/${encodeURIComponent(user.id)}`;
 
   const handleProfileSave = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -102,30 +97,21 @@ function Profile() {
 
     setSavingProfile(true);
     try {
-      if (trimmedEmail.toLowerCase() !== profile.email.toLowerCase()) {
-        const accounts = await fetchAllAccounts();
-        const duplicate = accounts.find(
-          (candidate) =>
-            candidate.id !== user.id &&
-            candidate.email.trim().toLowerCase() === trimmedEmail.toLowerCase(),
-        );
-        if (duplicate) {
-          setProfileError("That email address is already in use by another account.");
-          return;
-        }
-      }
-
-      const response = await API.patch<EndUserProfileRecord>(endpoint, {
+      await API.put("/settings/profile", {
         name: trimmedName,
-        email: trimmedEmail,
         phone: phone.trim(),
         address: address.trim(),
       });
-      setProfile(response.data);
+      const updated: EndUserProfileRecord = {
+        ...profile,
+        name: trimmedName,
+        phone: phone.trim(),
+        address: address.trim(),
+      };
+      setProfile(updated);
       storeUser({
         ...user,
-        name: response.data.name,
-        email: response.data.email,
+        name: trimmedName,
       });
       toast.success("Profile details saved.");
     } catch (cause) {
@@ -141,11 +127,8 @@ function Profile() {
     if (savingPassword) return;
     setPasswordError("");
 
-    if (
-      !profile.passwordHash ||
-      !bcrypt.compareSync(currentPassword, profile.passwordHash)
-    ) {
-      setPasswordError("Current password is incorrect.");
+    if (!currentPassword) {
+      setPasswordError("Current password is required.");
       return;
     }
 
@@ -161,17 +144,20 @@ function Profile() {
 
     setSavingPassword(true);
     try {
-      const passwordHash = bcrypt.hashSync(newPassword, 10);
-      const response = await API.patch<EndUserProfileRecord>(endpoint, {
-        passwordHash,
+      await API.post("/auth/change-password", {
+        currentPassword,
+        newPassword,
       });
-      setProfile(response.data);
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
       toast.success("Password updated successfully.");
     } catch (cause) {
       console.error("Unable to update password.", cause);
+      if (axios.isAxiosError(cause)) {
+        const msg = (cause.response?.data as { message?: string } | undefined)?.message;
+        if (msg) setPasswordError(msg);
+      }
       toast.error("Failed to update password.");
     } finally {
       setSavingPassword(false);
@@ -188,10 +174,12 @@ function Profile() {
         billReminders,
         consumptionAlerts,
       };
-      const response = await API.patch<EndUserProfileRecord>(endpoint, {
-        notificationPreferences,
+      await API.put("/settings/profile", {
+        name: profile.name,
+        emailNotifications,
+        smsNotifications,
       });
-      setProfile(response.data);
+      setProfile({ ...profile, notificationPreferences });
       toast.success("Notification preferences saved.");
     } catch (cause) {
       console.error("Unable to save notification preferences.", cause);

@@ -74,7 +74,7 @@ function Dashboard() {
         setLogs(logRes.data);
       } catch {
         setError(
-          "Unable to load dashboard data. Please check JSON Server."
+          "Unable to load dashboard data. Confirm the backend API is running."
         );
       } finally {
         setLoading(false);

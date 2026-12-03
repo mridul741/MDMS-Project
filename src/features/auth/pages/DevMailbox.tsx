@@ -17,7 +17,7 @@ export default function DevMailbox() {
       setMails(items);
     } catch (cause) {
       console.error("Unable to load dev mailbox.", cause);
-      setError("Unable to load mailbox. Confirm JSON Server is running on port 3000.");
+      setError("Unable to load mailbox. Confirm the backend API is running on port 5010.");
     } finally {
       setLoading(false);
     }
@@ -32,7 +32,7 @@ export default function DevMailbox() {
       .catch((cause: unknown) => {
         console.error("Unable to load dev mailbox.", cause);
         if (active) {
-          setError("Unable to load mailbox. Confirm JSON Server is running on port 3000.");
+          setError("Unable to load mailbox. Confirm the backend API is running on port 5010.");
         }
       })
       .finally(() => {
@@ -60,7 +60,7 @@ export default function DevMailbox() {
             <div>
               <h1 style={{ margin: 0, fontSize: "20px" }}>Dev Mailbox</h1>
               <p style={{ margin: 0, fontSize: "12px", color: "#788397" }}>
-                Simulated outgoing emails stored in JSON Server (`/mails`).
+                Simulated outgoing emails stored in PostgreSQL (`/api/mails`).
               </p>
             </div>
           </div>

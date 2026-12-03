@@ -41,7 +41,7 @@ export default function ResetPassword() {
         if (active) {
           setValidationState({
             token,
-            error: "Unable to verify reset link. Confirm JSON Server is running.",
+            error: "Unable to verify reset link. Confirm the backend API is running.",
           });
         }
       });

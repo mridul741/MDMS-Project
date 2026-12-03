@@ -8,6 +8,7 @@ export interface AuthUser {
   name: string;
   role: AuthRole;
   zoneId?: string;
+  zoneName?: string;
   status: AccountStatus;
 }
 

@@ -25,3 +25,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# .NET Backend
+Backend/**/bin/
+Backend/**/obj/
+Backend/MDMS.API/appsettings.Development.json

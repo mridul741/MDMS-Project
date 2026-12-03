@@ -28,7 +28,7 @@ function AuditLogs() {
   const { items: logs, result, loading, error } = useEnterprisePage<AuditLog>(
     getAuditLogsPage,
     query,
-    "Unable to load audit logs. Please check JSON Server.",
+    "Unable to load audit logs. Confirm the backend API is running.",
   );
 
   useEffect(() => {

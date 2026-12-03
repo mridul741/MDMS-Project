@@ -1,4 +1,5 @@
 import API from "../../../services/http";
+import { getStoredUser } from "../../auth/services/authLogic";
 import {
   ZONE_ID,
   type ConsumptionPoint,
@@ -12,17 +13,19 @@ import {
   type ZoneUser,
 } from "../types/zone";
 
+const getActiveZoneId = () => getStoredUser()?.zoneId ?? ZONE_ID;
+
 export const getZoneStats = () =>
   Promise.all([
     API.get<Array<{ id: string; name: string; meterCount: number }>>("/zones", {
-      params: { id: ZONE_ID },
+      params: { id: getActiveZoneId() },
     }),
-    API.get<ZoneMeter[]>("/meters", { params: { zoneId: ZONE_ID } }),
+    API.get<ZoneMeter[]>("/meters", { params: { zoneId: getActiveZoneId() } }),
     API.get<Array<{ id: string; zoneId: string; status: string }>>("/endUsers", {
-      params: { zoneId: ZONE_ID },
+      params: { zoneId: getActiveZoneId() },
     }),
     API.get<Array<{ id: string; zoneId: string; severity: string; status: string }>>("/alerts", {
-      params: { zoneId: ZONE_ID },
+      params: { zoneId: getActiveZoneId() },
     }),
   ]).then(([zoneResponse, meterResponse, userResponse, alertResponse]) => {
     const zone = zoneResponse.data[0];
@@ -31,8 +34,8 @@ export const getZoneStats = () =>
     const alerts = alertResponse.data;
     const openAlerts = alerts.filter((alert) => alert.status !== "Resolved");
     const stats: ZoneStats = {
-      id: ZONE_ID,
-      zoneId: ZONE_ID,
+      id: getActiveZoneId(),
+      zoneId: getActiveZoneId(),
       name: zone?.name ?? "Mangalore",
       activeMeters,
       totalMeters: meters.length,
@@ -61,12 +64,12 @@ export const getConsumption = async (range: "Week" | "Month") => {
     daily: number;
     weekly: number;
     monthly: number;
-  }>>("/zoneConsumption", { params: { zoneId: ZONE_ID } });
+  }>>("/zoneConsumption", { params: { zoneId: getActiveZoneId() } });
   const record = response.data[0];
   const points: ConsumptionPoint[] = range === "Week"
     ? ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((label, index) => ({
         id: `week-${index}`,
-        zoneId: ZONE_ID,
+        zoneId: getActiveZoneId(),
         range,
         label,
         date: `2026-11-${String(18 + index).padStart(2, "0")}`,
@@ -75,7 +78,7 @@ export const getConsumption = async (range: "Week" | "Month") => {
       }))
     : ["Week 1", "Week 2", "Week 3", "Week 4"].map((label, index) => ({
         id: `month-${index}`,
-        zoneId: ZONE_ID,
+        zoneId: getActiveZoneId(),
         range,
         label,
         date: `2026-11-${String(1 + index * 7).padStart(2, "0")}`,
@@ -94,9 +97,9 @@ export const getMeters = async (query: ListQuery) => {
       status: "Active" | "Inactive";
       meterNumber: string;
       type: string;
-    }>>("/meters", { params: { zoneId: ZONE_ID } }),
+    }>>("/meters", { params: { zoneId: getActiveZoneId() } }),
     API.get<Array<{ id: string; name: string; zoneId: string }>>("/endUsers", {
-      params: { zoneId: ZONE_ID },
+      params: { zoneId: getActiveZoneId() },
     }),
   ]);
   const owners = new Map(userResponse.data.map((user) => [user.id, user]));
@@ -145,9 +148,9 @@ export const getMeter = async (meterId: string) => {
       endUserId: string;
       zoneId: string;
       status: "Active" | "Inactive";
-    }>>("/meters", { params: { zoneId: ZONE_ID } }),
+    }>>("/meters", { params: { zoneId: getActiveZoneId() } }),
     API.get<Array<{ id: string; name: string }>>("/endUsers", {
-      params: { zoneId: ZONE_ID },
+      params: { zoneId: getActiveZoneId() },
     }),
   ]);
   const meter = meterResponse.data.find((item) =>
@@ -174,7 +177,7 @@ export const getMeterReadings = (meterId: string, page = 1, perPage = 10) => {
   const readings = Array.from({ length: 7 }, (_, index) => ({
     id: `${meterId}-${24 - index}`,
     meterId,
-    zoneId: ZONE_ID,
+    zoneId: getActiveZoneId(),
     date: `2026-11-${24 - index}`,
     reading: 1245 - index * 6,
     consumption: 5.2 + index * 0.4,
@@ -204,9 +207,9 @@ export const getUsers = async (query: ListQuery) => {
       zoneId: string;
       status: "Active" | "Inactive";
       createdAt: string;
-    }>>("/endUsers", { params: { zoneId: ZONE_ID } }),
+    }>>("/endUsers", { params: { zoneId: getActiveZoneId() } }),
     API.get<Array<{ id: string; endUserId: string; zoneId: string }>>("/meters", {
-      params: { zoneId: ZONE_ID },
+      params: { zoneId: getActiveZoneId() },
     }),
   ]);
   const meters = meterResponse.data;
@@ -254,7 +257,7 @@ export const getUser = async (userId: string) => {
     email: string;
     zoneId: string;
     status: "Active" | "Inactive";
-  }>>("/endUsers", { params: { zoneId: ZONE_ID } });
+  }>>("/endUsers", { params: { zoneId: getActiveZoneId() } });
   const user = response.data.find((item) => item.id === userId);
   if (!user) {
     throw new Error(`Customer ${userId} is not assigned to Mangalore Zone.`);
@@ -282,7 +285,7 @@ export const getUserMeters = async (userId: string) => {
     zoneId: string;
     status: "Active" | "Inactive";
   }>>("/meters", {
-    params: { zoneId: ZONE_ID, endUserId: userId },
+    params: { zoneId: getActiveZoneId(), endUserId: userId },
   });
   return {
     data: response.data.map((meter) => ({
@@ -310,7 +313,7 @@ export const getAlerts = async (query: ListQuery) => {
     severity: string;
     status: string;
     timestamp: string;
-  }>>("/alerts", { params: { zoneId: ZONE_ID } });
+  }>>("/alerts", { params: { zoneId: getActiveZoneId() } });
 
   const filtered = response.data.filter((alert) => {
     const mappedStatus = alert.status === "Resolved" ? "Resolved" : "Pending";
@@ -372,8 +375,8 @@ export const getReportReadings = (query: ListQuery & { from: string; to: string;
 
 export const getZoneSettings = () => Promise.resolve({
   data: [{
-    id: ZONE_ID,
-    zoneId: ZONE_ID,
+    id: getActiveZoneId(),
+    zoneId: getActiveZoneId(),
     highConsumption: 300,
     lowConsumption: 10,
     readingFrequencyMinutes: 60,

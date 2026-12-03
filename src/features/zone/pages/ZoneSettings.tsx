@@ -48,14 +48,14 @@ export default function ZoneSettings() {
             notifications: settings.notifications,
           });
         } else {
-          setLoadError("No settings were found for Mangalore Zone.");
+          setLoadError("No settings were found for your assigned zone.");
         }
         setLoaded(true);
       })
       .catch((cause: unknown) => {
         console.error(cause);
         if (active) {
-          setLoadError("Unable to load zone settings. Confirm JSON Server is running.");
+          setLoadError("Unable to load zone settings. Confirm the backend API is running.");
           setLoaded(true);
         }
       })
@@ -79,7 +79,7 @@ export default function ZoneSettings() {
 
   return (
     <>
-      <PageHeader title="Zone Settings" subtitle="Configure alert thresholds and notification preferences for Mangalore Zone." />
+      <PageHeader title="Zone Settings" subtitle="Configure alert thresholds and notification preferences for your assigned zone." />
       {loadError && <p className="zone-error" role="alert">{loadError}</p>}
       {message && <p className="zone-inline-message" role="status">{message}</p>}
       {loading ? <div className="zone-page-loading">Loading zone settings…</div> : (

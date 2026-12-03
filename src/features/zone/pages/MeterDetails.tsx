@@ -27,7 +27,7 @@ export default function MeterDetails() {
       })
       .catch((cause: unknown) => {
         console.error(cause);
-        if (active) setLoadState({ meterId, error: "Unable to load this meter. It may not belong to Mangalore Zone." });
+        if (active) setLoadState({ meterId, error: "Unable to load this meter. It may not belong to your assigned zone." });
       })
     return () => { active = false; };
   }, [meterId]);
@@ -40,7 +40,7 @@ export default function MeterDetails() {
       {!loading && !error && !meter && <p className="zone-error" role="alert">Meter not found.</p>}
       {meter && (
         <>
-          <PageHeader title={meter.id} subtitle={`Meter details · ${meter.ownerName} · Mangalore Zone`} actions={<StatusBadge value={meter.status} />} />
+          <PageHeader title={meter.id} subtitle={`Meter details · ${meter.ownerName} · your assigned zone`} actions={<StatusBadge value={meter.status} />} />
           <section className="zone-panel zone-detail-panel">
             <header className="zone-panel-heading"><div><h2>Meter information</h2><p>Registration and service details for this device.</p></div><Gauge size={19} /></header>
             <dl className="zone-detail-grid">

@@ -37,7 +37,7 @@ function Settings() {
         }
       } catch {
         if (isMounted) {
-          setError("Unable to load enterprise settings. Check JSON Server.");
+          setError("Unable to load enterprise settings. Confirm the backend API is running.");
         }
       } finally {
         if (isMounted) {
