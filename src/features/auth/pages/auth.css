@@ -1,44 +1,112 @@
+@keyframes mdmsAuthFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes mdmsAuthShake {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-5px); }
+  40%, 80% { transform: translateX(5px); }
+}
+
+@keyframes mdmsOrbFloat {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(18px, -14px) scale(1.06); }
+}
+
 .mdms-auth-page {
+  position: relative;
+  overflow: hidden;
   min-height: 100vh;
   display: grid;
   place-items: center;
   padding: 28px 16px;
-  color: #202b3c;
-  background: linear-gradient(135deg, #edf2ff, #f5f7fb);
+  color: #1e293b;
+  background:
+    radial-gradient(circle at 15% 20%, rgba(99, 102, 241, 0.20), transparent 42%),
+    radial-gradient(circle at 85% 18%, rgba(14, 165, 233, 0.18), transparent 40%),
+    radial-gradient(circle at 75% 85%, rgba(16, 185, 129, 0.14), transparent 42%),
+    linear-gradient(135deg, #eef2ff 0%, #f8fafc 50%, #ecfeff 100%);
   font-family: Inter, system-ui, sans-serif;
 }
 
+.mdms-auth-page::before,
+.mdms-auth-page::after {
+  content: "";
+  position: absolute;
+  width: 340px;
+  height: 340px;
+  border-radius: 50%;
+  filter: blur(60px);
+  opacity: 0.45;
+  pointer-events: none;
+  animation: mdmsOrbFloat 9s ease-in-out infinite;
+}
+
+.mdms-auth-page::before {
+  top: -90px;
+  left: -80px;
+  background: #818cf8;
+}
+
+.mdms-auth-page::after {
+  bottom: -100px;
+  right: -80px;
+  background: #38bdf8;
+  animation-delay: -4.5s;
+}
+
 .mdms-auth-card {
-  width: min(100%, 440px);
-  padding: 34px;
-  border: 1px solid #e5e9f0;
-  border-radius: 16px;
-  background: #fff;
-  box-shadow: 0 15px 45px #1f325a1a;
+  position: relative;
+  z-index: 1;
+  width: min(100%, 448px);
+  padding: 36px;
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(16px);
+  box-shadow:
+    0 20px 50px -12px rgba(30, 41, 59, 0.18),
+    0 0 0 1px rgba(99, 102, 241, 0.08);
+  animation: mdmsAuthFadeUp 0.42s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .mdms-auth-brand {
   display: grid;
   justify-items: center;
-  gap: 5px;
-  margin-bottom: 30px;
+  gap: 6px;
+  margin-bottom: 28px;
   text-align: center;
 }
 
 .mdms-auth-brand > span {
-  width: 48px;
-  height: 48px;
+  width: 52px;
+  height: 52px;
   display: grid;
   place-items: center;
-  margin-bottom: 5px;
-  border-radius: 14px;
+  margin-bottom: 6px;
+  border-radius: 15px;
   color: #fff;
-  background: #4268d5;
+  background: linear-gradient(135deg, #4f46e5, #0ea5e9);
+  box-shadow: 0 10px 22px -6px rgba(79, 70, 229, 0.55);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.mdms-auth-card:hover .mdms-auth-brand > span {
+  transform: translateY(-2px) rotate(-3deg);
+  box-shadow: 0 14px 26px -6px rgba(79, 70, 229, 0.65);
 }
 
 .mdms-auth-brand strong {
-  color: #243b70;
-  font-size: 24px;
+  color: #1e1b4b;
+  font-size: 25px;
+  letter-spacing: -0.03em;
 }
 
 .mdms-auth-brand small,
@@ -77,17 +145,54 @@
 .mdms-auth-form input {
   width: 100%;
   min-height: 44px;
-  padding: 10px 12px;
-  border: 1px solid #dce2ec;
-  border-radius: 8px;
-  color: #202b3c;
-  background: #fff;
+  padding: 10px 13px;
+  border: 1px solid #d5dce8;
+  border-radius: 10px;
+  color: #1e293b;
+  background: #f8fafc;
   font: inherit;
+  transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+}
+
+.mdms-auth-form input:hover {
+  border-color: #b4c2d8;
 }
 
 .mdms-auth-form input:focus {
-  border-color: #4268d5;
-  outline: 3px solid #4268d51f;
+  background: #fff;
+  border-color: #4f46e5;
+  box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.14);
+  outline: none;
+}
+
+.mdms-auth-password-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.mdms-auth-password-wrap input {
+  padding-right: 42px;
+}
+
+.mdms-auth-eye-btn {
+  position: absolute;
+  right: 8px;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 7px;
+  color: #64748b;
+  background: transparent;
+  cursor: pointer;
+  transition: color 0.15s ease, background 0.15s ease;
+}
+
+.mdms-auth-eye-btn:hover {
+  color: #4f46e5;
+  background: rgba(79, 70, 229, 0.08);
 }
 
 .mdms-auth-form-links {
@@ -110,19 +215,27 @@
 }
 
 .mdms-auth-submit {
-  min-height: 45px;
+  min-height: 46px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 10px;
   color: #fff;
-  background: #4268d5;
+  background: linear-gradient(135deg, #4f46e5, #2563eb);
+  box-shadow: 0 8px 20px -6px rgba(79, 70, 229, 0.55);
   font: inherit;
   font-size: 14px;
   font-weight: 650;
   cursor: pointer;
+  transition: transform 0.16s ease, box-shadow 0.18s ease, filter 0.18s ease;
 }
 
 .mdms-auth-submit:hover:not(:disabled) {
-  background: #3155bd;
+  transform: translateY(-1px);
+  box-shadow: 0 12px 24px -6px rgba(79, 70, 229, 0.65);
+  filter: brightness(1.05);
+}
+
+.mdms-auth-submit:active:not(:disabled) {
+  transform: translateY(0) scale(0.99);
 }
 
 .mdms-auth-submit:disabled {
@@ -130,14 +243,55 @@
   cursor: wait;
 }
 
-.mdms-auth-error,
-.mdms-auth-success {
-  margin: 0;
-  font-size: 12px;
+.mdms-auth-demo-bar {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px dashed #e2e8f0;
+  display: grid;
+  gap: 8px;
+}
+
+.mdms-auth-demo-bar > span {
+  font-size: 11px;
+  font-weight: 600;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.mdms-auth-demo-pills {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.mdms-auth-demo-pill {
+  padding: 8px 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 9px;
+  background: #f8fafc;
+  color: #334155;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.mdms-auth-demo-pill:hover {
+  border-color: #6366f1;
+  color: #4f46e5;
+  background: #eef2ff;
+  transform: translateY(-1px);
 }
 
 .mdms-auth-error {
   color: #b42318;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  animation: mdmsAuthShake 0.32s ease;
 }
 
 .mdms-auth-success {
@@ -249,5 +403,270 @@
 @media (max-width: 480px) {
   .mdms-auth-card {
     padding: 27px 22px;
+  }
+}
+
+
+/* Split-screen MDMS Hero Login Layout */
+.mdms-login-hero {
+  position: relative;
+  min-height: 100vh;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  padding: 28px 20px;
+  font-family: Inter, system-ui, sans-serif;
+  background:
+    radial-gradient(circle at 42% 88%, rgba(251, 146, 60, 0.28), transparent 36%),
+    radial-gradient(circle at 46% 52%, rgba(37, 99, 235, 0.45), transparent 52%),
+    linear-gradient(135deg, #040b1d 0%, #091a3f 52%, #0d2254 100%);
+}
+
+.mdms-login-wave {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 36%;
+  width: 240px;
+  height: 100%;
+  pointer-events: none;
+  filter: drop-shadow(0 0 14px rgba(56, 189, 248, 0.7));
+}
+
+.mdms-login-towers {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 58%;
+  height: 220px;
+  pointer-events: none;
+}
+
+.mdms-login-container {
+  position: relative;
+  z-index: 2;
+  width: min(100%, 1020px);
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 420px);
+  align-items: center;
+  gap: 48px;
+}
+
+.mdms-login-left {
+  color: #f8fafc;
+  animation: mdmsAuthFadeUp 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.mdms-login-brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 42px;
+}
+
+.mdms-login-bolt {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  color: #38bdf8;
+  background: rgba(56, 189, 248, 0.14);
+  box-shadow: 0 0 28px rgba(56, 189, 248, 0.38);
+}
+
+.mdms-login-brand strong {
+  display: block;
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+  color: #ffffff;
+}
+
+.mdms-login-brand small {
+  display: block;
+  margin-top: 3px;
+  font-size: 13px;
+  color: #cbd5e1;
+}
+
+.mdms-login-headline {
+  margin: 0 0 26px;
+  font-size: clamp(28px, 3.6vw, 40px);
+  font-weight: 750;
+  line-height: 1.18;
+  letter-spacing: -0.025em;
+  color: #ffffff;
+}
+
+.mdms-login-features {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 12px;
+}
+
+.mdms-login-features li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  color: #e2e8f0;
+}
+
+.mdms-login-features li svg {
+  color: #38bdf8;
+  flex-shrink: 0;
+}
+
+.mdms-login-card {
+  padding: 36px 32px;
+  border-radius: 22px;
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow: 0 25px 60px -15px rgba(2, 6, 23, 0.55);
+  animation: mdmsAuthFadeUp 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.mdms-login-card-header {
+  margin-bottom: 24px;
+}
+
+.mdms-login-card-header h2 {
+  margin: 0 0 5px;
+  font-size: 24px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  color: #0f172a;
+}
+
+.mdms-login-card-header p {
+  margin: 0;
+  font-size: 13px;
+  color: #64748b;
+}
+
+.mdms-login-form {
+  display: grid;
+  gap: 14px;
+}
+
+.mdms-login-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.mdms-login-input-icon {
+  position: absolute;
+  left: 14px;
+  color: #64748b;
+  pointer-events: none;
+}
+
+.mdms-login-input-wrap input {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 42px 10px 42px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #f8fafc;
+  color: #0f172a;
+  font: inherit;
+  font-size: 14px;
+  transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+}
+
+.mdms-login-input-wrap input:focus {
+  background: #ffffff;
+  border-color: #2563eb;
+  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.14);
+  outline: none;
+}
+
+.mdms-login-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 2px;
+  font-size: 13px;
+}
+
+.mdms-login-remember {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #475569;
+  cursor: pointer;
+}
+
+.mdms-login-remember input {
+  width: 15px;
+  height: 15px;
+  accent-color: #2563eb;
+}
+
+.mdms-login-forgot {
+  color: #2563eb;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.mdms-login-forgot:hover {
+  text-decoration: underline;
+}
+
+.mdms-login-submit {
+  margin-top: 4px;
+  min-height: 46px;
+  padding: 0 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 0;
+  border-radius: 10px;
+  color: #ffffff;
+  background: linear-gradient(90deg, #1d4ed8 0%, #4f46e5 55%, #7c3aed 100%);
+  box-shadow: 0 10px 24px -6px rgba(37, 99, 235, 0.55);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: transform 0.16s ease, box-shadow 0.18s ease, filter 0.18s ease;
+}
+
+.mdms-login-submit:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 14px 28px -6px rgba(37, 99, 235, 0.65);
+  filter: brightness(1.06);
+}
+
+.mdms-login-submit:active:not(:disabled) {
+  transform: scale(0.99);
+}
+
+.mdms-login-submit:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+@media (max-width: 860px) {
+  .mdms-login-container {
+    grid-template-columns: 1fr;
+    max-width: 440px;
+    gap: 28px;
+  }
+
+  .mdms-login-wave,
+  .mdms-login-towers {
+    display: none;
+  }
+
+  .mdms-login-brand {
+    margin-bottom: 20px;
   }
 }

@@ -1,23 +1,23 @@
 .mdms-shell {
-  --mdms-bg: #f5f7fb;
+  --mdms-bg: #f1f5f9;
   --mdms-card: #ffffff;
-  --mdms-text: #1d2939;
-  --mdms-muted: #748094;
-  --mdms-border: #e5e9f0;
-  --mdms-primary: #4268d5;
-  --mdms-primary-soft: #edf2ff;
-  --mdms-chart-previous: #a7b3c8;
-  --mdms-sidebar: #19263a;
-  --mdms-sidebar-text: #aeb9ca;
-  --mdms-sidebar-hover: #293951;
-  --mdms-success: #16835d;
-  --mdms-success-bg: #e9f7f0;
-  --mdms-warning: #a5690a;
-  --mdms-warning-bg: #fff5df;
-  --mdms-danger: #c23e49;
-  --mdms-danger-bg: #fff0ef;
-  --mdms-info: #4168c9;
-  --mdms-info-bg: #edf2ff;
+  --mdms-text: #0f172a;
+  --mdms-muted: #64748b;
+  --mdms-border: #e2e8f0;
+  --mdms-primary: #4f46e5;
+  --mdms-primary-soft: #eef2ff;
+  --mdms-chart-previous: #94a3b8;
+  --mdms-sidebar: #0f172a;
+  --mdms-sidebar-text: #94a3b8;
+  --mdms-sidebar-hover: #1e293b;
+  --mdms-success: #059669;
+  --mdms-success-bg: #ecfdf5;
+  --mdms-warning: #d97706;
+  --mdms-warning-bg: #fffbeb;
+  --mdms-danger: #e11d48;
+  --mdms-danger-bg: #fff1f2;
+  --mdms-info: #2563eb;
+  --mdms-info-bg: #eff6ff;
   --zone-bg: var(--mdms-bg);
   --zone-card: var(--mdms-card);
   --zone-text: var(--mdms-text);
@@ -47,25 +47,25 @@
 }
 
 .mdms-shell.dark {
-  --mdms-bg: #1c2533;
-  --mdms-card: #263345;
-  --mdms-text: #e8edf5;
-  --mdms-muted: #a3afbf;
-  --mdms-border: #3a485b;
-  --mdms-primary: #83a3ff;
-  --mdms-primary-soft: #303e5a;
-  --mdms-chart-previous: #718198;
-  --mdms-sidebar: #121b29;
-  --mdms-sidebar-text: #acb7c8;
-  --mdms-sidebar-hover: #27374e;
-  --mdms-success: #67d0a1;
-  --mdms-success-bg: #244737;
-  --mdms-warning: #f2c469;
-  --mdms-warning-bg: #4a3c22;
-  --mdms-danger: #ff8a87;
-  --mdms-danger-bg: #4c2c32;
-  --mdms-info: #9ab2ff;
-  --mdms-info-bg: #303e5a;
+  --mdms-bg: #0f172a;
+  --mdms-card: #1e293b;
+  --mdms-text: #f1f5f9;
+  --mdms-muted: #94a3b8;
+  --mdms-border: #334155;
+  --mdms-primary: #818cf8;
+  --mdms-primary-soft: #273252;
+  --mdms-chart-previous: #64748b;
+  --mdms-sidebar: #090e1a;
+  --mdms-sidebar-text: #94a3b8;
+  --mdms-sidebar-hover: #1e293b;
+  --mdms-success: #34d399;
+  --mdms-success-bg: #064e3b;
+  --mdms-warning: #fbbf24;
+  --mdms-warning-bg: #451a03;
+  --mdms-danger: #fb7185;
+  --mdms-danger-bg: #4c0519;
+  --mdms-info: #60a5fa;
+  --mdms-info-bg: #1e3a8a;
   color-scheme: dark;
 }
 
@@ -839,4 +839,85 @@
     scroll-behavior: auto !important;
     transition-duration: .01ms !important;
   }
+}
+
+
+@keyframes mdmsPageIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.mdms-main > * {
+  animation: mdmsPageIn 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.mdms-nav a,
+.mdms-icon-btn,
+.mdms-chip-btn {
+  transition: transform 0.15s ease, background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.mdms-nav a:hover {
+  transform: translateX(3px);
+}
+
+.mdms-icon-btn:hover,
+.mdms-chip-btn:hover {
+  transform: translateY(-1px);
+}
+
+.mdms-main :is(.zone-kpi-card, .zone-panel, .kpi-card, .chart-card, .stat-card, .enterprise-card, .enterprise-panel, .dashboard-card) {
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.mdms-main :is(.zone-kpi-card, .kpi-card, .stat-card, .enterprise-card):hover {
+  transform: translateY(-3px);
+  border-color: color-mix(in srgb, var(--mdms-primary) 42%, var(--mdms-border));
+  box-shadow: 0 12px 26px -10px color-mix(in srgb, var(--mdms-primary) 24%, transparent);
+}
+
+.mdms-main table tbody tr {
+  transition: background-color 0.14s ease;
+}
+
+.mdms-main table tbody tr:hover {
+  background-color: color-mix(in srgb, var(--mdms-primary) 5%, transparent);
+}
+
+.mdms-main button {
+  transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+}
+
+.mdms-main button:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+
+/* Dark mode visibility safeguards across all feature pages */
+.mdms-shell.dark .mdms-main table,
+.mdms-shell.dark .mdms-main thead,
+.mdms-shell.dark .mdms-main tbody,
+.mdms-shell.dark .mdms-main th,
+.mdms-shell.dark .mdms-main td {
+  color: var(--mdms-text);
+  border-color: var(--mdms-border);
+}
+
+.mdms-shell.dark .mdms-main thead th {
+  background: var(--mdms-bg);
+  color: var(--mdms-muted);
+}
+
+.mdms-shell.dark .mdms-main input,
+.mdms-shell.dark .mdms-main select,
+.mdms-shell.dark .mdms-main textarea {
+  background: var(--mdms-bg);
+  color: var(--mdms-text);
+  border-color: var(--mdms-border);
 }

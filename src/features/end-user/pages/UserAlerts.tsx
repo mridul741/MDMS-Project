@@ -35,7 +35,7 @@ function UserAlerts() {
         if (active) {
           setLoadState({
             userId: user.id,
-            error: "Unable to load notifications. Confirm JSON Server is running.",
+            error: "Unable to load notifications. Confirm the backend API is running.",
           });
         }
       });

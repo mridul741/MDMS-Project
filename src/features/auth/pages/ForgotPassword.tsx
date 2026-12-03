@@ -22,7 +22,7 @@ export default function ForgotPassword() {
       toast.info("If an account matches that email, a reset link has been sent.");
     } catch (cause) {
       console.error("Unable to start password reset.", cause);
-      setError("Unable to send reset request. Confirm JSON Server is running.");
+      setError("Unable to send reset request. Confirm the backend API is running.");
     } finally {
       setSubmitting(false);
     }

@@ -1,152 +1,99 @@
-import bcrypt from "bcryptjs";
-import API from "../../../services/http";
-import { APP_ROUTES } from "../../../shared/routes/routePaths";
-import { sendPasswordResetEmail } from "../../../shared/services/emailService";
+import axios from "axios";
+import API, { clearAuthToken, setAuthToken } from "../../../services/http";
 import type { AuthResult, AuthRole, AuthUser } from "../types/auth";
 import {
   authenticateAgainstDirectory,
-  clearStoredUser,
+  clearStoredUser as clearStoredUserRecord,
   getStoredUser,
   storeUser,
-  toAuthUser,
   type DirectoryAccount,
   type StoredAccountRecord,
 } from "./authLogic";
 
 export {
   authenticateAgainstDirectory,
-  clearStoredUser,
   getStoredUser,
   storeUser,
   type DirectoryAccount,
   type StoredAccountRecord,
 };
 
-const RESET_TOKEN_LIFETIME_MS = 30 * 60 * 1000;
-
-export interface PasswordResetTokenRecord {
-  id: string;
-  token: string;
-  email: string;
-  userId: string;
-  role: AuthRole;
-  expiresAt: number;
-  used: boolean;
-  createdAt: string;
+export function clearStoredUser(): void {
+  clearStoredUserRecord();
+  clearAuthToken();
 }
 
 export function getAccountCollectionPath(role: AuthRole): string {
-  if (role === "end-user") return "/endUsers";
-  if (role === "zone") return "/zoneAdmins";
-  return "/enterpriseAdmins";
-}
-
-export async function fetchAllAccounts(): Promise<DirectoryAccount[]> {
-  const [endUsersRes, zoneAdminsRes, enterpriseAdminsRes] = await Promise.all([
-    API.get<StoredAccountRecord[]>("/endUsers"),
-    API.get<StoredAccountRecord[]>("/zoneAdmins"),
-    API.get<StoredAccountRecord[]>("/enterpriseAdmins"),
-  ]);
-
-  return [
-    ...endUsersRes.data.map((record) => ({ ...record, role: "end-user" as const })),
-    ...zoneAdminsRes.data.map((record) => ({ ...record, role: "zone" as const })),
-    ...enterpriseAdminsRes.data.map((record) => ({
-      ...record,
-      role: "enterprise" as const,
-    })),
-  ];
+  if (role === "end-user") return "/customers";
+  if (role === "zone") return "/users";
+  return "/users";
 }
 
 export async function authenticate(
   email: string,
   password: string,
 ): Promise<AuthResult> {
-  const accounts = await fetchAllAccounts();
-  return authenticateAgainstDirectory(accounts, email, password);
+  try {
+    const response = await API.post<{ token: string; user: AuthUser }>(
+      "/auth/login",
+      { email, password },
+    );
+    setAuthToken(response.data.token);
+    return { ok: true, user: response.data.user };
+  } catch (err) {
+    if (axios.isAxiosError(err)) {
+      const status = err.response?.status;
+      const msg =
+        (err.response?.data as { message?: string } | undefined)?.message ??
+        "Unable to sign in.";
+      if (status === 403) {
+        return { ok: false, reason: "DEACTIVATED", message: msg };
+      }
+      if (msg.toLowerCase().includes("no account")) {
+        return { ok: false, reason: "UNKNOWN_EMAIL", message: msg };
+      }
+      return { ok: false, reason: "WRONG_PASSWORD", message: msg };
+    }
+    return {
+      ok: false,
+      reason: "WRONG_PASSWORD",
+      message: "Unable to reach authentication server.",
+    };
+  }
 }
 
 export async function verifyActiveSession(
   user: AuthUser,
 ): Promise<AuthUser | null> {
-  const endpoint = `${getAccountCollectionPath(user.role)}/${encodeURIComponent(user.id)}`;
-
   try {
-    const response = await API.get<StoredAccountRecord>(endpoint);
-    const record = response.data;
-    if (!record || record.status !== "Active") {
+    const response = await API.get<AuthUser>("/auth/me");
+    if (!response.data || response.data.status !== "Active") {
       return null;
     }
-    return toAuthUser({ ...record, role: user.role });
+    return response.data;
   } catch {
-    return null;
+    return user.status === "Active" ? null : null;
   }
 }
 
 export async function requestPasswordReset(email: string): Promise<void> {
   const normalizedEmail = email.trim().toLowerCase();
   if (!normalizedEmail) return;
-
-  const accounts = await fetchAllAccounts();
-  const account = accounts.find(
-    (candidate) => candidate.email.trim().toLowerCase() === normalizedEmail,
-  );
-
-  // Never reveal whether an email exists; silently return if not found.
-  if (!account) return;
-
-  const token = crypto.randomUUID();
-  const record: PasswordResetTokenRecord = {
-    id: token,
-    token,
-    email: account.email,
-    userId: account.id,
-    role: account.role,
-    expiresAt: Date.now() + RESET_TOKEN_LIFETIME_MS,
-    used: false,
-    createdAt: new Date().toISOString(),
-  };
-
-  await API.post<PasswordResetTokenRecord>("/passwordResetTokens", record);
-  await sendPasswordResetEmail({
-    to: account.email,
-    name: account.name,
-    resetPath: APP_ROUTES.auth.resetPasswordForToken(token),
-  });
+  await API.post("/auth/forgot-password", { email: normalizedEmail });
 }
 
 export async function validateResetToken(token: string): Promise<{
   valid: boolean;
   reason?: string;
-  record?: PasswordResetTokenRecord;
 }> {
   if (!token.trim()) {
     return { valid: false, reason: "This reset link is invalid." };
   }
-
-  const response = await API.get<PasswordResetTokenRecord[]>(
-    "/passwordResetTokens",
+  const response = await API.get<{ valid: boolean; reason?: string }>(
+    "/auth/validate-reset-token",
     { params: { token } },
   );
-  const record = response.data[0];
-
-  if (!record) {
-    return { valid: false, reason: "This reset link is invalid or does not exist." };
-  }
-  if (record.used) {
-    return {
-      valid: false,
-      reason: "This reset link has already been used. Please request a new one.",
-    };
-  }
-  if (record.expiresAt <= Date.now()) {
-    return {
-      valid: false,
-      reason: "This reset link has expired. Please request a new one.",
-    };
-  }
-
-  return { valid: true, record };
+  return response.data;
 }
 
 export async function completePasswordReset(
@@ -160,25 +107,19 @@ export async function completePasswordReset(
     };
   }
 
-  const validation = await validateResetToken(token);
-  if (!validation.valid || !validation.record) {
-    return {
-      ok: false,
-      message: validation.reason ?? "This reset link is invalid or has expired.",
-    };
+  try {
+    const response = await API.post<{ message: string }>(
+      "/auth/reset-password",
+      { token, newPassword },
+    );
+    return { ok: true, message: response.data.message };
+  } catch (err) {
+    if (axios.isAxiosError(err)) {
+      const msg =
+        (err.response?.data as { message?: string } | undefined)?.message ??
+        "This reset link is invalid or has expired.";
+      return { ok: false, message: msg };
+    }
+    return { ok: false, message: "Unable to reset password." };
   }
-
-  const { record } = validation;
-  const passwordHash = bcrypt.hashSync(newPassword, 10);
-  const userEndpoint = `${getAccountCollectionPath(record.role)}/${encodeURIComponent(record.userId)}`;
-
-  await API.patch(userEndpoint, { passwordHash });
-  await API.patch(`/passwordResetTokens/${encodeURIComponent(record.id)}`, {
-    used: true,
-  });
-
-  return {
-    ok: true,
-    message: "Password updated. Sign in with your new password.",
-  };
 }

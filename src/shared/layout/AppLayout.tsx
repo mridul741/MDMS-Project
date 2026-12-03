@@ -154,7 +154,7 @@ export default function AppLayout({ role }: { role: WorkspaceRole }) {
         </NavLink>
         <div className="mdms-workspace">
           <span className="mdms-workspace-icon"><MapPin size={17} /></span>
-          <span><strong>{configuration.workspace}</strong><small>{configuration.roleLabel}</small></span>
+          <span><strong>{role === "zone" && user?.zoneName ? user.zoneName : configuration.workspace}</strong><small>{configuration.roleLabel}</small></span>
           <ChevronDown size={15} />
         </div>
         <span className="mdms-nav-caption">WORKSPACE</span>
@@ -321,7 +321,7 @@ export default function AppLayout({ role }: { role: WorkspaceRole }) {
         </main>
         <footer className="mdms-footer">
           <span>© 2026 MDMS · Meter Data Management System</span>
-          <span><i /> System online <b>·</b> {configuration.workspace}</span>
+          <span><i /> System online <b>·</b> {role === "zone" && user?.zoneName ? user.zoneName : configuration.workspace}</span>
         </footer>
       </div>
     </div>

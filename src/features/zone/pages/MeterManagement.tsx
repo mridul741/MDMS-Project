@@ -52,7 +52,7 @@ export default function MeterManagement() {
       })
       .catch((cause: unknown) => {
         console.error(cause);
-        if (active) setLoadState({ key: queryKey, error: "Unable to load meters. Confirm JSON Server is running." });
+        if (active) setLoadState({ key: queryKey, error: "Unable to load meters. Confirm the backend API is running." });
       })
     return () => { active = false; };
   }, [page, queryKey, search, status]);
@@ -82,14 +82,14 @@ export default function MeterManagement() {
     <>
       <PageHeader
         title="Meter Management"
-        subtitle="Monitor and manage the smart meters assigned to Mangalore Zone."
+        subtitle="Monitor and manage the smart meters assigned to your assigned zone."
         actions={<button type="button" className="zone-button" onClick={() => { setMessage(""); setForm("add"); }}><Plus size={17} /> Add meter</button>}
       />
       {error && <p className="zone-error" role="alert">{error}</p>}
       {message && <p className="zone-inline-message" role="status">{message}</p>}
       <section className="zone-panel">
         <div className="zone-table-toolbar">
-          <div><h2>Smart meters <span className="zone-count-badge">{result?.items ?? "—"} total</span></h2><p><Gauge size={13} /> Mangalore Zone</p></div>
+          <div><h2>Smart meters <span className="zone-count-badge">{result?.items ?? "—"} total</span></h2><p><Gauge size={13} /> your assigned zone</p></div>
           <div className="zone-table-filters">
             <SearchField value={search} onChange={(value) => updateFilter(() => setSearch(value))} placeholder="Search meter ID or owner..." />
             <select className="zone-select" aria-label="Filter meter status" value={status} onChange={(event) => updateFilter(() => setStatus(event.target.value))}>

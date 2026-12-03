@@ -80,7 +80,7 @@ function Dashboard() {
         if (active) {
           setLoadState({
             userId: user.id,
-            error: "Unable to load your dashboard data. Confirm JSON Server is running.",
+            error: "Unable to load your dashboard data. Confirm the backend API is running.",
           });
         }
       });

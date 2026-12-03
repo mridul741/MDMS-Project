@@ -80,7 +80,7 @@ function MeterData() {
         if (active) {
           setLoadState({
             userId: user.id,
-            error: "Unable to load meter readings. Confirm JSON Server is running.",
+            error: "Unable to load meter readings. Confirm the backend API is running.",
           });
         }
       });

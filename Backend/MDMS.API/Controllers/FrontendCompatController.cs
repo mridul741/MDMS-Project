@@ -1,0 +1,393 @@
+using System.Security.Claims;
+using System.Text.Json;
+using MDMS.Domain.Entities;
+using MDMS.Domain.Enums;
+using MDMS.Infrastructure.Data;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+namespace MDMS.API.Controllers;
+
+/// <summary>
+/// Provides PostgreSQL-backed endpoints matching the React frontend's resource paths and
+/// _page/_per_page/_sort/_where pagination contract.
+/// </summary>
+[ApiController]
+[Route("api")]
+public sealed class FrontendCompatController : ControllerBase
+{
+    private readonly MdmsDbContext _db;
+
+    public FrontendCompatController(MdmsDbContext db)
+    {
+        _db = db;
+    }
+
+    internal static int? ParseZoneId(string? zoneIdParam)
+    {
+        if (string.IsNullOrWhiteSpace(zoneIdParam)) return null;
+        if (int.TryParse(zoneIdParam, out var id)) return id;
+        // Map legacy "Z001" / "ZN-001" -> numeric suffix
+        var digits = new string(zoneIdParam.Where(char.IsDigit).ToArray());
+        return int.TryParse(digits, out var parsed) ? parsed : null;
+    }
+
+    internal static object ToJsonPage<T>(List<T> allItems, int page, int perPage)
+    {
+        var total = allItems.Count;
+        var pages = Math.Max(1, (int)Math.Ceiling(total / (double)perPage));
+        var safePage = Math.Clamp(page, 1, pages);
+        var data = allItems.Skip((safePage - 1) * perPage).Take(perPage).ToList();
+
+        return new
+        {
+            first = total > 0 ? 1 : 0,
+            prev = safePage > 1 ? safePage - 1 : (int?)null,
+            next = safePage < pages ? safePage + 1 : (int?)null,
+            last = pages,
+            pages,
+            items = total,
+            data
+        };
+    }
+
+    internal static (string? search, Dictionary<string, string> filters) ParseWhere(string? whereJson)
+    {
+        string? search = null;
+        var filters = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (string.IsNullOrWhiteSpace(whereJson)) return (search, filters);
+
+        try
+        {
+            using var doc = JsonDocument.Parse(whereJson);
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object) return (search, filters);
+
+            foreach (var prop in root.EnumerateObject())
+            {
+                if (prop.Name == "or" && prop.Value.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var item in prop.Value.EnumerateArray())
+                    {
+                        foreach (var inner in item.EnumerateObject())
+                        {
+                            if (inner.Value.ValueKind == JsonValueKind.Object &&
+                                inner.Value.TryGetProperty("contains", out var containsVal))
+                            {
+                                search = containsVal.GetString();
+                                break;
+                            }
+                        }
+                        if (search is not null) break;
+                    }
+                }
+                else if (prop.Value.ValueKind == JsonValueKind.Object)
+                {
+                    foreach (var op in prop.Value.EnumerateObject())
+                    {
+                        var val = op.Value.ToString();
+                        if (!string.IsNullOrWhiteSpace(val))
+                        {
+                            filters[prop.Name] = val;
+                        }
+                    }
+                }
+            }
+        }
+        catch
+        {
+            // Ignore malformed _where JSON
+        }
+
+        return (search, filters);
+    }
+
+    [HttpGet("endUsers")]
+    public async Task<IActionResult> GetEndUsers(
+        [FromQuery] string? zoneId = null,
+        [FromQuery(Name = "_page")] int? page = null,
+        [FromQuery(Name = "_per_page")] int perPage = 10,
+        [FromQuery(Name = "_where")] string? where = null,
+        CancellationToken cancellationToken = default)
+    {
+        var (search, filters) = ParseWhere(where);
+        var resolvedZoneId = ParseZoneId(zoneId ?? filters.GetValueOrDefault("zoneId"));
+        if (User.IsInRole("zone") && int.TryParse(User.FindFirstValue("zoneId"), out var sessionZoneId))
+        {
+            resolvedZoneId = sessionZoneId;
+        }
+
+        var query = _db.Users.AsNoTracking().Where(u => u.Role == UserRole.Customer);
+        if (resolvedZoneId.HasValue)
+        {
+            query = query.Where(u => u.ZoneId == resolvedZoneId.Value);
+        }
+
+        if (filters.TryGetValue("status", out var statusFilter))
+        {
+            var target = statusFilter.Equals("Active", StringComparison.OrdinalIgnoreCase)
+                ? EntityStatus.Active
+                : EntityStatus.Deactivated;
+            query = query.Where(u => u.Status == target);
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim().ToLower();
+            query = query.Where(u =>
+                u.Name.ToLower().Contains(term) ||
+                u.Email.ToLower().Contains(term) ||
+                u.Id.ToString().Contains(term));
+        }
+
+        var items = await query
+            .OrderBy(u => u.Id)
+            .Select(u => new
+            {
+                id = u.Id.ToString(),
+                name = u.Name,
+                email = u.Email,
+                phone = u.Phone,
+                address = u.Address,
+                zoneId = u.ZoneId.HasValue ? u.ZoneId.Value.ToString() : "",
+                status = u.Status == EntityStatus.Active ? "Active" : "Inactive",
+                createdAt = u.CreatedAtUtc,
+                deactivatedAt = u.DeactivatedAtUtc
+            })
+            .ToListAsync(cancellationToken);
+
+        return page.HasValue ? Ok(ToJsonPage(items, page.Value, perPage)) : Ok(items);
+    }
+
+    [HttpGet("endUsers/{id:int}")]
+    public async Task<IActionResult> GetEndUserById(int id, CancellationToken cancellationToken)
+    {
+        var u = await _db.Users.AsNoTracking()
+            .Include(x => x.NotificationPreference)
+            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+        if (u is null) return NotFound();
+
+        return Ok(new
+        {
+            id = u.Id.ToString(),
+            name = u.Name,
+            email = u.Email,
+            phone = u.Phone,
+            address = u.Address,
+            zoneId = u.ZoneId?.ToString() ?? "",
+            status = u.Status == EntityStatus.Active ? "Active" : "Inactive",
+            createdAt = u.CreatedAtUtc,
+            deactivatedAt = u.DeactivatedAtUtc,
+            notificationPreferences = new
+            {
+                email = u.NotificationPreference?.EmailEnabled ?? true,
+                sms = u.NotificationPreference?.SmsEnabled ?? false,
+                billReminders = true,
+                consumptionAlerts = true
+            }
+        });
+    }
+
+    [HttpGet("zoneAdmins")]
+    public async Task<IActionResult> GetZoneAdmins(
+        [FromQuery(Name = "_page")] int? page = null,
+        [FromQuery(Name = "_per_page")] int perPage = 10,
+        [FromQuery(Name = "_where")] string? where = null,
+        CancellationToken cancellationToken = default)
+    {
+        var (search, filters) = ParseWhere(where);
+        var query = _db.Users.AsNoTracking().Where(u => u.Role == UserRole.ZoneAdmin);
+
+        if (filters.TryGetValue("status", out var statusFilter))
+        {
+            var target = statusFilter.Equals("Active", StringComparison.OrdinalIgnoreCase)
+                ? EntityStatus.Active
+                : EntityStatus.Deactivated;
+            query = query.Where(u => u.Status == target);
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim().ToLower();
+            query = query.Where(u =>
+                u.Name.ToLower().Contains(term) ||
+                u.Email.ToLower().Contains(term));
+        }
+
+        var items = await query
+            .OrderBy(u => u.Id)
+            .Select(u => new
+            {
+                id = u.Id.ToString(),
+                name = u.Name,
+                email = u.Email,
+                zoneId = u.ZoneId.HasValue ? u.ZoneId.Value.ToString() : "",
+                status = u.Status == EntityStatus.Active ? "Active" : "Inactive",
+                createdAt = u.CreatedAtUtc,
+                deactivatedAt = u.DeactivatedAtUtc
+            })
+            .ToListAsync(cancellationToken);
+
+        return page.HasValue ? Ok(ToJsonPage(items, page.Value, perPage)) : Ok(items);
+    }
+
+    [HttpGet("auditLogs")]
+    public async Task<IActionResult> GetAuditLogs(
+        [FromQuery(Name = "_page")] int? page = null,
+        [FromQuery(Name = "_per_page")] int perPage = 10,
+        [FromQuery(Name = "_where")] string? where = null,
+        CancellationToken cancellationToken = default)
+    {
+        var (search, filters) = ParseWhere(where);
+        var query = _db.AuditLogs.AsNoTracking().AsQueryable();
+
+        if (filters.TryGetValue("status", out var statusFilter) &&
+            Enum.TryParse<AuditStatus>(statusFilter, true, out var parsedStatus))
+        {
+            query = query.Where(a => a.Status == parsedStatus);
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim().ToLower();
+            query = query.Where(a =>
+                a.LogCode.ToLower().Contains(term) ||
+                a.UserName.ToLower().Contains(term) ||
+                a.Action.ToLower().Contains(term) ||
+                a.Resource.ToLower().Contains(term));
+        }
+
+        var items = await query
+            .OrderByDescending(a => a.Timestamp)
+            .Select(a => new
+            {
+                id = a.LogCode,
+                timestamp = a.Timestamp,
+                user = a.UserName,
+                action = a.Action,
+                resource = a.Resource,
+                status = a.Status == AuditStatus.Success ? "Success" : "Failed"
+            })
+            .ToListAsync(cancellationToken);
+
+        return page.HasValue ? Ok(ToJsonPage(items, page.Value, perPage)) : Ok(items);
+    }
+
+    [HttpGet("zoneConsumption")]
+    public async Task<IActionResult> GetZoneConsumption(
+        [FromQuery] string? zoneId = null,
+        CancellationToken cancellationToken = default)
+    {
+        var resolvedZoneId = ParseZoneId(zoneId);
+        if (User.IsInRole("zone") && int.TryParse(User.FindFirstValue("zoneId"), out var sessionZoneId))
+        {
+            resolvedZoneId = sessionZoneId;
+        }
+
+        var zonesQuery = _db.Zones.AsNoTracking().AsQueryable();
+        if (resolvedZoneId.HasValue)
+        {
+            zonesQuery = zonesQuery.Where(z => z.Id == resolvedZoneId.Value);
+        }
+
+        var zones = await zonesQuery.OrderBy(z => z.Id).ToListAsync(cancellationToken);
+        var readings = await _db.MeterReadings.AsNoTracking()
+            .Include(r => r.Meter)
+            .Where(r => !resolvedZoneId.HasValue || r.Meter.ZoneId == resolvedZoneId.Value)
+            .ToListAsync(cancellationToken);
+
+        var now = DateTime.UtcNow;
+        var result = zones.Select(z =>
+        {
+            var zr = readings.Where(r => r.Meter.ZoneId == z.Id).ToList();
+            return new
+            {
+                id = z.Id.ToString(),
+                zoneId = z.Id.ToString(),
+                zoneName = z.Name,
+                daily = Math.Round(zr.Where(r => r.ReadingTimestamp >= now.AddDays(-1)).Sum(r => r.ReadingValue), 2),
+                weekly = Math.Round(zr.Where(r => r.ReadingTimestamp >= now.AddDays(-7)).Sum(r => r.ReadingValue), 2),
+                monthly = Math.Round(zr.Where(r => r.ReadingTimestamp >= now.AddDays(-30)).Sum(r => r.ReadingValue), 2)
+            };
+        });
+
+        return Ok(result);
+    }
+
+    [HttpGet("billDays")]
+    public async Task<IActionResult> GetBillDays(
+        [FromQuery] string? customerId = null,
+        CancellationToken cancellationToken = default)
+    {
+        int.TryParse(customerId, out var cid);
+        var query = _db.BillDays.AsNoTracking().Include(d => d.Bill).AsQueryable();
+        if (cid > 0)
+        {
+            query = query.Where(d => d.Bill.CustomerId == cid);
+        }
+
+        var items = await query
+            .OrderBy(d => d.Date)
+            .Select(d => new
+            {
+                id = d.Id.ToString(),
+                customerId = d.Bill.CustomerId.ToString(),
+                meterId = d.Bill.MeterId.ToString(),
+                zoneId = d.Bill.Meter.ZoneId.ToString(),
+                date = d.Date.ToString("yyyy-MM-dd"),
+                units = d.ConsumptionKwh
+            })
+            .ToListAsync(cancellationToken);
+
+        return Ok(items);
+    }
+
+    [HttpGet("hourlyReadings")]
+    public async Task<IActionResult> GetHourlyReadings(
+        [FromQuery] string? customerId = null,
+        CancellationToken cancellationToken = default)
+    {
+        int.TryParse(customerId, out var cid);
+        var query = _db.MeterReadings.AsNoTracking().Include(r => r.Meter).AsQueryable();
+        if (cid > 0)
+        {
+            query = query.Where(r => r.Meter.OwnerId == cid);
+        }
+
+        var items = await query
+            .OrderBy(r => r.ReadingTimestamp)
+            .Take(2000)
+            .Select(r => new
+            {
+                id = r.Id.ToString(),
+                customerId = r.Meter.OwnerId.ToString(),
+                meterId = r.MeterId.ToString(),
+                zoneId = r.Meter.ZoneId.ToString(),
+                timestamp = r.ReadingTimestamp.ToString("O"),
+                units = r.ReadingValue
+            })
+            .ToListAsync(cancellationToken);
+
+        return Ok(items);
+    }
+
+    [HttpGet("enterpriseSettings")]
+    public async Task<IActionResult> GetEnterpriseSettingsCompat(CancellationToken cancellationToken)
+    {
+        var s = await _db.EnterpriseSettings.AsNoTracking().FirstOrDefaultAsync(cancellationToken);
+        if (s is null) return NotFound();
+
+        return Ok(new
+        {
+            id = s.Id.ToString(),
+            dataRetentionDays = s.DataRetentionDays,
+            autoLogoutMinutes = s.AutoLogoutMinutes,
+            auditLogRetentionDays = s.AuditLogRetentionDays,
+            timeZone = s.TimeZone,
+            defaultLanguage = s.DefaultLanguage,
+            currency = s.Currency,
+            defaultEmailNotifications = s.DefaultEmailNotifications,
+            defaultSmsNotifications = s.DefaultSmsNotifications
+        });
+    }
+}

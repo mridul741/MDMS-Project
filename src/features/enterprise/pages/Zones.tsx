@@ -25,7 +25,7 @@ function Zones() {
     result,
     loading,
     error,
-  } = useEnterprisePage(getZonesPage, query, "Unable to load zones. Check whether JSON Server is running.");
+  } = useEnterprisePage(getZonesPage, query, "Unable to load zones. Confirm the backend API is running.");
 
   // Add Zone form states
   const [showAddForm, setShowAddForm] = useState(false);

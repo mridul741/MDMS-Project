@@ -28,7 +28,7 @@ export default function Alerts() {
       })
       .catch((cause: unknown) => {
         console.error(cause);
-        if (active) setLoadState({ key: queryKey, error: "Unable to load alerts. Confirm JSON Server is running." });
+        if (active) setLoadState({ key: queryKey, error: "Unable to load alerts. Confirm the backend API is running." });
       })
     return () => { active = false; };
   }, [page, queryKey, severity, status]);
@@ -43,7 +43,7 @@ export default function Alerts() {
 
   return (
     <>
-      <PageHeader title="Alerts & Notifications" subtitle="Review abnormal meter activity and consumption alerts in Mangalore Zone." />
+      <PageHeader title="Alerts & Notifications" subtitle="Review abnormal meter activity and consumption alerts in your assigned zone." />
       {error && <p className="zone-error" role="alert">{error}</p>}
       <div className="zone-alert-summary">
         <article><i className="zone-stat-icon red"><Bell size={19} /></i><span><strong>{stats?.criticalAlerts ?? "—"}</strong><small>Critical alerts</small></span></article>
@@ -53,7 +53,7 @@ export default function Alerts() {
       </div>
       <section className="zone-panel">
         <div className="zone-table-toolbar">
-          <div><h2>Zone alerts <span className="zone-count-badge">{result?.items ?? "—"}</span></h2><p>Recent meter events in Mangalore Zone</p></div>
+          <div><h2>Zone alerts <span className="zone-count-badge">{result?.items ?? "—"}</span></h2><p>Recent meter events in your assigned zone</p></div>
           <div className="zone-table-filters">
             <select className="zone-select" aria-label="Filter alert severity" value={severity} onChange={(event) => { setSeverity(event.target.value); setPage(1); }}><option value="All">All severities</option><option>Critical</option><option>Warning</option><option>Low</option></select>
             <select className="zone-select" aria-label="Filter alert status" value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}><option value="All">All statuses</option><option>Pending</option><option>Resolved</option></select>
@@ -77,7 +77,7 @@ export default function Alerts() {
           ]}
         />
       </section>
-      <Modal title="Alert details" description="Meter event details for Mangalore Zone." open={selected !== null} onClose={() => setSelected(null)}>
+      <Modal title="Alert details" description="Meter event details for your assigned zone." open={selected !== null} onClose={() => setSelected(null)}>
         {selected && (
           <>
             <dl className="zone-detail-grid zone-customer-details">

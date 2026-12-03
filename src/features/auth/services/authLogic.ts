@@ -111,6 +111,9 @@ export function getStoredUser(): AuthUser | null {
       ...(typeof candidate.zoneId === "string"
         ? { zoneId: candidate.zoneId }
         : {}),
+      ...(typeof candidate.zoneName === "string"
+        ? { zoneName: candidate.zoneName }
+        : {}),
       status: candidate.status,
     };
   } catch {

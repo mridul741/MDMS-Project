@@ -25,7 +25,6 @@ export async function getNotificationsForUser(
   const response = await API.get<AppNotification[]>("/notifications", {
     params: {
       userId: user.id,
-      _sort: "-createdAt",
     },
   });
   return response.data;
@@ -35,14 +34,13 @@ export async function markNotificationAsRead(
   notificationId: string,
 ): Promise<AppNotification> {
   const response = await API.patch<AppNotification>(
-    `/notifications/${encodeURIComponent(notificationId)}`,
-    { read: true },
+    `/notifications/${encodeURIComponent(notificationId)}/read`,
   );
   return response.data;
 }
 
 export async function markAllNotificationsAsRead(
-  notificationIds: string[],
+  _notificationIds: string[],
 ): Promise<void> {
-  await Promise.all(notificationIds.map((id) => markNotificationAsRead(id)));
+  await API.post("/notifications/read-all");
 }

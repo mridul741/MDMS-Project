@@ -33,7 +33,7 @@ export default function Dashboard() {
       })
       .catch((cause: unknown) => {
         console.error(cause);
-        if (active) setLoadState({ range, error: "Unable to load zone dashboard data. Confirm JSON Server is running." });
+        if (active) setLoadState({ range, error: "Unable to load zone dashboard data. Confirm the backend API is running." });
       });
     return () => { active = false; };
   }, [range]);
@@ -51,7 +51,7 @@ export default function Dashboard() {
       <PageHeader
         title="Zone Dashboard"
         subtitle="Monitor meter performance, customer activity and electricity consumption."
-        actions={<><span className="zone-chip"><MapPin size={14} /> Mangalore Zone</span><span className="zone-date-chip">{displayDate}</span></>}
+        actions={<><span className="zone-chip"><MapPin size={14} /> your assigned zone</span><span className="zone-date-chip">{displayDate}</span></>}
       />
       {error && <p className="zone-error" role="alert">{error}</p>}
       <div className="zone-overview-label"><i /> Zone overview <span>Last updated: Today, 10:30 AM</span></div>
@@ -76,7 +76,7 @@ export default function Dashboard() {
         {loading ? (
           <section className="zone-panel zone-chart-panel">
             <header className="zone-panel-heading">
-              <div><h2>Zone consumption</h2><p>Electricity usage across Mangalore Zone</p></div>
+              <div><h2>Zone consumption</h2><p>Electricity usage across your assigned zone</p></div>
               <div className="zone-segmented" aria-label="Consumption range">
                 {(["Week", "Month"] as const).map((value) => <button key={value} type="button" className={range === value ? "active" : ""} onClick={() => changeRange(value)}>{value}</button>)}
               </div>
@@ -86,7 +86,7 @@ export default function Dashboard() {
         ) : (
           <UsageChart
             title="Zone consumption"
-            subtitle="Electricity usage across Mangalore Zone"
+            subtitle="Electricity usage across your assigned zone"
             data={chart.map((point) => ({ label: point.label, value: point.usage, previous: point.previous }))}
             actions={<div className="zone-segmented" aria-label="Consumption range">{(["Week", "Month"] as const).map((value) => <button key={value} type="button" className={range === value ? "active" : ""} onClick={() => changeRange(value)}>{value}</button>)}</div>}
           />
@@ -101,7 +101,7 @@ export default function Dashboard() {
               <circle cx="160" cy="58" r="11" className="zone-map-pin" /><path d="M160 53v10m-5-5h10" className="zone-map-pin-cross" />
               <text x="177" y="62">Mangalore</text>
             </svg>
-            <span><i /> Mangalore Zone</span>
+            <span><i /> your assigned zone</span>
           </div>
           <div className="zone-summary-list">
             <div><span>Total customers</span><strong>{stats?.customerCount ?? "—"}</strong></div>

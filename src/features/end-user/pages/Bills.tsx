@@ -47,7 +47,7 @@ function Bills() {
         if (active) {
           setLoadState({
             key: queryKey,
-            error: "Unable to load your bills. Confirm JSON Server is running.",
+            error: "Unable to load your bills. Confirm the backend API is running.",
           });
         }
       });
