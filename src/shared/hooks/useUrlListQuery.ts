@@ -7,6 +7,7 @@ export interface UseUrlListQueryOptions {
   defaultOrder?: SortOrder;
   defaultPerPage?: number;
   filterKeys?: readonly string[];
+  filterOperators?: Record<string, "contains" | "startsWith">;
 }
 
 export function useUrlListQuery({
@@ -14,6 +15,7 @@ export function useUrlListQuery({
   defaultOrder = "asc",
   defaultPerPage = 10,
   filterKeys = [],
+  filterOperators,
 }: UseUrlListQueryOptions) {
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -36,10 +38,11 @@ export function useUrlListQuery({
       perPage: defaultPerPage,
       search,
       filters,
+      ...(filterOperators ? { filterOperators } : {}),
       sort,
       order,
     };
-  }, [defaultOrder, defaultPerPage, defaultSort, filterKeys, searchParams]);
+  }, [defaultOrder, defaultPerPage, defaultSort, filterKeys, filterOperators, searchParams]);
 
   const updateQuery = useCallback(
     (updater: Partial<ListQuery> | ((current: ListQuery) => ListQuery)) => {

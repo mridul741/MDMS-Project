@@ -2,23 +2,23 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ErrorState, LoadingState, PaginationControls } from "../../../shared/components/SharedComponents";
+import { useUrlListQuery } from "../../../shared/hooks/useUrlListQuery";
 import { useEnterprisePage } from "../hooks/useEnterprisePage";
 import { getZonesPage } from "../services/zoneService";
-import type { EnterpriseListQuery } from "../services/listQuery";
 import type {
   Zone,
   ZoneStatus,
   CreateZoneInput,
 } from "../types/zone";
 
+const ZONE_FILTER_KEYS = ["status"] as const;
+
 function Zones() {
-  const [query, setQuery] = useState<EnterpriseListQuery>({
-    page: 1,
-    perPage: 10,
-    search: "",
-    filters: { status: "All" },
-    sort: "name",
-    order: "asc",
+  const { query, updateQuery: setQuery } = useUrlListQuery({
+    defaultSort: "name",
+    defaultOrder: "asc",
+    defaultPerPage: 10,
+    filterKeys: ZONE_FILTER_KEYS,
   });
   const {
     items: zones,

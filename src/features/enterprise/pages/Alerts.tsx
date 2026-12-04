@@ -4,22 +4,22 @@ import {
   LoadingState,
   PaginationControls,
 } from "../../../shared/components/SharedComponents";
+import { useUrlListQuery } from "../../../shared/hooks/useUrlListQuery";
 import { useEnterprisePage } from "../hooks/useEnterprisePage";
 import { getAlertCounts, getAlertsPage } from "../services/alertService";
-import type { EnterpriseListQuery } from "../services/listQuery";
 import { getZones } from "../services/zoneService";
 import type { Alert } from "../types/alert";
 import type { Zone } from "../types/zone";
 
+const ALERT_FILTER_KEYS = ["severity", "status", "zoneId"] as const;
+
 function Alerts() {
   const [zones, setZones] = useState<Zone[]>([]);
-  const [query, setQuery] = useState<EnterpriseListQuery>({
-    page: 1,
-    perPage: 10,
-    search: "",
-    filters: { severity: "All", status: "All", zoneId: "All" },
-    sort: "timestamp",
-    order: "desc",
+  const { query, updateQuery: setQuery } = useUrlListQuery({
+    defaultSort: "timestamp",
+    defaultOrder: "desc",
+    defaultPerPage: 10,
+    filterKeys: ALERT_FILTER_KEYS,
   });
   const [counts, setCounts] = useState<{
     total: number;

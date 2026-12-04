@@ -4,24 +4,24 @@ import {
   LoadingState,
   PaginationControls,
 } from "../../../shared/components/SharedComponents";
+import { useUrlListQuery } from "../../../shared/hooks/useUrlListQuery";
 import { useEnterprisePage } from "../hooks/useEnterprisePage";
 import {
   getMeterCounts,
   getMetersPage,
 } from "../services/meterService";
-import type { EnterpriseListQuery } from "../services/listQuery";
 import { getZones } from "../services/zoneService";
 import type { Zone } from "../types/zone";
 
+const METER_FILTER_KEYS = ["zoneId", "status"] as const;
+
 function Meters() {
   const [zones, setZones] = useState<Zone[]>([]);
-  const [query, setQuery] = useState<EnterpriseListQuery>({
-    page: 1,
-    perPage: 10,
-    search: "",
-    filters: { zoneId: "All", status: "All" },
-    sort: "id",
-    order: "asc",
+  const { query, updateQuery: setQuery } = useUrlListQuery({
+    defaultSort: "id",
+    defaultOrder: "asc",
+    defaultPerPage: 10,
+    filterKeys: METER_FILTER_KEYS,
   });
   const [summary, setSummary] = useState<{
     total: number;

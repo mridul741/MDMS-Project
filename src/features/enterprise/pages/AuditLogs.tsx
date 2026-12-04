@@ -4,20 +4,24 @@ import {
   LoadingState,
   PaginationControls,
 } from "../../../shared/components/SharedComponents";
+import { useUrlListQuery } from "../../../shared/hooks/useUrlListQuery";
 import { useEnterprisePage } from "../hooks/useEnterprisePage";
 import { getAuditLogCounts, getAuditLogsPage } from "../services/auditLogService";
-import type { EnterpriseListQuery } from "../services/listQuery";
 import type { AuditLog } from "../types/auditLog";
 
+const AUDIT_FILTER_KEYS = ["user", "status", "timestamp"] as const;
+const AUDIT_FILTER_OPERATORS = {
+  user: "contains",
+  timestamp: "startsWith",
+} as const;
+
 function AuditLogs() {
-  const [query, setQuery] = useState<EnterpriseListQuery>({
-    page: 1,
-    perPage: 10,
-    search: "",
-    filters: { user: "", status: "All", timestamp: "" },
-    filterOperators: { user: "contains", timestamp: "startsWith" },
-    sort: "timestamp",
-    order: "desc",
+  const { query, updateQuery: setQuery } = useUrlListQuery({
+    defaultSort: "timestamp",
+    defaultOrder: "desc",
+    defaultPerPage: 10,
+    filterKeys: AUDIT_FILTER_KEYS,
+    filterOperators: AUDIT_FILTER_OPERATORS,
   });
   const [counts, setCounts] = useState<{
     total: number;
