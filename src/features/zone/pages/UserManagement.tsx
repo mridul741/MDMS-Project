@@ -1,13 +1,22 @@
 import { useEffect, useState } from "react";
 import { Eye, UserRound } from "lucide-react";
+import { useUrlListQuery } from "../../../shared/hooks/useUrlListQuery";
 import { DataTable, Modal, PageHeader, SearchField, StatusBadge } from "../components/ZoneShared";
 import { getUser, getUserMeters, getUsers } from "../services/zoneService";
 import type { PaginatedResponse, ZoneMeter, ZoneUser } from "../types/zone";
 
+const USER_FILTER_KEYS = ["status"] as const;
+
 export default function UserManagement() {
-  const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("All");
-  const [page, setPage] = useState(1);
+  const { query, setPage, setSearch, setFilter } = useUrlListQuery({
+    defaultSort: "id",
+    defaultOrder: "asc",
+    defaultPerPage: 10,
+    filterKeys: USER_FILTER_KEYS,
+  });
+  const search = query.search ?? "";
+  const status = query.filters?.status ?? "All";
+  const page = query.page;
   const [rows, setRows] = useState<ZoneUser[]>([]);
   const [result, setResult] = useState<PaginatedResponse<ZoneUser> | null>(null);
   const queryKey = JSON.stringify([page, search, status]);
@@ -59,8 +68,8 @@ export default function UserManagement() {
         <div className="zone-table-toolbar">
           <div><h2>Customers <span className="zone-count-badge">{result?.items ?? "—"} total</span></h2><p><UserRound size={13} /> your assigned zone</p></div>
           <div className="zone-table-filters">
-            <SearchField value={search} onChange={(value) => { setSearch(value); setPage(1); }} placeholder="Search name, ID, email..." />
-            <select className="zone-select" aria-label="Filter customer status" value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}>
+            <SearchField value={search} onChange={setSearch} placeholder="Search name, ID, email..." />
+            <select className="zone-select" aria-label="Filter customer status" value={status} onChange={(event) => setFilter("status", event.target.value)}>
               <option value="All">All statuses</option><option>Active</option><option>Deactivated</option>
             </select>
           </div>

@@ -1,13 +1,22 @@
 import { useEffect, useState } from "react";
 import { Bell, CheckCircle2 } from "lucide-react";
+import { useUrlListQuery } from "../../../shared/hooks/useUrlListQuery";
 import { DataTable, Modal, PageHeader, StatusBadge } from "../components/ZoneShared";
 import { getAlerts, getZoneStats } from "../services/zoneService";
 import type { PaginatedResponse, ZoneAlert, ZoneStats } from "../types/zone";
 
+const ALERT_FILTER_KEYS = ["severity", "status"] as const;
+
 export default function Alerts() {
-  const [severity, setSeverity] = useState("All");
-  const [status, setStatus] = useState("All");
-  const [page, setPage] = useState(1);
+  const { query, setPage, setFilter } = useUrlListQuery({
+    defaultSort: "timestamp",
+    defaultOrder: "desc",
+    defaultPerPage: 10,
+    filterKeys: ALERT_FILTER_KEYS,
+  });
+  const severity = query.filters?.severity ?? "All";
+  const status = query.filters?.status ?? "All";
+  const page = query.page;
   const [alerts, setAlerts] = useState<ZoneAlert[]>([]);
   const [result, setResult] = useState<PaginatedResponse<ZoneAlert> | null>(null);
   const [stats, setStats] = useState<ZoneStats | null>(null);
@@ -55,8 +64,8 @@ export default function Alerts() {
         <div className="zone-table-toolbar">
           <div><h2>Zone alerts <span className="zone-count-badge">{result?.items ?? "—"}</span></h2><p>Recent meter events in your assigned zone</p></div>
           <div className="zone-table-filters">
-            <select className="zone-select" aria-label="Filter alert severity" value={severity} onChange={(event) => { setSeverity(event.target.value); setPage(1); }}><option value="All">All severities</option><option>Critical</option><option>Warning</option><option>Low</option></select>
-            <select className="zone-select" aria-label="Filter alert status" value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}><option value="All">All statuses</option><option>Pending</option><option>Resolved</option></select>
+            <select className="zone-select" aria-label="Filter alert severity" value={severity} onChange={(event) => setFilter("severity", event.target.value)}><option value="All">All severities</option><option>Critical</option><option>Warning</option><option>Low</option></select>
+            <select className="zone-select" aria-label="Filter alert status" value={status} onChange={(event) => setFilter("status", event.target.value)}><option value="All">All statuses</option><option>Pending</option><option>Resolved</option></select>
           </div>
         </div>
         <DataTable

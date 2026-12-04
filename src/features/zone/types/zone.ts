@@ -111,4 +111,6 @@ export interface ListQuery {
   search?: string;
   status?: string;
   severity?: string;
+  sort?: string;
+  order?: "asc" | "desc";
 }
