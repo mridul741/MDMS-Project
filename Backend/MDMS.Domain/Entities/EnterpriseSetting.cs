@@ -11,4 +11,5 @@ public sealed class EnterpriseSetting
     public string Currency { get; set; } = "INR";
     public bool DefaultEmailNotifications { get; set; } = true;
     public bool DefaultSmsNotifications { get; set; } = true;
+    public uint Version { get; set; }
 }

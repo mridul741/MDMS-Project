@@ -213,7 +213,7 @@ export default function Login() {
                 className="mdms-auth-demo-pill"
                 onClick={() => {
                   setEmail("customer01@mdms.local");
-                  setPassword("Password@123");
+                  setPassword("Mdms@1234");
                   setError("");
                 }}
               >
@@ -224,7 +224,7 @@ export default function Login() {
                 className="mdms-auth-demo-pill"
                 onClick={() => {
                   setEmail("zone.north@mdms.local");
-                  setPassword("Password@123");
+                  setPassword("Mdms@1234");
                   setError("");
                 }}
               >
@@ -235,7 +235,7 @@ export default function Login() {
                 className="mdms-auth-demo-pill"
                 onClick={() => {
                   setEmail("enterprise.admin@mdms.local");
-                  setPassword("Password@123");
+                  setPassword("Mdms@1234");
                   setError("");
                 }}
               >

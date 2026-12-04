@@ -86,10 +86,52 @@ export const getCustomerHourlyReadings = (customerId: string) =>
     params: { customerId, _sort: "timestamp" },
   });
 
-export const getUserNotifications = (userId: string) =>
-  API.get<UserNotificationRecord[]>("/notifications", {
+export const getUserNotifications = async (userId: string) => {
+  const response = await API.get<
+    | UserNotificationRecord[]
+    | {
+        items?: Array<{
+          id: number | string;
+          category?: string;
+          type?: string;
+          title: string;
+          message: string;
+          isRead?: boolean;
+          read?: boolean;
+          timestamp?: string;
+          createdAt?: string;
+        }>;
+      }
+  >("/notifications", {
     params: { userId },
   });
+
+  const rawItems = Array.isArray(response.data)
+    ? response.data
+    : response.data?.items ?? [];
+
+  const normalized: UserNotificationRecord[] = rawItems.map((item) => ({
+    id: String(item.id),
+    userId,
+    zoneId: "",
+    title: item.title,
+    message: item.message,
+    type:
+      ("type" in item ? item.type : undefined) ??
+      ("category" in item ? item.category : undefined) ??
+      "System",
+    read:
+      ("read" in item ? item.read : undefined) ??
+      ("isRead" in item ? item.isRead : undefined) ??
+      false,
+    createdAt:
+      ("createdAt" in item ? item.createdAt : undefined) ??
+      ("timestamp" in item ? item.timestamp : undefined) ??
+      new Date().toISOString(),
+  }));
+
+  return { ...response, data: normalized };
+};
 
 export const markNotificationRead = (notificationId: string) =>
   API.patch<UserNotificationRecord>(

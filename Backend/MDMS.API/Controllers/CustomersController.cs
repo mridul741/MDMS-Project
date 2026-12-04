@@ -1,31 +1,32 @@
-using System.Security.Claims;
+using MDMS.Application.DTOs.Crud;
+using MDMS.Application.DTOs.Operations;
 using MDMS.Application.Interfaces;
-using MDMS.Application.Security;
-using MDMS.Domain.Entities;
-using MDMS.Domain.Enums;
-using MDMS.Infrastructure.Data;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 namespace MDMS.API.Controllers;
 
+[Authorize(Policy = "ZoneAdminOrEnterprise")]
 [ApiController]
 [Route("api/[controller]")]
 public sealed class CustomersController : ControllerBase
 {
     private readonly IZoneAdminReadService _zoneAdminReadService;
-    private readonly MdmsDbContext _db;
+    private readonly ICrudWriteService _crudWriteService;
+    private readonly IOperationsService _operationsService;
+    private readonly ICurrentUserService _currentUser;
 
-    public CustomersController(IZoneAdminReadService zoneAdminReadService, MdmsDbContext db)
+    public CustomersController(
+        IZoneAdminReadService zoneAdminReadService,
+        ICrudWriteService crudWriteService,
+        IOperationsService operationsService,
+        ICurrentUserService currentUser)
     {
         _zoneAdminReadService = zoneAdminReadService;
-        _db = db;
+        _crudWriteService = crudWriteService;
+        _operationsService = operationsService;
+        _currentUser = currentUser;
     }
-
-    public sealed record CreateCustomerRequest(string Name, string Email, string? Phone, string? Address);
-    public sealed record UpdateCustomerRequest(string Name, string Email, string? Phone, string? Address);
-    public sealed record UpdateCustomerStatusRequest(string Status);
 
     [HttpGet]
     public async Task<IActionResult> GetCustomers(
@@ -33,174 +34,95 @@ public sealed class CustomersController : ControllerBase
         [FromQuery] string? search = null,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 10,
+        [FromQuery] string? status = null,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] string? sortDir = null,
         CancellationToken cancellationToken = default)
     {
-        if (User.IsInRole("zone") && int.TryParse(User.FindFirstValue("zoneId"), out var sessionZoneId))
+        var user = await RequireActiveUserAsync(cancellationToken);
+        var effectiveZoneId = zoneId;
+        if (user.Role == "ZoneAdmin")
         {
-            zoneId = sessionZoneId;
+            if (zoneId.HasValue && zoneId.Value != user.ZoneId)
+            {
+                throw new UnauthorizedAccessException("Zone Admin cannot access customers in another zone.");
+            }
+            effectiveZoneId = user.ZoneId ?? throw new UnauthorizedAccessException("Zone Admin has no assigned zone.");
         }
 
-        var result = await _zoneAdminReadService.GetCustomersAsync(zoneId, search, page, pageSize, cancellationToken);
+        var result = await _zoneAdminReadService.GetCustomersAsync(
+            effectiveZoneId, search, page, pageSize, status, sortBy, sortDir, cancellationToken);
         return Ok(result);
     }
 
     [HttpGet("{id:int}")]
     public async Task<IActionResult> GetCustomerById(int id, CancellationToken cancellationToken)
     {
+        var user = await RequireActiveUserAsync(cancellationToken);
         var result = await _zoneAdminReadService.GetCustomerByIdAsync(id, cancellationToken);
-        return result is null
-            ? NotFound(new { status = 404, title = "Not Found", detail = $"Customer {id} was not found." })
-            : Ok(result);
+        if (result is null)
+        {
+            return NotFound(new { status = 404, title = "Not Found", detail = $"Customer {id} was not found." });
+        }
+
+        if (user.Role == "ZoneAdmin" && result.ZoneId != user.ZoneId)
+        {
+            throw new UnauthorizedAccessException("Zone Admin cannot access a customer in another zone.");
+        }
+
+        return Ok(result);
     }
 
-    // Phase 2 Rule: Only Zone Admin can add customers; Enterprise Admin does NOT add customers.
-    [Authorize(Roles = "zone")]
     [HttpPost]
-    public async Task<IActionResult> CreateCustomer([FromBody] CreateCustomerRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> CreateCustomer(
+        [FromBody] CreateCustomerRequestDto request,
+        CancellationToken cancellationToken)
     {
-        if (!int.TryParse(User.FindFirstValue("zoneId"), out var zoneId))
-        {
-            return Forbid();
-        }
-
-        var email = request.Email.Trim().ToLowerInvariant();
-        if (await _db.Users.AnyAsync(u => u.Email.ToLower() == email, cancellationToken))
-        {
-            return Conflict(new { message = $"A user with email '{request.Email}' already exists." });
-        }
-
-        var tempPassword = $"Mdms@{Random.Shared.Next(1000, 9999)}";
-        var customer = new User
-        {
-            Name = request.Name.Trim(),
-            Email = request.Email.Trim(),
-            Phone = request.Phone?.Trim() ?? "+91-98000-00000",
-            Address = request.Address?.Trim() ?? string.Empty,
-            PasswordHash = PasswordHashing.Hash(tempPassword),
-            Role = UserRole.Customer,
-            ZoneId = zoneId,
-            Status = EntityStatus.Active,
-            CreatedAtUtc = DateTime.UtcNow
-        };
-        _db.Users.Add(customer);
-        await _db.SaveChangesAsync(cancellationToken);
-
-        _db.UserNotificationPreferences.Add(new UserNotificationPreference
-        {
-            UserId = customer.Id,
-            EmailEnabled = true,
-            SmsEnabled = false
-        });
-
-        _db.MailMessages.Add(new MailMessage
-        {
-            To = customer.Email,
-            Subject = "Your MDMS Customer Account Credentials",
-            Body = $"Hello {customer.Name},\n\nYour MDMS customer account has been created.\nLogin Email: {customer.Email}\nTemporary Password: {tempPassword}\n\nPlease sign in and change your password from your profile.",
-            Link = "/login",
-            Type = "credentials",
-            CreatedAtUtc = DateTime.UtcNow
-        });
-
-        AddAuditLog("Create Customer", $"Customer:{customer.Email}", AuditStatus.Success);
-        await _db.SaveChangesAsync(cancellationToken);
-
-        return CreatedAtAction(nameof(GetCustomerById), new { id = customer.Id }, new
-        {
-            id = customer.Id,
-            name = customer.Name,
-            email = customer.Email,
-            zoneId = customer.ZoneId,
-            status = "Active"
-        });
+        var actor = await RequireActiveUserAsync(cancellationToken);
+        var created = await _crudWriteService.CreateCustomerAsync(request, actor, cancellationToken);
+        return CreatedAtAction(nameof(GetCustomerById), new { id = created.Id }, created);
     }
 
-    [Authorize(Roles = "zone")]
     [HttpPut("{id:int}")]
-    public async Task<IActionResult> UpdateCustomer(int id, [FromBody] UpdateCustomerRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> UpdateCustomer(
+        int id,
+        [FromBody] UpdateCustomerRequestDto request,
+        CancellationToken cancellationToken)
     {
-        if (!int.TryParse(User.FindFirstValue("zoneId"), out var sessionZoneId))
-        {
-            return Forbid();
-        }
-
-        var customer = await _db.Users.FirstOrDefaultAsync(
-            u => u.Id == id && u.Role == UserRole.Customer && u.ZoneId == sessionZoneId,
-            cancellationToken);
-
-        if (customer is null)
-        {
-            return NotFound(new { message = $"Customer {id} was not found in your zone." });
-        }
-
-        var normalizedEmail = request.Email.Trim().ToLowerInvariant();
-        if (await _db.Users.AnyAsync(u => u.Id != id && u.Email.ToLower() == normalizedEmail, cancellationToken))
-        {
-            return Conflict(new { message = $"A user with email '{request.Email}' already exists." });
-        }
-
-        customer.Name = request.Name.Trim();
-        customer.Email = request.Email.Trim();
-        if (request.Phone is not null) customer.Phone = request.Phone.Trim();
-        if (request.Address is not null) customer.Address = request.Address.Trim();
-
-        AddAuditLog("Edit Customer", $"Customer:{customer.Email}", AuditStatus.Success);
-        await _db.SaveChangesAsync(cancellationToken);
-
-        return Ok(new { message = "Customer updated successfully." });
+        var actor = await RequireActiveUserAsync(cancellationToken);
+        var updated = await _crudWriteService.UpdateCustomerAsync(id, request, actor, cancellationToken);
+        return Ok(updated);
     }
 
-    [Authorize(Roles = "zone")]
     [HttpPatch("{id:int}/status")]
-    public async Task<IActionResult> UpdateCustomerStatus(int id, [FromBody] UpdateCustomerStatusRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> UpdateCustomerStatus(
+        int id,
+        [FromBody] UpdateStatusRequestDto request,
+        CancellationToken cancellationToken)
     {
-        if (!int.TryParse(User.FindFirstValue("zoneId"), out var sessionZoneId))
-        {
-            return Forbid();
-        }
-
-        var customer = await _db.Users.FirstOrDefaultAsync(
-            u => u.Id == id && u.Role == UserRole.Customer && u.ZoneId == sessionZoneId,
-            cancellationToken);
-
-        if (customer is null)
-        {
-            return NotFound(new { message = $"Customer {id} was not found in your zone." });
-        }
-
-        var nextStatus = request.Status.Equals("Active", StringComparison.OrdinalIgnoreCase)
-            ? EntityStatus.Active
-            : EntityStatus.Deactivated;
-
-        customer.Status = nextStatus;
-        customer.DeactivatedAtUtc = nextStatus == EntityStatus.Deactivated ? DateTime.UtcNow : null;
-
-        AddAuditLog(
-            nextStatus == EntityStatus.Active ? "Activate Customer" : "Deactivate Customer",
-            $"Customer:{customer.Email}",
-            AuditStatus.Success);
-        await _db.SaveChangesAsync(cancellationToken);
-
-        return Ok(new
-        {
-            id = customer.Id,
-            status = nextStatus == EntityStatus.Active ? "Active" : "Inactive"
-        });
+        var actor = await RequireActiveUserAsync(cancellationToken);
+        var result = await _crudWriteService.UpdateCustomerStatusAsync(id, request, actor, cancellationToken);
+        return Ok(result);
     }
 
-    private void AddAuditLog(string action, string resource, AuditStatus status)
+    [HttpPost("bulk-deactivate")]
+    public async Task<IActionResult> BulkDeactivateCustomers(
+        [FromBody] BulkDeactivateRequestDto request,
+        CancellationToken cancellationToken)
     {
-        int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var actorId);
-        var actorName = User.FindFirstValue(ClaimTypes.Name) ?? "Zone Admin";
-        _db.AuditLogs.Add(new AuditLog
+        var actor = await RequireActiveUserAsync(cancellationToken);
+        var result = await _operationsService.BulkDeactivateCustomersAsync(request, actor, cancellationToken);
+        return Ok(result);
+    }
+
+    private async Task<CurrentUserContext> RequireActiveUserAsync(CancellationToken ct)
+    {
+        var user = await _currentUser.GetCurrentUserAsync(ct)
+            ?? throw new UnauthorizedAccessException("User account is not available.");
+        if (!user.IsActive)
         {
-            LogCode = $"AUD-{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}",
-            Timestamp = DateTime.UtcNow,
-            UserId = actorId > 0 ? actorId : null,
-            UserName = actorName,
-            Action = action,
-            Resource = resource,
-            Status = status
-        });
+            throw new UnauthorizedAccessException("This account is deactivated.");
+        }
+        return user;
     }
 }

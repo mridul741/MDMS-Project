@@ -13,6 +13,7 @@ public sealed class Meter
     public decimal LastReading { get; set; }
     public DateTime InstalledDate { get; set; }
     public string TariffCategory { get; set; } = string.Empty;
+    public uint Version { get; set; }
 
     public User Owner { get; set; } = null!;
     public Zone Zone { get; set; } = null!;

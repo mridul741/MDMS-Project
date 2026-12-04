@@ -1,35 +1,22 @@
-using MDMS.Application.Security;
 using MDMS.Domain.Entities;
 using MDMS.Domain.Enums;
+using MDMS.Infrastructure.Identity;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace MDMS.Infrastructure.Data;
 
 /// <summary>
-/// Idempotent development data seeder for MDMS Phase 2.
-/// Safe to execute repeatedly without duplicating records.
+/// Idempotent development data seeder for MDMS Phase 1 &amp; Phase 2 Identity.
+/// Safe to execute repeatedly without duplicating or destroying existing records.
 /// </summary>
 public static class DbSeeder
 {
     public static async Task SeedAsync(MdmsDbContext db, CancellationToken cancellationToken = default)
     {
-        var defaultPasswordHash = PasswordHashing.Hash("Password@123");
-
         if (await db.Zones.AnyAsync(cancellationToken))
         {
-            // Backfill Phase 2 password hashes if upgrading from Phase 1 DB
-            var usersWithoutPassword = await db.Users
-                .Where(u => string.IsNullOrEmpty(u.PasswordHash))
-                .ToListAsync(cancellationToken);
-
-            if (usersWithoutPassword.Count > 0)
-            {
-                foreach (var u in usersWithoutPassword)
-                {
-                    u.PasswordHash = defaultPasswordHash;
-                }
-                await db.SaveChangesAsync(cancellationToken);
-            }
+            await BackfillZoneCoordinatesAsync(db, cancellationToken);
             return;
         }
 
@@ -42,8 +29,6 @@ public static class DbSeeder
             Name = "Aarav Mehta",
             Email = "enterprise.admin@mdms.local",
             Phone = "+91-98100-10000",
-            Address = "Headquarters, Mangalore",
-            PasswordHash = defaultPasswordHash,
             Role = UserRole.EnterpriseAdmin,
             ZoneId = null,
             Status = EntityStatus.Active,
@@ -58,45 +43,37 @@ public static class DbSeeder
             new()
             {
                 Code = "ZN-001",
-                Name = "Mangalore Central",
-                Location = "Mangalore, Karnataka",
-                Pincode = "575001",
+                Name = "North Metro",
+                Location = "Delhi NCR North",
+                Pincode = "110001",
                 Description = "High-density residential and commercial distribution zone.",
-                Latitude = 12.9141,
-                Longitude = 74.8560,
                 Status = EntityStatus.Active
             },
             new()
             {
                 Code = "ZN-002",
-                Name = "Udupi Grid",
-                Location = "Udupi, Karnataka",
-                Pincode = "576101",
-                Description = "Industrial estates and commercial corridors.",
-                Latitude = 13.3409,
-                Longitude = 74.7421,
+                Name = "South Industrial",
+                Location = "Bengaluru South",
+                Pincode = "560001",
+                Description = "Industrial estates and commercial tech corridors.",
                 Status = EntityStatus.Active
             },
             new()
             {
                 Code = "ZN-003",
-                Name = "Surathkal Coastal",
-                Location = "Surathkal, Karnataka",
-                Pincode = "575014",
+                Name = "East Residential",
+                Location = "Kolkata East",
+                Pincode = "700001",
                 Description = "Suburban residential feeders and smart-grid pilot.",
-                Latitude = 13.0080,
-                Longitude = 74.7937,
                 Status = EntityStatus.Active
             },
             new()
             {
                 Code = "ZN-004",
-                Name = "Mulki Tech Corridor",
-                Location = "Mulki, Karnataka",
-                Pincode = "574154",
+                Name = "West Tech Park",
+                Location = "Pune West",
+                Pincode = "411001",
                 Description = "IT campuses, apartments, and mixed-use feeders.",
-                Latitude = 13.0914,
-                Longitude = 74.7935,
                 Status = EntityStatus.Active
             }
         };
@@ -121,8 +98,6 @@ public static class DbSeeder
                 Name = name,
                 Email = email,
                 Phone = phone,
-                Address = zones[i].Location,
-                PasswordHash = defaultPasswordHash,
                 Role = UserRole.ZoneAdmin,
                 ZoneId = zones[i].Id,
                 Status = EntityStatus.Active,
@@ -176,13 +151,10 @@ public static class DbSeeder
                     Name = $"{firstNames[(c + z) % firstNames.Length]} {lastNames[(c + z * 2) % lastNames.Length]}",
                     Email = $"customer{custSeq:D2}@mdms.local",
                     Phone = $"+91-98200-{custSeq:D5}",
-                    Address = zones[z].Location,
-                    PasswordHash = defaultPasswordHash,
                     Role = UserRole.Customer,
                     ZoneId = zones[z].Id,
                     Status = status,
-                    CreatedAtUtc = nowUtc.AddMonths(-14).AddDays(c),
-                    DeactivatedAtUtc = status == EntityStatus.Deactivated ? nowUtc.AddMonths(-2) : null
+                    CreatedAtUtc = nowUtc.AddMonths(-14).AddDays(c)
                 });
                 custSeq++;
             }
@@ -475,6 +447,95 @@ public static class DbSeeder
             DefaultEmailNotifications = true,
             DefaultSmsNotifications = true
         });
+
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public static async Task SeedIdentityAsync(
+        MdmsDbContext db,
+        UserManager<ApplicationUser> userManager,
+        RoleManager<IdentityRole<int>> roleManager,
+        CancellationToken cancellationToken = default)
+    {
+        foreach (var roleName in Enum.GetNames<UserRole>())
+        {
+            if (!await roleManager.RoleExistsAsync(roleName))
+            {
+                await roleManager.CreateAsync(new IdentityRole<int>(roleName));
+            }
+        }
+
+        // Seed Identity accounts for all users (Enterprise Admin, Zone Admins, and all Customers)
+        var targetUsers = await db.Users
+            .Where(u => !u.IdentityUserId.HasValue)
+            .OrderBy(u => u.Id)
+            .ToListAsync(cancellationToken);
+
+        foreach (var domainUser in targetUsers)
+        {
+            if (domainUser.IdentityUserId.HasValue)
+            {
+                continue;
+            }
+
+            var existingIdentity = await userManager.FindByEmailAsync(domainUser.Email);
+            if (existingIdentity is null)
+            {
+                existingIdentity = new ApplicationUser
+                {
+                    UserName = domainUser.Email,
+                    Email = domainUser.Email,
+                    EmailConfirmed = true,
+                    PhoneNumber = domainUser.Phone,
+                    IsActive = domainUser.Status == EntityStatus.Active
+                };
+
+                var createResult = await userManager.CreateAsync(existingIdentity, "Mdms@1234");
+                if (!createResult.Succeeded)
+                {
+                    continue;
+                }
+            }
+
+            var roleName = domainUser.Role.ToString();
+            if (!await userManager.IsInRoleAsync(existingIdentity, roleName))
+            {
+                await userManager.AddToRoleAsync(existingIdentity, roleName);
+            }
+
+            domainUser.IdentityUserId = existingIdentity.Id;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private static async Task BackfillZoneCoordinatesAsync(MdmsDbContext db, CancellationToken cancellationToken)
+    {
+        var coords = new Dictionary<string, (double Lat, double Lng)>
+        {
+            ["ZN-001"] = (28.6139, 77.2090), // Delhi NCR North
+            ["ZN-002"] = (12.9716, 77.5946), // Bengaluru South
+            ["ZN-003"] = (22.5726, 88.3639), // Kolkata East
+            ["ZN-004"] = (18.5204, 73.8567)  // Pune West
+        };
+
+        var zones = await db.Zones
+            .Where(z => z.Latitude == null || z.Longitude == null)
+            .ToListAsync(cancellationToken);
+
+        if (zones.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var zone in zones)
+        {
+            if (coords.TryGetValue(zone.Code, out var c))
+            {
+                zone.Latitude ??= c.Lat;
+                zone.Longitude ??= c.Lng;
+            }
+        }
 
         await db.SaveChangesAsync(cancellationToken);
     }

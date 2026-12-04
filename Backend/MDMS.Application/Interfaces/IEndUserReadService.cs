@@ -16,6 +16,9 @@ public interface IEndUserReadService
         string? status,
         int page,
         int pageSize,
+        string? search = null,
+        string? sortBy = null,
+        string? sortDir = null,
         CancellationToken ct = default);
 
     Task<BillDetailDto?> GetBillByIdAsync(int billId, CancellationToken ct = default);

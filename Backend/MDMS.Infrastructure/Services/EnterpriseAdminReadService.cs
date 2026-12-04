@@ -69,12 +69,44 @@ public sealed class EnterpriseAdminReadService : IEnterpriseAdminReadService
             recentCriticalAlerts);
     }
 
-    public async Task<IReadOnlyList<ZoneSummaryDto>> GetZonesAsync(CancellationToken ct = default)
+    public async Task<IReadOnlyList<ZoneSummaryDto>> GetZonesAsync(
+        string? search = null,
+        string? status = null,
+        string? sortBy = null,
+        string? sortDir = null,
+        CancellationToken ct = default)
     {
-        return await _db.Zones
+        var query = _db.Zones
             .AsNoTracking()
             .Include(z => z.AssignedAdmin)
-            .OrderBy(z => z.Id)
+            .AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(status) &&
+            Enum.TryParse<EntityStatus>(status.Trim(), ignoreCase: true, out var parsedStatus))
+        {
+            query = query.Where(z => z.Status == parsedStatus);
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim().ToLowerInvariant();
+            query = query.Where(z =>
+                z.Name.ToLower().Contains(term) ||
+                z.Location.ToLower().Contains(term) ||
+                z.Code.ToLower().Contains(term));
+        }
+
+        var desc = string.Equals(sortDir, "desc", StringComparison.OrdinalIgnoreCase);
+        query = (sortBy?.Trim().ToLowerInvariant()) switch
+        {
+            "name" => desc ? query.OrderByDescending(z => z.Name) : query.OrderBy(z => z.Name),
+            "location" => desc ? query.OrderByDescending(z => z.Location) : query.OrderBy(z => z.Location),
+            "status" => desc ? query.OrderByDescending(z => z.Status) : query.OrderBy(z => z.Status),
+            "totalmeters" => desc ? query.OrderByDescending(z => z.Meters.Count) : query.OrderBy(z => z.Meters.Count),
+            _ => query.OrderBy(z => z.Id)
+        };
+
+        return await query
             .Select(z => new ZoneSummaryDto(
                 z.Id,
                 z.Code,
@@ -146,13 +178,51 @@ public sealed class EnterpriseAdminReadService : IEnterpriseAdminReadService
         return new ZoneDetailDto(summary, meters, users);
     }
 
-    public async Task<EnterpriseUsersResponseDto> GetUsersAsync(int? year, CancellationToken ct = default)
+    public async Task<EnterpriseUsersResponseDto> GetUsersAsync(
+        int? year,
+        string? search = null,
+        string? role = null,
+        string? status = null,
+        string? sortBy = null,
+        string? sortDir = null,
+        CancellationToken ct = default)
     {
-        var users = await _db.Users
+        var query = _db.Users
             .AsNoTracking()
             .Include(u => u.Zone)
-            .OrderBy(u => u.Id)
-            .ToListAsync(ct);
+            .AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(role) &&
+            Enum.TryParse<UserRole>(role.Trim(), ignoreCase: true, out var parsedRole))
+        {
+            query = query.Where(u => u.Role == parsedRole);
+        }
+
+        if (!string.IsNullOrWhiteSpace(status) &&
+            Enum.TryParse<EntityStatus>(status.Trim(), ignoreCase: true, out var parsedStatus))
+        {
+            query = query.Where(u => u.Status == parsedStatus);
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim().ToLowerInvariant();
+            query = query.Where(u =>
+                u.Name.ToLower().Contains(term) ||
+                u.Email.ToLower().Contains(term));
+        }
+
+        var desc = string.Equals(sortDir, "desc", StringComparison.OrdinalIgnoreCase);
+        query = (sortBy?.Trim().ToLowerInvariant()) switch
+        {
+            "name" => desc ? query.OrderByDescending(u => u.Name) : query.OrderBy(u => u.Name),
+            "email" => desc ? query.OrderByDescending(u => u.Email) : query.OrderBy(u => u.Email),
+            "role" => desc ? query.OrderByDescending(u => u.Role) : query.OrderBy(u => u.Role),
+            "status" => desc ? query.OrderByDescending(u => u.Status) : query.OrderBy(u => u.Status),
+            _ => query.OrderBy(u => u.Id)
+        };
+
+        var users = await query.ToListAsync(ct);
 
         var selectedYear = year ?? DateTime.UtcNow.Year;
 
@@ -199,6 +269,8 @@ public sealed class EnterpriseAdminReadService : IEnterpriseAdminReadService
         DateTime? toDate,
         int page,
         int pageSize,
+        string? sortBy = null,
+        string? sortDir = null,
         CancellationToken ct = default)
     {
         page = Math.Max(1, page);
@@ -233,10 +305,19 @@ public sealed class EnterpriseAdminReadService : IEnterpriseAdminReadService
             query = query.Where(l => l.Timestamp <= toUtc);
         }
 
+        var desc = string.Equals(sortDir, "desc", StringComparison.OrdinalIgnoreCase);
+        query = (sortBy?.Trim().ToLowerInvariant()) switch
+        {
+            "user" or "username" => desc ? query.OrderByDescending(l => l.UserName) : query.OrderBy(l => l.UserName),
+            "action" => desc ? query.OrderByDescending(l => l.Action) : query.OrderBy(l => l.Action),
+            "status" => desc ? query.OrderByDescending(l => l.Status) : query.OrderBy(l => l.Status),
+            "timestamp" => desc ? query.OrderByDescending(l => l.Timestamp) : query.OrderBy(l => l.Timestamp),
+            _ => query.OrderByDescending(l => l.Timestamp)
+        };
+
         var totalCount = await query.CountAsync(ct);
 
         var items = await query
-            .OrderByDescending(l => l.Timestamp)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .Select(l => new AuditLogDto(

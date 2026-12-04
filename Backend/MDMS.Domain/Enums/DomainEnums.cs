@@ -48,3 +48,16 @@ public enum AuditStatus
     Success = 1,
     Failed = 2
 }
+
+public enum ImportJobType
+{
+    Customers = 1,
+    Meters = 2
+}
+
+public enum ImportJobStatus
+{
+    Previewed = 1,
+    Committed = 2,
+    Failed = 3
+}

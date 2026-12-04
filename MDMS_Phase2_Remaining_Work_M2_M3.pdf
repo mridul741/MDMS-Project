@@ -1,0 +1,1009 @@
+%PDF-1.3
+%ºß¬à
+3 0 obj
+<</Type /Page
+/Parent 1 0 R
+/Resources 2 0 R
+/MediaBox [0 0 595.2799999999999727 841.8899999999999864]
+/Contents 4 0 R
+>>
+endobj
+4 0 obj
+<<
+/Length 12528
+>>
+stream
+0.200025 w
+0 G
+BT
+/F2 18 Tf
+20.6999999999999993 TL
+0.059 0.09 0.165 rg
+65.9799999999999613 799.8899999999999864 Td
+(MDMS Phase 2 — Remaining Frontend Execution Plan) Tj
+ET
+BT
+/F2 13 Tf
+14.9499999999999993 TL
+0.31 0.275 0.898 rg
+80.0199999999999534 779.8899999999999864 Td
+(\(Member 1 Backend Complete -> Member 2 & Member 3 Priority Guide\)) Tj
+ET
+0.93 0.99 0.96 rg
+0.02 0.59 0.41 RG
+1. w
+48. 761.8899999999999864 m
+547.2799999999999727 761.8899999999999864 l
+550.5937084989847108 761.8899999999999864 553.2799999999999727 759.2037084989847244 553.2799999999999727 755.8899999999999864 c
+553.2799999999999727 696.8899999999999864 l
+553.2799999999999727 693.5762915010152483 549.9662915010152346 690.8899999999999864 547.2799999999999727 690.8899999999999864 c
+48. 690.8899999999999864 l
+44.6862915010152406 690.8899999999999864 42. 694.2037084989847244 42. 696.8899999999999864 c
+42. 755.8899999999999864 l
+42. 759.2037084989847244 45.3137084989847594 761.8899999999999864 48. 761.8899999999999864 c
+h
+B
+BT
+/F2 10 Tf
+11.5 TL
+0.02 0.588 0.412 rg
+54. 744.8899999999999864 Td
+(CURRENT STATUS — Member 1 \(Backend + Auth + End-User\) Is 100% Complete) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0.059 0.09 0.165 rg
+54. 728.8899999999999864 Td
+(• .NET 10 + PostgreSQL Backend \(Backend/\) is built and ready on :5010 \(Auth, Identity for all 48 customers,) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0.059 0.09 0.165 rg
+54. 715.8899999999999864 Td
+(  Zones, Meters, Customers, Users, Imports, Exports, Reports, Bills/PDF, Notifications, Settings, Map API\).) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0.059 0.09 0.165 rg
+54. 702.8899999999999864 Td
+(• Remaining Work: Wire Zone Portal \(Member 2\) and Enterprise Portal \(Member 3\) to the live PostgreSQL APIs.) Tj
+ET
+BT
+/F2 14 Tf
+16.0999999999999979 TL
+0.059 0.09 0.165 rg
+42. 678.8899999999999864 Td
+(1. Conflict-Free Work Division \(Member 2 & Member 3\)) Tj
+ET
+0.02 0.59 0.41 RG
+1. w
+0.02 0.59 0.41 RG
+1. w
+0.06 0.09 0.16 rg
+0.89 0.91 0.94 RG
+0. w
+0.06 0.09 0.16 rg
+42. 656.8899999999999864 49.8400000000000105 -19.5450000000000017 re
+f
+BT
+/F2 8.3 Tf
+9.5449999999999999 TL
+1. g
+47. 644.8350000000000364 Td
+(Member) Tj
+ET
+0.06 0.09 0.16 rg
+0.89 0.91 0.94 RG
+0. w
+0.06 0.09 0.16 rg
+91.8400000000000034 656.8899999999999864 130.0180000000000291 -19.5450000000000017 re
+f
+BT
+/F2 8.3 Tf
+9.5449999999999999 TL
+1. g
+96.8400000000000034 644.8350000000000364 Td
+(Git Branch Name) Tj
+ET
+0.06 0.09 0.16 rg
+0.89 0.91 0.94 RG
+0. w
+0.06 0.09 0.16 rg
+221.8580000000000325 656.8899999999999864 151.2660000000000764 -19.5450000000000017 re
+f
+BT
+/F2 8.3 Tf
+9.5449999999999999 TL
+1. g
+226.8580000000000325 644.8350000000000364 Td
+(Owned Files) Tj
+ET
+0.06 0.09 0.16 rg
+0.89 0.91 0.94 RG
+0. w
+0.06 0.09 0.16 rg
+373.1240000000001373 656.8899999999999864 180.1559999999840613 -19.5450000000000017 re
+f
+BT
+/F2 8.3 Tf
+9.5449999999999999 TL
+1. g
+378.1240000000001373 644.8350000000000364 Td
+(Work Description) Tj
+ET
+0.02 0.59 0.41 RG
+1. w
+0.97 0.98 0.99 rg
+0.89 0.91 0.94 RG
+0. w
+0.97 0.98 0.99 rg
+42. 637.3450000000000273 49.8400000000000105 -57.7250000000000014 re
+f
+BT
+/F1 8.3 Tf
+9.5449999999999999 TL
+0.059 0.09 0.165 rg
+47. 625.2899999999999636 Td
+(Member 1) Tj
+T* (\(Done\)) Tj
+T* (Backend,) Tj
+T* (Auth &) Tj
+T* (End-User) Tj
+ET
+0.97 0.98 0.99 rg
+0.89 0.91 0.94 RG
+0. w
+0.97 0.98 0.99 rg
+91.8400000000000034 637.3450000000000273 130.0180000000000291 -57.7250000000000014 re
+f
+BT
+/F1 8.3 Tf
+9.5449999999999999 TL
+0.059 0.09 0.165 rg
+96.8400000000000034 625.2899999999999636 Td
+(PostgreBackend / master) Tj
+ET
+0.97 0.98 0.99 rg
+0.89 0.91 0.94 RG
+0. w
+0.97 0.98 0.99 rg
+221.8580000000000325 637.3450000000000273 151.2660000000000764 -57.7250000000000014 re
+f
+BT
+/F1 8.3 Tf
+9.5449999999999999 TL
+0.059 0.09 0.165 rg
+226.8580000000000325 625.2899999999999636 Td
+(Backend/*, src/features/auth/*,) Tj
+T* (src/features/end-user/*,) Tj
+T* (src/shared/layout/*) Tj
+ET
+0.97 0.98 0.99 rg
+0.89 0.91 0.94 RG
+0. w
+0.97 0.98 0.99 rg
+373.1240000000001373 637.3450000000000273 180.1559999999840613 -57.7250000000000014 re
+f
+BT
+/F1 8.3 Tf
+9.5449999999999999 TL
+0.059 0.09 0.165 rg
+378.1240000000001373 625.2899999999999636 Td
+(All .NET 10 + PostgreSQL migrations, Identity) Tj
+T* (seeding \(Mdms@1234\), JWT auth, End-User) Tj
+T* (Portal, Notification Bell, split-screen Login, and) Tj
+T* (dark-mode fixes.) Tj
+ET
+1. g
+0.89 0.91 0.94 RG
+0. w
+1. g
+42. 579.6199999999998909 49.8400000000000105 -76.8149999999999977 re
+f
+BT
+/F1 8.3 Tf
+9.5449999999999999 TL
+0.059 0.09 0.165 rg
+47. 567.5649999999999409 Td
+(Member 2) Tj
+T* (\(Dev B\)) Tj
+T* (Zone) Tj
+T* (Portal &) Tj
+T* (CSV/PDF) Tj
+ET
+1. g
+0.89 0.91 0.94 RG
+0. w
+1. g
+91.8400000000000034 579.6199999999998909 130.0180000000000291 -76.8149999999999977 re
+f
+BT
+/F1 8.3 Tf
+9.5449999999999999 TL
+0.059 0.09 0.165 rg
+96.8400000000000034 567.5649999999999409 Td
+(feat/m2-zone-postgres-ops) Tj
+ET
+1. g
+0.89 0.91 0.94 RG
+0. w
+1. g
+221.8580000000000325 579.6199999999998909 151.2660000000000764 -76.8149999999999977 re
+f
+BT
+/F1 8.3 Tf
+9.5449999999999999 TL
+0.059 0.09 0.165 rg
+226.8580000000000325 567.5649999999999409 Td
+(src/features/zone/*,) Tj
+T* (src/shared/utils/csvUtils.ts,) Tj
+T* (src/shared/utils/pdfUtils.ts) Tj
+ET
+1. g
+0.89 0.91 0.94 RG
+0. w
+1. g
+373.1240000000001373 579.6199999999998909 180.1559999999840613 -76.8149999999999977 re
+f
+BT
+/F1 8.3 Tf
+9.5449999999999999 TL
+0.059 0.09 0.165 rg
+378.1240000000001373 567.5649999999999409 Td
+(Convert Zone tables to server-side) Tj
+T* (URL-synced queries; wire Meter & Customer) Tj
+T* (CRUD + ZoneSettings to PostgreSQL;) Tj
+T* (implement Bulk Deactivate, CSV Import) Tj
+T* (\(preview + row errors\), Export CSV, Zone) Tj
+T* (Reports \(CSV/PDF\), and Zone calculated) Tj
+T* (charts.) Tj
+ET
+0.97 0.98 0.99 rg
+0.89 0.91 0.94 RG
+0. w
+0.97 0.98 0.99 rg
+42. 502.80499999999995 49.8400000000000105 -76.8149999999999977 re
+f
+BT
+/F1 8.3 Tf
+9.5449999999999999 TL
+0.059 0.09 0.165 rg
+47. 490.7499999999999432 Td
+(Member 3) Tj
+T* (\(Dev C\)) Tj
+T* (Enterprise,) Tj
+T* (Map &) Tj
+T* (Analytics) Tj
+ET
+0.97 0.98 0.99 rg
+0.89 0.91 0.94 RG
+0. w
+0.97 0.98 0.99 rg
+91.8400000000000034 502.80499999999995 130.0180000000000291 -76.8149999999999977 re
+f
+BT
+/F1 8.3 Tf
+9.5449999999999999 TL
+0.059 0.09 0.165 rg
+96.8400000000000034 490.7499999999999432 Td
+(feat/m3-enterprise-postgres-map) Tj
+ET
+0.97 0.98 0.99 rg
+0.89 0.91 0.94 RG
+0. w
+0.97 0.98 0.99 rg
+221.8580000000000325 502.80499999999995 151.2660000000000764 -76.8149999999999977 re
+f
+BT
+/F1 8.3 Tf
+9.5449999999999999 TL
+0.059 0.09 0.165 rg
+226.8580000000000325 490.7499999999999432 Td
+(src/features/enterprise/*,) Tj
+T* (src/shared/services/auditLogService.ts) Tj
+ET
+0.97 0.98 0.99 rg
+0.89 0.91 0.94 RG
+0. w
+0.97 0.98 0.99 rg
+373.1240000000001373 502.80499999999995 180.1559999999840613 -76.8149999999999977 re
+f
+BT
+/F1 8.3 Tf
+9.5449999999999999 TL
+0.059 0.09 0.165 rg
+378.1240000000001373 490.7499999999999432 Td
+(Apply useUrlListQuery to all Enterprise tables;) Tj
+T* (wire Zone/Meter/User CRUD + editable) Tj
+T* (Enterprise Settings; build Google Map) Tj
+T* (\(@react-google-maps/api\) with) Tj
+T* (/api/zones/map, Users Active/Deactivated) Tj
+T* (Donut Chart, Audit Logs CSV/PDF export, and) Tj
+T* (Enterprise calculated charts.) Tj
+ET
+0.02 0.59 0.41 RG
+1. w
+0.78 G
+0. w
+0.02 0.59 0.41 RG
+1. w
+0.02 0.59 0.41 RG
+1. w
+0.93 0.95 1. rg
+0.31 0.27 0.9 RG
+1. w
+48. 411.9899999999999523 m
+547.2799999999999727 411.9899999999999523 l
+550.5937084989847108 411.9899999999999523 553.2799999999999727 409.3037084989846903 553.2799999999999727 405.9899999999999523 c
+553.2799999999999727 346.9899999999999523 l
+553.2799999999999727 343.6762915010152142 549.9662915010152346 340.9899999999999523 547.2799999999999727 340.9899999999999523 c
+48. 340.9899999999999523 l
+44.6862915010152406 340.9899999999999523 42. 344.3037084989846903 42. 346.9899999999999523 c
+42. 405.9899999999999523 l
+42. 409.3037084989846903 45.3137084989847594 411.9899999999999523 48. 411.9899999999999523 c
+h
+B
+BT
+/F2 10 Tf
+11.5 TL
+0.31 0.275 0.898 rg
+54. 394.9899999999999523 Td
+(Git Branching & Setup Rules Before Starting) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0.059 0.09 0.165 rg
+54. 378.9899999999999523 Td
+(1. Branch from the latest PostgreBackend \(or master once merged\): git checkout -b feat/m2-zone-postgres-ops) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0.059 0.09 0.165 rg
+54. 365.9899999999999523 Td
+(2. Run Backend: dotnet run --project Backend\\MDMS.API \(port 5010\) | Run Frontend: npm run dev \(port 5173\).) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0.059 0.09 0.165 rg
+54. 352.9899999999999523 Td
+(3. All seeded logins use password Mdms@1234 \(e.g., zone.north@mdms.local, enterprise.admin@mdms.local\).) Tj
+ET
+BT
+/F2 13 Tf
+14.9499999999999993 TL
+0.059 0.09 0.165 rg
+42. 328.9899999999998954 Td
+(2. Member 2 \(Dev B\) — Sequential Priority-Wise Prompts) Tj
+ET
+BT
+/F2 10.5 Tf
+12.0749999999999993 TL
+0.31 0.275 0.898 rg
+42. 307.9899999999998954 Td
+(Member 2 — Priority P0: Shared CSV/PDF Utilities & Server-Side Zone Tables) Tj
+ET
+BT
+/F2 9 Tf
+10.3499999999999996 TL
+0.02 0.588 0.412 rg
+42. 291.4899999999998954 Td
+(Git Branch: feat/m2-zone-postgres-ops) Tj
+ET
+0.97 0.98 0.99 rg
+0.89 0.91 0.94 RG
+46. 274.4899999999998954 m
+549.2799999999999727 274.4899999999998954 l
+551.4891389993231314 274.4899999999998954 553.2799999999999727 272.6991389993230541 553.2799999999999727 270.4899999999998954 c
+553.2799999999999727 138.4899999999998954 l
+553.2799999999999727 136.2808610006767367 551.070861000676814 134.4899999999998954 549.2799999999999727 134.4899999999998954 c
+46. 134.4899999999998954 l
+43.7908610006768271 134.4899999999998954 42. 136.6991389993230541 42. 138.4899999999998954 c
+42. 270.4899999999998954 l
+42. 272.6991389993230541 44.2091389993231729 274.4899999999998954 46. 274.4899999999998954 c
+h
+B
+BT
+/F5 8.2 Tf
+9.4299999999999979 TL
+0.059 0.09 0.165 rg
+51. 262.4899999999998954 Td
+(You are Member 2 working on c:\\Users\\MridulKumar\\Desktop\\MDMS-Project. Member 1's .NET 10 +) Tj
+T* (PostgreSQL backend is running at /api \(proxied to :5010\). Implement Priority P0:) Tj
+T* (1. Shared CSV & PDF Utilities \(src/shared/utils/csvUtils.ts & src/shared/utils/pdfUtils.ts\):) Tj
+T* (   - Create csvUtils.ts with parseCsv\(text\), exportToCsv\(filename, columns, rows\), and) Tj
+T* (downloadCsvTemplate\(filename, headers\).) Tj
+T* (   - Extend pdfUtils.ts \(jspdf + jspdf-autotable\) with exportZoneReportPdf and exportAuditLogsPdf) Tj
+T* (alongside exportBillPdf.) Tj
+T* (2. Server-Side Zone Tables + URL Sync \(src/features/zone/services/zoneService.ts & pages\):) Tj
+T* (   - Replace in-memory filtering/slicing in getMeters, getUsers, and getAlerts with server-side) Tj
+T* (_page, _per_page, _sort, _where queries using getActiveZoneId\(\) \(never hardcode Z001\).) Tj
+T* (   - Sync MeterManagement.tsx, UserManagement.tsx, and Alerts.tsx with React Router useSearchParams) Tj
+T* (\(or useUrlListQuery\) so page, search, filters, and sort survive browser refresh.) Tj
+ET
+BT
+/F2 10.5 Tf
+12.0749999999999993 TL
+0.31 0.275 0.898 rg
+42. 126.4899999999998954 Td
+(Member 2 — Priority P1: Zone CRUD \(Meters, Customers, Settings\) with Business Rules) Tj
+ET
+BT
+/F2 9 Tf
+10.3499999999999996 TL
+0.02 0.588 0.412 rg
+42. 109.9899999999998954 Td
+(Git Branch: feat/m2-zone-postgres-ops) Tj
+ET
+0.97 0.98 0.99 rg
+0.89 0.91 0.94 RG
+46. 92.9899999999998954 m
+549.2799999999999727 92.9899999999998954 l
+551.4891389993231314 92.9899999999998954 553.2799999999999727 91.1991389993230541 553.2799999999999727 88.9899999999998954 c
+553.2799999999999727 40.9899999999998954 l
+553.2799999999999727 38.7808610006767367 551.070861000676814 36.9899999999998954 549.2799999999999727 36.9899999999998954 c
+46. 36.9899999999998954 l
+43.7908610006768271 36.9899999999998954 42. 39.1991389993230541 42. 40.9899999999998954 c
+42. 88.9899999999998954 l
+42. 91.1991389993230541 44.2091389993231729 92.9899999999998954 46. 92.9899999999998954 c
+h
+B
+BT
+/F5 8.2 Tf
+9.4299999999999979 TL
+0.059 0.09 0.165 rg
+51. 80.9899999999998954 Td
+(You are Member 2 on c:\\Users\\MridulKumar\\Desktop\\MDMS-Project \(branch feat/m2-zone-postgres-ops\).) Tj
+T* (Implement Priority P1 against the PostgreSQL Backend:) Tj
+T* (1. Zone Meter CRUD \(MeterManagement.tsx, MeterDetails.tsx, zoneService.ts\):) Tj
+T* (   - Wire Add Meter \(POST /api/meters\), Edit Meter \(PUT /api/meters/:id\), and Activate/Deactivate) Tj
+ET
+BT
+/F1 8 Tf
+9.1999999999999993 TL
+0.392 0.455 0.545 rg
+42. 24. Td
+(MDMS Phase 2 — Member 2 & Member 3 Execution Plan) Tj
+ET
+BT
+/F1 8 Tf
+9.1999999999999993 TL
+0.392 0.455 0.545 rg
+512.6399999999999864 24. Td
+(Page 1 of 3) Tj
+ET
+endstream
+endobj
+5 0 obj
+<</Type /Page
+/Parent 1 0 R
+/Resources 2 0 R
+/MediaBox [0 0 595.2799999999999727 841.8899999999999864]
+/Contents 6 0 R
+>>
+endobj
+6 0 obj
+<<
+/Length 8490
+>>
+stream
+1. w
+0.89 0.91 0.94 RG
+0.97 0.98 0.99 rg
+0.89 0.91 0.94 RG
+46. 799.8899999999999864 m
+549.2799999999999727 799.8899999999999864 l
+551.4891389993231314 799.8899999999999864 553.2799999999999727 798.0991389993231451 553.2799999999999727 795.8899999999999864 c
+553.2799999999999727 684.8899999999999864 l
+553.2799999999999727 682.6808610006768276 551.070861000676814 680.8899999999999864 549.2799999999999727 680.8899999999999864 c
+46. 680.8899999999999864 l
+43.7908610006768271 680.8899999999999864 42. 683.0991389993231451 42. 684.8899999999999864 c
+42. 795.8899999999999864 l
+42. 798.0991389993231451 44.2091389993231729 799.8899999999999864 46. 799.8899999999999864 c
+h
+B
+BT
+/F5 8.2 Tf
+9.4299999999999979 TL
+0.059 0.09 0.165 rg
+51. 787.8899999999999864 Td
+(\(PATCH /api/meters/:id/status\).) Tj
+T* (   - Enforce unique meterNumber, 1 owner in the admin's zone, ConfirmDialog on deactivation,) Tj
+T* (disabled submit while saving, Toast feedback, and auto-refresh without manual reload.) Tj
+T* (2. Zone Customer CRUD \(UserManagement.tsx, zoneService.ts\):) Tj
+T* (   - Wire Add Customer \(POST /api/customers\), Edit Customer \(PUT /api/customers/:id\), and) Tj
+T* (Activate/Deactivate \(PATCH /api/customers/:id/status\).) Tj
+T* (   - Enforce unique email, fixed zone, ConfirmDialog on deactivation, and Toast feedback.) Tj
+T* (3. Zone Settings & Alerts \(ZoneSettings.tsx, Alerts.tsx\):) Tj
+T* (   - Replace hardcoded getZoneSettings mock with GET /api/settings/zone and PUT /api/settings/zone.) Tj
+T* (   - Ensure Alerts.tsx filters by severity and status through the API.) Tj
+ET
+BT
+/F2 10.5 Tf
+12.0749999999999993 TL
+0.31 0.275 0.898 rg
+42. 672.8899999999999864 Td
+(Member 2 — Priority P2: Bulk Deactivate, CSV Import/Export, Zone Reports & Charts) Tj
+ET
+BT
+/F2 9 Tf
+10.3499999999999996 TL
+0.02 0.588 0.412 rg
+42. 656.3899999999999864 Td
+(Git Branch: feat/m2-zone-postgres-ops) Tj
+ET
+0.97 0.98 0.99 rg
+0.89 0.91 0.94 RG
+46. 639.3899999999999864 m
+549.2799999999999727 639.3899999999999864 l
+551.4891389993231314 639.3899999999999864 553.2799999999999727 637.5991389993231451 553.2799999999999727 635.3899999999999864 c
+553.2799999999999727 429.8899999999999864 l
+553.2799999999999727 427.6808610006768276 551.070861000676814 425.8899999999999864 549.2799999999999727 425.8899999999999864 c
+46. 425.8899999999999864 l
+43.7908610006768271 425.8899999999999864 42. 428.0991389993231451 42. 429.8899999999999864 c
+42. 635.3899999999999864 l
+42. 637.5991389993231451 44.2091389993231729 639.3899999999999864 46. 639.3899999999999864 c
+h
+B
+BT
+/F5 8.2 Tf
+9.4299999999999979 TL
+0.059 0.09 0.165 rg
+51. 627.3899999999999864 Td
+(You are Member 2 on c:\\Users\\MridulKumar\\Desktop\\MDMS-Project \(branch feat/m2-zone-postgres-ops\).) Tj
+T* (Implement Priority P2:) Tj
+T* (1. Bulk Deactivate Meters \(MeterManagement.tsx\):) Tj
+T* (   - Add row selection checkboxes + select-all and "Bulk operations -> Deactivate selected". Open) Tj
+T* (ConfirmDialog showing selected count, then call POST /api/meters/bulk-deactivate \(keep one-by-one) Tj
+T* (deactivation working\).) Tj
+T* (2. CSV Import Modal \(MeterManagement.tsx & UserManagement.tsx\):) Tj
+T* (   - Upload .csv -> parse with csvUtils -> show preview table + row-level validation errors \(or call) Tj
+T* (POST /api/imports/meters/preview & POST /api/imports/customers/preview\) -> on confirm call POST) Tj
+T* (/api/imports/meters/commit \(or customers/commit\), refresh table, and show Toast.) Tj
+T* (3. Export CSV & Zone Reports \(MeterManagement.tsx & Reports.tsx\):) Tj
+T* (   - Add Export CSV on MeterManagement.tsx \(filtered export via csvUtils or GET) Tj
+T* (/api/exports/meters\).) Tj
+T* (   - Wire Reports.tsx date range & meter selector to /api/reports/consumption \(or) Tj
+T* (/api/hourlyReadings + /api/billDays\) with CSV & PDF download buttons.) Tj
+T* (4. Zone Calculated Charts \(Dashboard.tsx & Reports.tsx\):) Tj
+T* (   - Replace synthetic zoneConsumption multipliers in zoneService.ts with) Tj
+T* (src/shared/utils/readingCharts.ts \(Day 24h, Week 7d, Month 5w, Year 12m\).) Tj
+T* (5. Verify: Run npm run build and npm run lint with 0 errors.) Tj
+ET
+BT
+/F2 13 Tf
+14.9499999999999993 TL
+0.059 0.09 0.165 rg
+42. 417.8899999999999864 Td
+(3. Member 3 \(Dev C\) — Sequential Priority-Wise Prompts) Tj
+ET
+BT
+/F2 10.5 Tf
+12.0749999999999993 TL
+0.31 0.275 0.898 rg
+42. 396.8899999999999864 Td
+(Member 3 — Priority P0: URL Query Sync Across All Enterprise Tables) Tj
+ET
+BT
+/F2 9 Tf
+10.3499999999999996 TL
+0.02 0.588 0.412 rg
+42. 380.3899999999999864 Td
+(Git Branch: feat/m3-enterprise-postgres-map) Tj
+ET
+0.97 0.98 0.99 rg
+0.89 0.91 0.94 RG
+46. 363.3899999999999864 m
+549.2799999999999727 363.3899999999999864 l
+551.4891389993231314 363.3899999999999864 553.2799999999999727 361.5991389993231451 553.2799999999999727 359.3899999999999864 c
+553.2799999999999727 269.3899999999999864 l
+553.2799999999999727 267.1808610006768276 551.070861000676814 265.3899999999999864 549.2799999999999727 265.3899999999999864 c
+46. 265.3899999999999864 l
+43.7908610006768271 265.3899999999999864 42. 267.5991389993231451 42. 269.3899999999999864 c
+42. 359.3899999999999864 l
+42. 361.5991389993231451 44.2091389993231729 363.3899999999999864 46. 363.3899999999999864 c
+h
+B
+BT
+/F5 8.2 Tf
+9.4299999999999979 TL
+0.059 0.09 0.165 rg
+51. 351.3899999999999864 Td
+(You are Member 3 working on c:\\Users\\MridulKumar\\Desktop\\MDMS-Project. Member 1's .NET 10 +) Tj
+T* (PostgreSQL backend is running at /api \(proxied to :5010\). Implement Priority P0:) Tj
+T* (1. URL-Synced Server Tables \(src/features/enterprise/\):) Tj
+T* (   - Use src/shared/hooks/useUrlListQuery.ts \(backed by React Router useSearchParams\) across) Tj
+T* (Zones.tsx, Meters.tsx, Users.tsx, AuditLogs.tsx, and Alerts.tsx so search, filters, sort, and page) Tj
+T* (stay in the URL query string across browser refreshes.) Tj
+T* (   - Ensure src/shared/services/listQuery.ts supports getFilteredResource \(fetching all matching) Tj
+T* (rows without _per_page cap for exports\).) Tj
+ET
+BT
+/F2 10.5 Tf
+12.0749999999999993 TL
+0.31 0.275 0.898 rg
+42. 257.3899999999999864 Td
+(Member 3 — Priority P1: Enterprise CRUD \(Zones, Meters, Users, Settings\) & Rules) Tj
+ET
+BT
+/F2 9 Tf
+10.3499999999999996 TL
+0.02 0.588 0.412 rg
+42. 240.8899999999999864 Td
+(Git Branch: feat/m3-enterprise-postgres-map) Tj
+ET
+0.97 0.98 0.99 rg
+0.89 0.91 0.94 RG
+46. 223.8899999999999864 m
+549.2799999999999727 223.8899999999999864 l
+551.4891389993231314 223.8899999999999864 553.2799999999999727 222.0991389993231451 553.2799999999999727 219.8899999999999864 c
+553.2799999999999727 56.3899999999999864 l
+553.2799999999999727 54.1808610006768276 551.070861000676814 52.3899999999999864 549.2799999999999727 52.3899999999999864 c
+46. 52.3899999999999864 l
+43.7908610006768271 52.3899999999999864 42. 54.5991389993231451 42. 56.3899999999999864 c
+42. 219.8899999999999864 l
+42. 222.0991389993231451 44.2091389993231729 223.8899999999999864 46. 223.8899999999999864 c
+h
+B
+BT
+/F5 8.2 Tf
+9.4299999999999979 TL
+0.059 0.09 0.165 rg
+51. 211.8899999999999864 Td
+(You are Member 3 on c:\\Users\\MridulKumar\\Desktop\\MDMS-Project \(branch) Tj
+T* (feat/m3-enterprise-postgres-map\). Implement Priority P1 against the PostgreSQL Backend:) Tj
+T* (1. Enterprise Zone Management \(Zones.tsx & zoneService.ts\):) Tj
+T* (   - Add/Edit Zone modal \(Name, Location, Pincode, Latitude, Longitude, Description, Admin Name &) Tj
+T* (Email\) -> POST /api/zones and PUT /api/zones/:id.) Tj
+T* (   - Activate/Deactivate via PATCH /api/zones/:id/status; fetch/display affected meter count inside) Tj
+T* (ConfirmDialog before confirming!) Tj
+T* (2. Enterprise Meters & Users \(Meters.tsx, Users.tsx\):) Tj
+T* (   - Add Edit and Activate/Deactivate actions \(ConfirmDialog, validation, disabled submit while) Tj
+T* (saving, Toast, auto-refresh\) via PUT /api/meters/:id, PATCH /api/meters/:id/status, PUT) Tj
+T* (/api/users/:id, PATCH /api/users/:id/status.) Tj
+T* (   - CRITICAL RULE: Enterprise must have NO "Add customer" option anywhere.) Tj
+T* (3. Enterprise Settings \(Settings.tsx & settingsService.ts\):) Tj
+T* (   - Convert Settings.tsx from read-only into an editable form \(dataRetentionDays,) Tj
+T* (autoLogoutMinutes, auditLogRetentionDays, timeZone, defaultLanguage, currency, email/SMS defaults\)) Tj
+ET
+BT
+/F1 8 Tf
+9.1999999999999993 TL
+0.392 0.455 0.545 rg
+42. 24. Td
+(MDMS Phase 2 — Member 2 & Member 3 Execution Plan) Tj
+ET
+BT
+/F1 8 Tf
+9.1999999999999993 TL
+0.392 0.455 0.545 rg
+512.6399999999999864 24. Td
+(Page 2 of 3) Tj
+ET
+endstream
+endobj
+7 0 obj
+<</Type /Page
+/Parent 1 0 R
+/Resources 2 0 R
+/MediaBox [0 0 595.2799999999999727 841.8899999999999864]
+/Contents 8 0 R
+>>
+endobj
+8 0 obj
+<<
+/Length 3555
+>>
+stream
+1. w
+0.89 0.91 0.94 RG
+0.97 0.98 0.99 rg
+0.89 0.91 0.94 RG
+46. 799.8899999999999864 m
+549.2799999999999727 799.8899999999999864 l
+551.4891389993231314 799.8899999999999864 553.2799999999999727 798.0991389993231451 553.2799999999999727 795.8899999999999864 c
+553.2799999999999727 779.3899999999999864 l
+553.2799999999999727 777.1808610006768276 551.070861000676814 775.3899999999999864 549.2799999999999727 775.3899999999999864 c
+46. 775.3899999999999864 l
+43.7908610006768271 775.3899999999999864 42. 777.5991389993231451 42. 779.3899999999999864 c
+42. 795.8899999999999864 l
+42. 798.0991389993231451 44.2091389993231729 799.8899999999999864 46. 799.8899999999999864 c
+h
+B
+BT
+/F5 8.2 Tf
+9.4299999999999979 TL
+0.059 0.09 0.165 rg
+51. 787.8899999999999864 Td
+(and persist via PUT /api/settings/enterprise.) Tj
+ET
+BT
+/F2 10.5 Tf
+12.0749999999999993 TL
+0.31 0.275 0.898 rg
+42. 767.3899999999999864 Td
+(Member 3 — Priority P2: Google Map, User Donut Chart, Audit Export & Enterprise Charts) Tj
+ET
+BT
+/F2 9 Tf
+10.3499999999999996 TL
+0.02 0.588 0.412 rg
+42. 750.8899999999999864 Td
+(Git Branch: feat/m3-enterprise-postgres-map) Tj
+ET
+0.97 0.98 0.99 rg
+0.89 0.91 0.94 RG
+46. 733.8899999999999864 m
+549.2799999999999727 733.8899999999999864 l
+551.4891389993231314 733.8899999999999864 553.2799999999999727 732.0991389993231451 553.2799999999999727 729.8899999999999864 c
+553.2799999999999727 534.8899999999999864 l
+553.2799999999999727 532.6808610006768276 551.070861000676814 530.8899999999999864 549.2799999999999727 530.8899999999999864 c
+46. 530.8899999999999864 l
+43.7908610006768271 530.8899999999999864 42. 533.0991389993231451 42. 534.8899999999999864 c
+42. 729.8899999999999864 l
+42. 732.0991389993231451 44.2091389993231729 733.8899999999999864 46. 733.8899999999999864 c
+h
+B
+BT
+/F5 8.2 Tf
+9.4299999999999979 TL
+0.059 0.09 0.165 rg
+51. 721.8899999999999864 Td
+(You are Member 3 on c:\\Users\\MridulKumar\\Desktop\\MDMS-Project \(branch) Tj
+T* (feat/m3-enterprise-postgres-map\). Implement Priority P2:) Tj
+T* (1. Google Map on Enterprise Dashboard \(Dashboard.tsx & components/ZoneMap.tsx\):) Tj
+T* (   - Install @react-google-maps/api and read API key from import.meta.env.VITE_GOOGLE_MAPS_API_KEY) Tj
+T* (\(show informative fallback banner if key is missing\).) Tj
+T* (   - Fetch markers from GET /api/zones/map \(or /api/zones\) and render red markers using latitude &) Tj
+T* (longitude. Hover/click InfoWindow displays zone name, status, userCount, monthlyConsumption, and) Tj
+T* (criticalAlerts from the API.) Tj
+T* (2. Active vs Deactivated Users Donut Chart \(Users.tsx\):) Tj
+T* (   - Add a year selector and render a Recharts PieChart \(donut\) using aggregateUserStatusByYear from) Tj
+T* (src/shared/utils/readingCharts.ts \(or GET /api/users?year=...\).) Tj
+T* (3. Enterprise Calculated Charts \(Dashboard.tsx & Reports.tsx\):) Tj
+T* (   - Replace static zoneConsumption series with Day \(24h\), Week \(7d\), Month \(5w\), and Year \(12m\)) Tj
+T* (charts computed via readingCharts.ts from /api/hourlyReadings & /api/billDays.) Tj
+T* (4. Audit Logs CSV & PDF Export \(AuditLogs.tsx\):) Tj
+T* (   - Add Export CSV and Export PDF buttons exporting filtered logs via Member 2's csvUtils and) Tj
+T* (pdfUtils \(or GET /api/exports/audit-logs\).) Tj
+T* (5. Verify: Run npm run build and npm run lint with 0 errors.) Tj
+ET
+BT
+/F1 8 Tf
+9.1999999999999993 TL
+0.392 0.455 0.545 rg
+42. 24. Td
+(MDMS Phase 2 — Member 2 & Member 3 Execution Plan) Tj
+ET
+BT
+/F1 8 Tf
+9.1999999999999993 TL
+0.392 0.455 0.545 rg
+512.6399999999999864 24. Td
+(Page 3 of 3) Tj
+ET
+endstream
+endobj
+1 0 obj
+<</Type /Pages
+/Kids [3 0 R 5 0 R 7 0 R ]
+/Count 3
+>>
+endobj
+9 0 obj
+<<
+/Type /Font
+/BaseFont /Helvetica
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+10 0 obj
+<<
+/Type /Font
+/BaseFont /Helvetica-Bold
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+11 0 obj
+<<
+/Type /Font
+/BaseFont /Helvetica-Oblique
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+12 0 obj
+<<
+/Type /Font
+/BaseFont /Helvetica-BoldOblique
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+13 0 obj
+<<
+/Type /Font
+/BaseFont /Courier
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+14 0 obj
+<<
+/Type /Font
+/BaseFont /Courier-Bold
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+15 0 obj
+<<
+/Type /Font
+/BaseFont /Courier-Oblique
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+16 0 obj
+<<
+/Type /Font
+/BaseFont /Courier-BoldOblique
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+17 0 obj
+<<
+/Type /Font
+/BaseFont /Times-Roman
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+18 0 obj
+<<
+/Type /Font
+/BaseFont /Times-Bold
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+19 0 obj
+<<
+/Type /Font
+/BaseFont /Times-Italic
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+20 0 obj
+<<
+/Type /Font
+/BaseFont /Times-BoldItalic
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+21 0 obj
+<<
+/Type /Font
+/BaseFont /ZapfDingbats
+/Subtype /Type1
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+22 0 obj
+<<
+/Type /Font
+/BaseFont /Symbol
+/Subtype /Type1
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+2 0 obj
+<<
+/ProcSet [/PDF /Text /ImageB /ImageC /ImageI]
+/Font <<
+/F1 9 0 R
+/F2 10 0 R
+/F3 11 0 R
+/F4 12 0 R
+/F5 13 0 R
+/F6 14 0 R
+/F7 15 0 R
+/F8 16 0 R
+/F9 17 0 R
+/F10 18 0 R
+/F11 19 0 R
+/F12 20 0 R
+/F13 21 0 R
+/F14 22 0 R
+>>
+/XObject <<
+>>
+>>
+endobj
+23 0 obj
+<<
+/Producer (jsPDF 4.2.1)
+/CreationDate (D:20261204123950+05'30')
+>>
+endobj
+24 0 obj
+<<
+/Type /Catalog
+/Pages 1 0 R
+/OpenAction [3 0 R /FitH null]
+/PageLayout /OneColumn
+>>
+endobj
+xref
+0 25
+0000000000 65535 f 
+0000025156 00000 n 
+0000026989 00000 n 
+0000000015 00000 n 
+0000000152 00000 n 
+0000012733 00000 n 
+0000012870 00000 n 
+0000021412 00000 n 
+0000021549 00000 n 
+0000025225 00000 n 
+0000025350 00000 n 
+0000025481 00000 n 
+0000025615 00000 n 
+0000025753 00000 n 
+0000025877 00000 n 
+0000026006 00000 n 
+0000026138 00000 n 
+0000026274 00000 n 
+0000026402 00000 n 
+0000026529 00000 n 
+0000026658 00000 n 
+0000026791 00000 n 
+0000026893 00000 n 
+0000027241 00000 n 
+0000027327 00000 n 
+trailer
+<<
+/Size 25
+/Root 24 0 R
+/Info 23 0 R
+/ID [ <F4F0CCE6500C09A53B4917C8CC4CA56A> <F4F0CCE6500C09A53B4917C8CC4CA56A> ]
+>>
+startxref
+27431
+%%EOF

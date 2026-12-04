@@ -1,110 +1,57 @@
-using System.Security.Claims;
 using MDMS.Application.Interfaces;
-using MDMS.Infrastructure.Data;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 namespace MDMS.API.Controllers;
 
+[Authorize]
 [ApiController]
 [Route("api/[controller]")]
 public sealed class NotificationsController : ControllerBase
 {
-    private readonly IEndUserReadService _endUserReadService;
-    private readonly MdmsDbContext _db;
+    private readonly IOperationsService _operationsService;
+    private readonly ICurrentUserService _currentUser;
 
-    public NotificationsController(IEndUserReadService endUserReadService, MdmsDbContext db)
+    public NotificationsController(IOperationsService operationsService, ICurrentUserService currentUser)
     {
-        _endUserReadService = endUserReadService;
-        _db = db;
+        _operationsService = operationsService;
+        _currentUser = currentUser;
     }
 
     [HttpGet]
     public async Task<IActionResult> GetNotifications(
-        [FromQuery] int? userId,
         [FromQuery] bool unreadOnly = false,
         CancellationToken cancellationToken = default)
     {
-        if (!userId.HasValue && int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var sessionUserId))
-        {
-            userId = sessionUserId;
-        }
-
-        var query = _db.Notifications
-            .AsNoTracking()
-            .Include(n => n.User)
-            .AsQueryable();
-
-        if (userId.HasValue)
-        {
-            query = query.Where(n => n.UserId == userId.Value);
-        }
-
-        if (unreadOnly)
-        {
-            query = query.Where(n => !n.IsRead);
-        }
-
-        var items = await query
-            .OrderByDescending(n => n.Timestamp)
-            .Select(n => new
-            {
-                id = n.Id.ToString(),
-                userId = n.UserId.ToString(),
-                zoneId = n.User.ZoneId.HasValue ? n.User.ZoneId.Value.ToString() : "",
-                title = n.Title,
-                message = n.Message,
-                type = n.Category.ToString(),
-                read = n.IsRead,
-                createdAt = n.Timestamp.ToString("O")
-            })
-            .ToListAsync(cancellationToken);
-
-        return Ok(items);
+        var user = await RequireActiveUserAsync(cancellationToken);
+        var feed = await _operationsService.GetNotificationFeedAsync(user.DomainUserId, unreadOnly, cancellationToken);
+        return Ok(feed);
     }
 
-    [Authorize]
     [HttpPatch("{id:int}/read")]
-    public async Task<IActionResult> MarkAsRead(int id, CancellationToken cancellationToken)
+    public async Task<IActionResult> MarkRead(int id, CancellationToken cancellationToken = default)
     {
-        var notification = await _db.Notifications.FirstOrDefaultAsync(n => n.Id == id, cancellationToken);
-        if (notification is null)
-        {
-            return NotFound(new { message = $"Notification {id} was not found." });
-        }
-
-        if (int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var sessionUserId) &&
-            notification.UserId != sessionUserId)
-        {
-            return Forbid();
-        }
-
-        notification.IsRead = true;
-        await _db.SaveChangesAsync(cancellationToken);
-
-        return Ok(new { id = notification.Id, isRead = true });
+        var user = await RequireActiveUserAsync(cancellationToken);
+        await _operationsService.MarkNotificationReadAsync(id, user.DomainUserId, cancellationToken);
+        return Ok(new { id, isRead = true });
     }
 
-    [Authorize]
     [HttpPost("read-all")]
-    public async Task<IActionResult> MarkAllAsRead(CancellationToken cancellationToken)
+    public async Task<IActionResult> MarkAllRead(CancellationToken cancellationToken = default)
     {
-        if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var sessionUserId))
+        var user = await RequireActiveUserAsync(cancellationToken);
+        var updatedCount = await _operationsService.MarkAllNotificationsReadAsync(user.DomainUserId, cancellationToken);
+        return Ok(new { markedAsRead = updatedCount });
+    }
+
+    private async Task<CurrentUserContext> RequireActiveUserAsync(CancellationToken ct)
+    {
+        var user = await _currentUser.GetCurrentUserAsync(ct)
+            ?? throw new UnauthorizedAccessException("User account is not available.");
+        if (!user.IsActive)
         {
-            return Unauthorized();
+            throw new UnauthorizedAccessException("This account is deactivated.");
         }
-
-        var unread = await _db.Notifications
-            .Where(n => n.UserId == sessionUserId && !n.IsRead)
-            .ToListAsync(cancellationToken);
-
-        foreach (var n in unread)
-        {
-            n.IsRead = true;
-        }
-        await _db.SaveChangesAsync(cancellationToken);
-
-        return Ok(new { updatedCount = unread.Count });
+        return user;
     }
 }
