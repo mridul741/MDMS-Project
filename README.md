@@ -25,13 +25,11 @@ A multi-role Meter Data Management System built with **React 19**, **TypeScript*
    ```powershell
    Copy-Item Backend\MDMS.API\appsettings.Development.example.json Backend\MDMS.API\appsettings.Development.json
    ```
-2. Edit `Backend\MDMS.API\appsettings.Development.json` and set `ConnectionStrings:DefaultConnection` to your PostgreSQL instance:
-   ```json
-   "ConnectionStrings": {
-     "DefaultConnection": "Host=localhost;Port=5432;Database=mdms_dev;Username=postgres;Password=YOUR_PASSWORD"
-   }
-   ```
-3. Run the .NET Web API (automatically runs EF Core migrations and seeds PostgreSQL in Development):
+2. Edit `Backend\MDMS.API\appsettings.Development.json` and configure:
+   - `ConnectionStrings:DefaultConnection` → your PostgreSQL connection (`Host=localhost;Port=5432;Database=mdms_dev;Username=postgres;Password=YOUR_PASSWORD`)
+   - `JwtSettings:SigningKey` → a secret string of **at least 32 characters**
+   - `Cors:AllowedOrigins` → include `"http://localhost:5173"`
+3. Run the .NET Web API (automatically runs EF Core migrations, seeds PostgreSQL data, and creates ASP.NET Identity logins in Development):
    ```powershell
    dotnet run --project Backend\MDMS.API
    ```
@@ -51,27 +49,27 @@ A multi-role Meter Data Management System built with **React 19**, **TypeScript*
 
 ---
 
-## Email Implementation (PostgreSQL Dev Mailbox)
+## Email Implementation (SMTP + Dev Mailbox)
 
-Browser clients never hold SMTP credentials. Outgoing credentials and password reset emails are persisted in PostgreSQL (`MailMessages` table) via `Backend/MDMS.API/Controllers/MailsController.cs` and `AuthController.cs`:
-- View all sent emails at **`/dev/mailbox`** (`src/features/auth/pages/DevMailbox.tsx`).
-- Clicking a reset link inside `/dev/mailbox` opens `/reset-password/:token` directly inside the application.
-- Password reset tokens are stored in PostgreSQL (`PasswordResetTokens`) with a **30-minute expiry** and **single-use** enforcement (`Used = true` after reset).
+Browser clients never hold SMTP credentials. The .NET Backend handles password-reset and credentials emails server-side via `SmtpSettings` (in `appsettings.Development.json` / User Secrets) and `FrontendCompatController` (`/api/mails`):
+- View previewed outgoing emails at **`/dev/mailbox`** (`src/features/auth/pages/DevMailbox.tsx`).
+- Password reset tokens are generated and validated server-side via ASP.NET Core Identity (`POST /api/auth/forgot-password`, `POST /api/auth/reset-password`).
 
 ---
 
 ## Demo Login Credentials
 
-All seeded PostgreSQL accounts use the password: **`Password@123`**
+All seeded PostgreSQL Identity accounts use the password: **`Mdms@1234`**
 
-| Role | Email | Scope |
-| :--- | :--- | :--- |
-| **Enterprise Admin** | `enterprise.admin@mdms.local` | All zones |
-| **Zone Admin** | `zone.north@mdms.local` | Assigned Zone 1 |
-| **Zone Admin** | `zone.south@mdms.local` | Assigned Zone 2 |
-| **Zone Admin** | `zone.east@mdms.local` | Assigned Zone 3 |
-| **Zone Admin** | `zone.west@mdms.local` | Assigned Zone 4 |
-| **End-User** | `customer01@mdms.local` | Customer 1 (`customer01`–`customer48`) |
+| Role | Status | Email | Scope |
+| :--- | :--- | :--- | :--- |
+| **Enterprise Admin** | Active | `enterprise.admin@mdms.local` | All zones |
+| **Zone Admin** | Active | `zone.north@mdms.local` | Assigned Zone 1 |
+| **Zone Admin** | Active | `zone.south@mdms.local` | Assigned Zone 2 |
+| **Zone Admin** | Active | `zone.east@mdms.local` | Assigned Zone 3 |
+| **Zone Admin** | Active | `zone.west@mdms.local` | Assigned Zone 4 |
+| **End-User** | Active | `customer01@mdms.local` | Customer 1 (`customer01`–`customer48`) |
+| **End-User** | Deactivated | `customer24@mdms.local` | Blocked at login (testing) |
 
 ---
 
