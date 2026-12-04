@@ -7,3 +7,7 @@ public sealed record NotificationDto(
     string Message,
     bool IsRead,
     DateTime Timestamp);
+
+public sealed record NotificationsFeedDto(
+    int UnreadCount,
+    IReadOnlyList<NotificationDto> Items);

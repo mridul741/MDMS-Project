@@ -92,6 +92,9 @@ public sealed class EndUserReadService : IEndUserReadService
         string? status,
         int page,
         int pageSize,
+        string? search = null,
+        string? sortBy = null,
+        string? sortDir = null,
         CancellationToken ct = default)
     {
         page = Math.Max(1, page);
@@ -114,10 +117,25 @@ public sealed class EndUserReadService : IEndUserReadService
             query = query.Where(b => b.Status == parsedStatus);
         }
 
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim().ToLowerInvariant();
+            query = query.Where(b => b.Meter.MeterNumber.ToLower().Contains(term));
+        }
+
+        var desc = string.Equals(sortDir, "desc", StringComparison.OrdinalIgnoreCase);
+        query = (sortBy?.Trim().ToLowerInvariant()) switch
+        {
+            "amount" or "totalamount" => desc ? query.OrderByDescending(b => b.TotalAmount) : query.OrderBy(b => b.TotalAmount),
+            "duedate" => desc ? query.OrderByDescending(b => b.DueDate) : query.OrderBy(b => b.DueDate),
+            "status" => desc ? query.OrderByDescending(b => b.Status) : query.OrderBy(b => b.Status),
+            "month" or "billingmonth" => desc ? query.OrderByDescending(b => b.BillingMonth) : query.OrderBy(b => b.BillingMonth),
+            _ => query.OrderByDescending(b => b.BillingMonth)
+        };
+
         var totalCount = await query.CountAsync(ct);
 
         var items = await query
-            .OrderByDescending(b => b.BillingMonth)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .Select(b => new BillSummaryDto(

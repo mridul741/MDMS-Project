@@ -80,6 +80,8 @@ public sealed class ZoneAdminReadService : IZoneAdminReadService
         string? status,
         int page,
         int pageSize,
+        string? sortBy = null,
+        string? sortDir = null,
         CancellationToken ct = default)
     {
         page = Math.Max(1, page);
@@ -117,10 +119,20 @@ public sealed class ZoneAdminReadService : IZoneAdminReadService
                 m.Zone.Name.ToLower().Contains(term));
         }
 
+        var desc = string.Equals(sortDir, "desc", StringComparison.OrdinalIgnoreCase);
+        query = (sortBy?.Trim().ToLowerInvariant()) switch
+        {
+            "meternumber" => desc ? query.OrderByDescending(m => m.MeterNumber) : query.OrderBy(m => m.MeterNumber),
+            "owner" or "ownername" => desc ? query.OrderByDescending(m => m.Owner.Name) : query.OrderBy(m => m.Owner.Name),
+            "zone" or "zonename" => desc ? query.OrderByDescending(m => m.Zone.Name) : query.OrderBy(m => m.Zone.Name),
+            "status" => desc ? query.OrderByDescending(m => m.Status) : query.OrderBy(m => m.Status),
+            "lastreading" => desc ? query.OrderByDescending(m => m.LastReading) : query.OrderBy(m => m.LastReading),
+            _ => query.OrderBy(m => m.Id)
+        };
+
         var totalCount = await query.CountAsync(ct);
 
         var items = await query
-            .OrderBy(m => m.Id)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .Select(m => new MeterListItemDto(
@@ -212,6 +224,9 @@ public sealed class ZoneAdminReadService : IZoneAdminReadService
         string? search,
         int page,
         int pageSize,
+        string? status = null,
+        string? sortBy = null,
+        string? sortDir = null,
         CancellationToken ct = default)
     {
         page = Math.Max(1, page);
@@ -228,6 +243,12 @@ public sealed class ZoneAdminReadService : IZoneAdminReadService
             query = query.Where(u => u.ZoneId == effectiveZoneId.Value);
         }
 
+        if (!string.IsNullOrWhiteSpace(status) &&
+            Enum.TryParse<EntityStatus>(status.Trim(), ignoreCase: true, out var parsedStatus))
+        {
+            query = query.Where(u => u.Status == parsedStatus);
+        }
+
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim().ToLowerInvariant();
@@ -237,10 +258,19 @@ public sealed class ZoneAdminReadService : IZoneAdminReadService
                 u.Phone.ToLower().Contains(term));
         }
 
+        var desc = string.Equals(sortDir, "desc", StringComparison.OrdinalIgnoreCase);
+        query = (sortBy?.Trim().ToLowerInvariant()) switch
+        {
+            "name" => desc ? query.OrderByDescending(u => u.Name) : query.OrderBy(u => u.Name),
+            "email" => desc ? query.OrderByDescending(u => u.Email) : query.OrderBy(u => u.Email),
+            "status" => desc ? query.OrderByDescending(u => u.Status) : query.OrderBy(u => u.Status),
+            "metercount" => desc ? query.OrderByDescending(u => u.Meters.Count) : query.OrderBy(u => u.Meters.Count),
+            _ => query.OrderBy(u => u.Id)
+        };
+
         var totalCount = await query.CountAsync(ct);
 
         var items = await query
-            .OrderBy(u => u.Id)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .Select(u => new CustomerListItemDto(
@@ -301,6 +331,9 @@ public sealed class ZoneAdminReadService : IZoneAdminReadService
         string? status,
         int page,
         int pageSize,
+        string? search = null,
+        string? sortBy = null,
+        string? sortDir = null,
         CancellationToken ct = default)
     {
         page = Math.Max(1, page);
@@ -335,10 +368,28 @@ public sealed class ZoneAdminReadService : IZoneAdminReadService
             query = query.Where(a => a.Status == parsedStatus);
         }
 
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim().ToLowerInvariant();
+            query = query.Where(a =>
+                a.Title.ToLower().Contains(term) ||
+                a.Message.ToLower().Contains(term) ||
+                (a.Meter != null && a.Meter.MeterNumber.ToLower().Contains(term)));
+        }
+
+        var desc = string.Equals(sortDir, "desc", StringComparison.OrdinalIgnoreCase);
+        query = (sortBy?.Trim().ToLowerInvariant()) switch
+        {
+            "severity" => desc ? query.OrderByDescending(a => a.Severity) : query.OrderBy(a => a.Severity),
+            "status" => desc ? query.OrderByDescending(a => a.Status) : query.OrderBy(a => a.Status),
+            "zone" => desc ? query.OrderByDescending(a => a.Zone.Name) : query.OrderBy(a => a.Zone.Name),
+            "timestamp" => desc ? query.OrderByDescending(a => a.Timestamp) : query.OrderBy(a => a.Timestamp),
+            _ => query.OrderByDescending(a => a.Timestamp)
+        };
+
         var totalCount = await query.CountAsync(ct);
 
         var items = await query
-            .OrderByDescending(a => a.Timestamp)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .Select(a => new AlertDto(

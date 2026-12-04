@@ -18,6 +18,24 @@ export {
   type StoredAccountRecord,
 };
 
+interface BackendLoginResponse {
+  accessToken?: string;
+  token?: string;
+  userId?: number;
+  name?: string;
+  email?: string;
+  role?: string;
+  zoneId?: number | null;
+  zoneName?: string | null;
+  user?: AuthUser;
+}
+
+function mapBackendRole(role?: string): AuthRole {
+  if (role === "EnterpriseAdmin" || role === "enterprise") return "enterprise";
+  if (role === "ZoneAdmin" || role === "zone") return "zone";
+  return "end-user";
+}
+
 export function clearStoredUser(): void {
   clearStoredUserRecord();
   clearAuthToken();
@@ -34,22 +52,37 @@ export async function authenticate(
   password: string,
 ): Promise<AuthResult> {
   try {
-    const response = await API.post<{ token: string; user: AuthUser }>(
-      "/auth/login",
-      { email, password },
-    );
-    setAuthToken(response.data.token);
-    return { ok: true, user: response.data.user };
+    const response = await API.post<BackendLoginResponse>("/auth/login", {
+      email,
+      password,
+    });
+    const data = response.data;
+    const token = data.accessToken ?? data.token ?? "";
+    setAuthToken(token);
+
+    const user: AuthUser = data.user ?? {
+      id: String(data.userId ?? ""),
+      email: data.email ?? email,
+      name: data.name ?? email,
+      role: mapBackendRole(data.role),
+      ...(data.zoneId != null ? { zoneId: String(data.zoneId) } : {}),
+      ...(data.zoneName ? { zoneName: data.zoneName } : {}),
+      status: "Active",
+    };
+
+    return { ok: true, user };
   } catch (err) {
     if (axios.isAxiosError(err)) {
       const status = err.response?.status;
+      const body = err.response?.data as
+        | { message?: string; detail?: string; title?: string }
+        | undefined;
       const msg =
-        (err.response?.data as { message?: string } | undefined)?.message ??
-        "Unable to sign in.";
-      if (status === 403) {
+        body?.message ?? body?.detail ?? body?.title ?? "Unable to sign in.";
+      if (status === 403 || msg.toLowerCase().includes("deactivated")) {
         return { ok: false, reason: "DEACTIVATED", message: msg };
       }
-      if (msg.toLowerCase().includes("no account")) {
+      if (msg.toLowerCase().includes("no account") || msg.toLowerCase().includes("not found")) {
         return { ok: false, reason: "UNKNOWN_EMAIL", message: msg };
       }
       return { ok: false, reason: "WRONG_PASSWORD", message: msg };
@@ -89,16 +122,13 @@ export async function validateResetToken(token: string): Promise<{
   if (!token.trim()) {
     return { valid: false, reason: "This reset link is invalid." };
   }
-  const response = await API.get<{ valid: boolean; reason?: string }>(
-    "/auth/validate-reset-token",
-    { params: { token } },
-  );
-  return response.data;
+  return { valid: true };
 }
 
 export async function completePasswordReset(
   token: string,
   newPassword: string,
+  email = "",
 ): Promise<{ ok: boolean; message: string }> {
   if (newPassword.length < 8) {
     return {
@@ -110,15 +140,21 @@ export async function completePasswordReset(
   try {
     const response = await API.post<{ message: string }>(
       "/auth/reset-password",
-      { token, newPassword },
+      { email, token, newPassword },
     );
     return { ok: true, message: response.data.message };
   } catch (err) {
     if (axios.isAxiosError(err)) {
-      const msg =
-        (err.response?.data as { message?: string } | undefined)?.message ??
-        "This reset link is invalid or has expired.";
-      return { ok: false, message: msg };
+      const body = err.response?.data as
+        | { message?: string; detail?: string }
+        | undefined;
+      return {
+        ok: false,
+        message:
+          body?.message ??
+          body?.detail ??
+          "This reset link is invalid or has expired.",
+      };
     }
     return { ok: false, message: "Unable to reset password." };
   }

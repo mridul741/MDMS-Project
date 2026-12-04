@@ -1,78 +1,74 @@
-using System.Security.Claims;
+using MDMS.Application.DTOs.Crud;
 using MDMS.Application.Interfaces;
-using MDMS.Domain.Entities;
-using MDMS.Domain.Enums;
-using MDMS.Infrastructure.Data;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 namespace MDMS.API.Controllers;
 
+[Authorize(Policy = "EnterpriseOnly")]
 [ApiController]
 [Route("api/[controller]")]
 public sealed class UsersController : ControllerBase
 {
     private readonly IEnterpriseAdminReadService _enterpriseAdminReadService;
-    private readonly MdmsDbContext _db;
+    private readonly ICrudWriteService _crudWriteService;
+    private readonly ICurrentUserService _currentUser;
 
-    public UsersController(IEnterpriseAdminReadService enterpriseAdminReadService, MdmsDbContext db)
+    public UsersController(
+        IEnterpriseAdminReadService enterpriseAdminReadService,
+        ICrudWriteService crudWriteService,
+        ICurrentUserService currentUser)
     {
         _enterpriseAdminReadService = enterpriseAdminReadService;
-        _db = db;
+        _crudWriteService = crudWriteService;
+        _currentUser = currentUser;
     }
-
-    public sealed record UpdateUserStatusRequest(string Status);
 
     [HttpGet]
     public async Task<IActionResult> GetUsers(
         [FromQuery] int? year = null,
+        [FromQuery] string? search = null,
+        [FromQuery] string? role = null,
+        [FromQuery] string? status = null,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] string? sortDir = null,
         CancellationToken cancellationToken = default)
     {
-        var result = await _enterpriseAdminReadService.GetUsersAsync(year, cancellationToken);
+        var result = await _enterpriseAdminReadService.GetUsersAsync(
+            year, search, role, status, sortBy, sortDir, cancellationToken);
         return Ok(result);
     }
 
-    [Authorize(Roles = "enterprise")]
+    [HttpPut("{id:int}")]
+    public async Task<IActionResult> UpdateUser(
+        int id,
+        [FromBody] UpdateUserRequestDto request,
+        CancellationToken cancellationToken)
+    {
+        var actor = await RequireActiveActorAsync(cancellationToken);
+        var updated = await _crudWriteService.UpdateUserAsync(id, request, actor, cancellationToken);
+        return Ok(updated);
+    }
+
     [HttpPatch("{id:int}/status")]
     public async Task<IActionResult> UpdateUserStatus(
         int id,
-        [FromBody] UpdateUserStatusRequest request,
-        CancellationToken cancellationToken = default)
+        [FromBody] UpdateStatusRequestDto request,
+        CancellationToken cancellationToken)
     {
-        var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == id, cancellationToken);
-        if (user is null)
+        var actor = await RequireActiveActorAsync(cancellationToken);
+        var result = await _crudWriteService.UpdateUserStatusAsync(id, request, actor, cancellationToken);
+        return Ok(result);
+    }
+
+    private async Task<CurrentUserContext> RequireActiveActorAsync(CancellationToken ct)
+    {
+        var user = await _currentUser.GetCurrentUserAsync(ct)
+            ?? throw new UnauthorizedAccessException("User account is not available.");
+        if (!user.IsActive)
         {
-            return NotFound(new { message = $"User {id} was not found." });
+            throw new UnauthorizedAccessException("This account is deactivated.");
         }
-
-        var nextStatus = request.Status.Equals("Active", StringComparison.OrdinalIgnoreCase)
-            ? EntityStatus.Active
-            : EntityStatus.Deactivated;
-
-        user.Status = nextStatus;
-        user.DeactivatedAtUtc = nextStatus == EntityStatus.Deactivated ? DateTime.UtcNow : null;
-
-        int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var actorId);
-        var actorName = User.FindFirstValue(ClaimTypes.Name) ?? "Enterprise Admin";
-        _db.AuditLogs.Add(new AuditLog
-        {
-            LogCode = $"AUD-{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}",
-            Timestamp = DateTime.UtcNow,
-            UserId = actorId > 0 ? actorId : null,
-            UserName = actorName,
-            Action = nextStatus == EntityStatus.Active ? "Activate User" : "Deactivate User",
-            Resource = $"User:{user.Email}",
-            Status = AuditStatus.Success
-        });
-
-        await _db.SaveChangesAsync(cancellationToken);
-
-        return Ok(new
-        {
-            id = user.Id,
-            status = nextStatus == EntityStatus.Active ? "Active" : "Inactive",
-            deactivatedAtUtc = user.DeactivatedAtUtc
-        });
+        return user;
     }
 }

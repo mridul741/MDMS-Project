@@ -1,33 +1,41 @@
-using System.Security.Claims;
+using System.Collections.Concurrent;
 using System.Text.Json;
-using MDMS.Domain.Entities;
+using MDMS.Application.Interfaces;
 using MDMS.Domain.Enums;
 using MDMS.Infrastructure.Data;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace MDMS.API.Controllers;
 
 /// <summary>
-/// Provides PostgreSQL-backed endpoints matching the React frontend's resource paths and
-/// _page/_per_page/_sort/_where pagination contract.
+/// Compatibility endpoints so the React frontend's resource paths and _page/_per_page/_where
+/// queries work directly against PostgreSQL alongside the typed REST endpoints.
 /// </summary>
 [ApiController]
 [Route("api")]
 public sealed class FrontendCompatController : ControllerBase
 {
     private readonly MdmsDbContext _db;
+    private readonly ICurrentUserService _currentUser;
 
-    public FrontendCompatController(MdmsDbContext db)
+    private static readonly ConcurrentQueue<MailItem> MailQueue = new();
+    private static int _mailSeq = 1;
+
+    public sealed record MailItem(string Id, string To, string Subject, string Body, string? Link, string Type, string CreatedAt);
+    public sealed record CreateMailDto(string To, string Subject, string Body, string? Link, string? Type);
+
+    public FrontendCompatController(MdmsDbContext db, ICurrentUserService currentUser)
     {
         _db = db;
+        _currentUser = currentUser;
     }
 
     internal static int? ParseZoneId(string? zoneIdParam)
     {
         if (string.IsNullOrWhiteSpace(zoneIdParam)) return null;
         if (int.TryParse(zoneIdParam, out var id)) return id;
-        // Map legacy "Z001" / "ZN-001" -> numeric suffix
         var digits = new string(zoneIdParam.Where(char.IsDigit).ToArray());
         return int.TryParse(digits, out var parsed) ? parsed : null;
     }
@@ -102,6 +110,28 @@ public sealed class FrontendCompatController : ControllerBase
         return (search, filters);
     }
 
+    [HttpGet("mails")]
+    public IActionResult GetMails()
+    {
+        return Ok(MailQueue.Reverse().ToList());
+    }
+
+    [HttpPost("mails")]
+    public IActionResult CreateMail([FromBody] CreateMailDto request)
+    {
+        var item = new MailItem(
+            $"MAIL-{Interlocked.Increment(ref _mailSeq)}",
+            request.To,
+            request.Subject,
+            request.Body,
+            request.Link,
+            string.IsNullOrWhiteSpace(request.Type) ? "credentials" : request.Type,
+            DateTime.UtcNow.ToString("O"));
+        MailQueue.Enqueue(item);
+        return Ok(item);
+    }
+
+    [Authorize]
     [HttpGet("endUsers")]
     public async Task<IActionResult> GetEndUsers(
         [FromQuery] string? zoneId = null,
@@ -110,11 +140,12 @@ public sealed class FrontendCompatController : ControllerBase
         [FromQuery(Name = "_where")] string? where = null,
         CancellationToken cancellationToken = default)
     {
+        var current = await _currentUser.GetCurrentUserAsync(cancellationToken);
         var (search, filters) = ParseWhere(where);
         var resolvedZoneId = ParseZoneId(zoneId ?? filters.GetValueOrDefault("zoneId"));
-        if (User.IsInRole("zone") && int.TryParse(User.FindFirstValue("zoneId"), out var sessionZoneId))
+        if (current?.Role == "ZoneAdmin" && current.ZoneId.HasValue)
         {
-            resolvedZoneId = sessionZoneId;
+            resolvedZoneId = current.ZoneId.Value;
         }
 
         var query = _db.Users.AsNoTracking().Where(u => u.Role == UserRole.Customer);
@@ -148,17 +179,16 @@ public sealed class FrontendCompatController : ControllerBase
                 name = u.Name,
                 email = u.Email,
                 phone = u.Phone,
-                address = u.Address,
                 zoneId = u.ZoneId.HasValue ? u.ZoneId.Value.ToString() : "",
                 status = u.Status == EntityStatus.Active ? "Active" : "Inactive",
-                createdAt = u.CreatedAtUtc,
-                deactivatedAt = u.DeactivatedAtUtc
+                createdAt = u.CreatedAtUtc
             })
             .ToListAsync(cancellationToken);
 
         return page.HasValue ? Ok(ToJsonPage(items, page.Value, perPage)) : Ok(items);
     }
 
+    [Authorize]
     [HttpGet("endUsers/{id:int}")]
     public async Task<IActionResult> GetEndUserById(int id, CancellationToken cancellationToken)
     {
@@ -173,11 +203,9 @@ public sealed class FrontendCompatController : ControllerBase
             name = u.Name,
             email = u.Email,
             phone = u.Phone,
-            address = u.Address,
             zoneId = u.ZoneId?.ToString() ?? "",
             status = u.Status == EntityStatus.Active ? "Active" : "Inactive",
             createdAt = u.CreatedAtUtc,
-            deactivatedAt = u.DeactivatedAtUtc,
             notificationPreferences = new
             {
                 email = u.NotificationPreference?.EmailEnabled ?? true,
@@ -188,6 +216,7 @@ public sealed class FrontendCompatController : ControllerBase
         });
     }
 
+    [Authorize]
     [HttpGet("zoneAdmins")]
     public async Task<IActionResult> GetZoneAdmins(
         [FromQuery(Name = "_page")] int? page = null,
@@ -209,9 +238,7 @@ public sealed class FrontendCompatController : ControllerBase
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim().ToLower();
-            query = query.Where(u =>
-                u.Name.ToLower().Contains(term) ||
-                u.Email.ToLower().Contains(term));
+            query = query.Where(u => u.Name.ToLower().Contains(term) || u.Email.ToLower().Contains(term));
         }
 
         var items = await query
@@ -223,14 +250,14 @@ public sealed class FrontendCompatController : ControllerBase
                 email = u.Email,
                 zoneId = u.ZoneId.HasValue ? u.ZoneId.Value.ToString() : "",
                 status = u.Status == EntityStatus.Active ? "Active" : "Inactive",
-                createdAt = u.CreatedAtUtc,
-                deactivatedAt = u.DeactivatedAtUtc
+                createdAt = u.CreatedAtUtc
             })
             .ToListAsync(cancellationToken);
 
         return page.HasValue ? Ok(ToJsonPage(items, page.Value, perPage)) : Ok(items);
     }
 
+    [Authorize]
     [HttpGet("auditLogs")]
     public async Task<IActionResult> GetAuditLogs(
         [FromQuery(Name = "_page")] int? page = null,
@@ -273,15 +300,17 @@ public sealed class FrontendCompatController : ControllerBase
         return page.HasValue ? Ok(ToJsonPage(items, page.Value, perPage)) : Ok(items);
     }
 
+    [Authorize]
     [HttpGet("zoneConsumption")]
     public async Task<IActionResult> GetZoneConsumption(
         [FromQuery] string? zoneId = null,
         CancellationToken cancellationToken = default)
     {
+        var current = await _currentUser.GetCurrentUserAsync(cancellationToken);
         var resolvedZoneId = ParseZoneId(zoneId);
-        if (User.IsInRole("zone") && int.TryParse(User.FindFirstValue("zoneId"), out var sessionZoneId))
+        if (current?.Role == "ZoneAdmin" && current.ZoneId.HasValue)
         {
-            resolvedZoneId = sessionZoneId;
+            resolvedZoneId = current.ZoneId.Value;
         }
 
         var zonesQuery = _db.Zones.AsNoTracking().AsQueryable();
@@ -314,6 +343,7 @@ public sealed class FrontendCompatController : ControllerBase
         return Ok(result);
     }
 
+    [Authorize]
     [HttpGet("billDays")]
     public async Task<IActionResult> GetBillDays(
         [FromQuery] string? customerId = null,
@@ -342,6 +372,7 @@ public sealed class FrontendCompatController : ControllerBase
         return Ok(items);
     }
 
+    [Authorize]
     [HttpGet("hourlyReadings")]
     public async Task<IActionResult> GetHourlyReadings(
         [FromQuery] string? customerId = null,
@@ -371,6 +402,7 @@ public sealed class FrontendCompatController : ControllerBase
         return Ok(items);
     }
 
+    [Authorize]
     [HttpGet("enterpriseSettings")]
     public async Task<IActionResult> GetEnterpriseSettingsCompat(CancellationToken cancellationToken)
     {

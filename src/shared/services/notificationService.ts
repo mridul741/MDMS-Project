@@ -13,6 +13,18 @@ export interface AppNotification {
   createdAt: string;
 }
 
+interface BackendNotificationItem {
+  id: number | string;
+  category?: string;
+  type?: string;
+  title: string;
+  message: string;
+  isRead?: boolean;
+  read?: boolean;
+  timestamp?: string;
+  createdAt?: string;
+}
+
 export const NOTIFICATIONS_UPDATED_EVENT = "mdms:notifications-updated";
 
 export function notifyNotificationsUpdated(): void {
@@ -22,12 +34,35 @@ export function notifyNotificationsUpdated(): void {
 export async function getNotificationsForUser(
   user: Pick<AuthUser, "id" | "role" | "zoneId">,
 ): Promise<AppNotification[]> {
-  const response = await API.get<AppNotification[]>("/notifications", {
-    params: {
-      userId: user.id,
-    },
+  const response = await API.get<
+    AppNotification[] | { items?: BackendNotificationItem[] }
+  >("/notifications", {
+    params: { userId: user.id },
   });
-  return response.data;
+
+  const rawItems = Array.isArray(response.data)
+    ? response.data
+    : response.data?.items ?? [];
+
+  return rawItems.map((item) => ({
+    id: String(item.id),
+    userId: user.id,
+    zoneId: user.zoneId ?? "",
+    title: item.title,
+    message: item.message,
+    type:
+      ("type" in item ? item.type : undefined) ??
+      ("category" in item ? item.category : undefined) ??
+      "System",
+    read:
+      ("read" in item ? item.read : undefined) ??
+      ("isRead" in item ? item.isRead : undefined) ??
+      false,
+    createdAt:
+      ("createdAt" in item ? item.createdAt : undefined) ??
+      ("timestamp" in item ? item.timestamp : undefined) ??
+      new Date().toISOString(),
+  }));
 }
 
 export async function markNotificationAsRead(

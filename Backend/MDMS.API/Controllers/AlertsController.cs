@@ -1,22 +1,25 @@
-using System.Security.Claims;
 using MDMS.Application.Interfaces;
 using MDMS.Domain.Enums;
 using MDMS.Infrastructure.Data;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace MDMS.API.Controllers;
 
+[Authorize(Policy = "ZoneAdminOrEnterprise")]
 [ApiController]
 [Route("api/[controller]")]
 public sealed class AlertsController : ControllerBase
 {
     private readonly IZoneAdminReadService _zoneAdminReadService;
+    private readonly ICurrentUserService _currentUser;
     private readonly MdmsDbContext _db;
 
-    public AlertsController(IZoneAdminReadService zoneAdminReadService, MdmsDbContext db)
+    public AlertsController(IZoneAdminReadService zoneAdminReadService, ICurrentUserService currentUser, MdmsDbContext db)
     {
         _zoneAdminReadService = zoneAdminReadService;
+        _currentUser = currentUser;
         _db = db;
     }
 
@@ -28,39 +31,44 @@ public sealed class AlertsController : ControllerBase
         [FromQuery] string? status = null,
         [FromQuery] int? page = null,
         [FromQuery] int pageSize = 20,
+        [FromQuery] string? search = null,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] string? sortDir = null,
         [FromQuery(Name = "_page")] int? jsonPage = null,
         [FromQuery(Name = "_per_page")] int jsonPerPage = 10,
         [FromQuery(Name = "_where")] string? where = null,
         CancellationToken cancellationToken = default)
     {
-        var (search, whereFilters) = FrontendCompatController.ParseWhere(where);
-        if (string.IsNullOrWhiteSpace(severity) && whereFilters.TryGetValue("severity", out var wsev))
+        var user = await _currentUser.GetCurrentUserAsync(cancellationToken)
+            ?? throw new UnauthorizedAccessException("User account is not available.");
+        if (!user.IsActive)
         {
-            severity = wsev;
-        }
-        if (string.IsNullOrWhiteSpace(status) && whereFilters.TryGetValue("status", out var wst))
-        {
-            status = wst;
+            throw new UnauthorizedAccessException("This account is deactivated.");
         }
 
-        var resolvedZoneId = FrontendCompatController.ParseZoneId(zoneId);
-        if (User.IsInRole("zone") && int.TryParse(User.FindFirstValue("zoneId"), out var sessionZoneId))
+        var (whereSearch, whereFilters) = FrontendCompatController.ParseWhere(where);
+        search ??= whereSearch;
+        if (string.IsNullOrWhiteSpace(severity) && whereFilters.TryGetValue("severity", out var wsev)) severity = wsev;
+        if (string.IsNullOrWhiteSpace(status) && whereFilters.TryGetValue("status", out var wst)) status = wst;
+
+        var effectiveZoneId = FrontendCompatController.ParseZoneId(zoneId);
+        if (user.Role == "ZoneAdmin")
         {
-            resolvedZoneId = sessionZoneId;
+            effectiveZoneId = user.ZoneId ?? throw new UnauthorizedAccessException("Zone Admin has no assigned zone.");
             scope = "zone";
         }
 
         if (page.HasValue && !jsonPage.HasValue)
         {
             var result = await _zoneAdminReadService.GetAlertsAsync(
-                scope, resolvedZoneId, severity, status, page.Value, pageSize, cancellationToken);
+                scope, effectiveZoneId, severity, status, page.Value, pageSize, search, sortBy, sortDir, cancellationToken);
             return Ok(result);
         }
 
         var query = _db.Alerts.AsNoTracking().AsQueryable();
-        if (resolvedZoneId.HasValue)
+        if (effectiveZoneId.HasValue)
         {
-            query = query.Where(a => a.ZoneId == resolvedZoneId.Value);
+            query = query.Where(a => a.ZoneId == effectiveZoneId.Value);
         }
         if (!string.IsNullOrWhiteSpace(severity) && !severity.Equals("All", StringComparison.OrdinalIgnoreCase) &&
             Enum.TryParse<AlertSeverity>(severity, true, out var parsedSev))

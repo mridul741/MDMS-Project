@@ -14,6 +14,8 @@ public interface IZoneAdminReadService
         string? status,
         int page,
         int pageSize,
+        string? sortBy = null,
+        string? sortDir = null,
         CancellationToken ct = default);
 
     Task<MeterDetailDto?> GetMeterByIdAsync(int meterId, CancellationToken ct = default);
@@ -23,6 +25,9 @@ public interface IZoneAdminReadService
         string? search,
         int page,
         int pageSize,
+        string? status = null,
+        string? sortBy = null,
+        string? sortDir = null,
         CancellationToken ct = default);
 
     Task<CustomerDetailDto?> GetCustomerByIdAsync(int customerId, CancellationToken ct = default);
@@ -34,6 +39,9 @@ public interface IZoneAdminReadService
         string? status,
         int page,
         int pageSize,
+        string? search = null,
+        string? sortBy = null,
+        string? sortDir = null,
         CancellationToken ct = default);
 
     Task<ZoneSettingDto?> GetZoneSettingsAsync(int? zoneId, CancellationToken ct = default);
