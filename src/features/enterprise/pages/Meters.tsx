@@ -1,21 +1,28 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { ConfirmDialog } from "../../../shared/components/ConfirmDialog";
 import {
   ErrorState,
   LoadingState,
+  Modal,
   PaginationControls,
 } from "../../../shared/components/SharedComponents";
+import { useToast } from "../../../shared/components/useToast";
 import { useUrlListQuery } from "../../../shared/hooks/useUrlListQuery";
 import { useEnterprisePage } from "../hooks/useEnterprisePage";
 import {
   getMeterCounts,
   getMetersPage,
+  updateEnterpriseMeter,
+  updateEnterpriseMeterStatus,
 } from "../services/meterService";
+import type { Meter } from "../types/meter";
 import { getZones } from "../services/zoneService";
 import type { Zone } from "../types/zone";
 
 const METER_FILTER_KEYS = ["zoneId", "status"] as const;
 
 function Meters() {
+  const toast = useToast();
   const [zones, setZones] = useState<Zone[]>([]);
   const { query, updateQuery: setQuery } = useUrlListQuery({
     defaultSort: "id",
@@ -29,11 +36,62 @@ function Meters() {
     inactive: number;
   } | null>(null);
   const [summaryError, setSummaryError] = useState("");
-  const { items: meters, result, loading, error } = useEnterprisePage(
+  const { items: meters, result, loading, error, reload } = useEnterprisePage(
     getMetersPage,
     query,
     "Unable to load meter information. Please try again.",
   );
+  const [editingMeter, setEditingMeter] = useState<Meter | null>(null);
+  const [editOwnerId, setEditOwnerId] = useState("");
+  const [editZoneId, setEditZoneId] = useState("");
+  const [editType, setEditType] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [confirmMeter, setConfirmMeter] = useState<Meter | null>(null);
+  const [updatingStatus, setUpdatingStatus] = useState(false);
+
+  const openEditMeter = (meter: Meter) => {
+    setEditingMeter(meter);
+    setEditOwnerId(meter.endUserId);
+    setEditZoneId(meter.zoneId);
+    setEditType(meter.type);
+  };
+
+  const handleSaveMeter = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!editingMeter || savingEdit) return;
+    setSavingEdit(true);
+    try {
+      await updateEnterpriseMeter(editingMeter.id, {
+        ownerId: Number(editOwnerId),
+        zoneId: Number(editZoneId),
+        address: getZoneName(editZoneId),
+        tariffCategory: editType.trim() || "Residential-A",
+      });
+      toast.success(`Meter ${editingMeter.meterNumber} updated.`);
+      setEditingMeter(null);
+      reload();
+    } catch {
+      toast.error("Failed to update meter. Ensure owner belongs to the selected zone.");
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const handleConfirmMeterStatus = async () => {
+    if (!confirmMeter || updatingStatus) return;
+    const nextStatus = confirmMeter.status === "Active" ? "Deactivated" : "Active";
+    setUpdatingStatus(true);
+    try {
+      await updateEnterpriseMeterStatus(confirmMeter.id, nextStatus);
+      toast.success(`Meter ${confirmMeter.meterNumber} updated.`);
+      setConfirmMeter(null);
+      reload();
+    } catch {
+      toast.error("Failed to update meter status.");
+    } finally {
+      setUpdatingStatus(false);
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -172,6 +230,7 @@ function Meters() {
                 <th>Zone</th>
                 <th>End User ID</th>
                 <th>Status</th>
+                <th>Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -187,10 +246,18 @@ function Meters() {
                       {meter.status}
                     </span>
                   </td>
+                  <td>
+                    <div className="zone-actions">
+                      <button type="button" onClick={() => openEditMeter(meter)}>Edit</button>
+                      <button type="button" onClick={() => setConfirmMeter(meter)}>
+                        {meter.status === "Active" ? "Deactivate" : "Activate"}
+                      </button>
+                    </div>
+                  </td>
                 </tr>
               ))}
               {meters.length === 0 && (
-                <tr><td colSpan={6} className="empty-state">No meters found matching your filters.</td></tr>
+                <tr><td colSpan={7} className="empty-state">No meters found matching your filters.</td></tr>
               )}
             </tbody>
           </table>
@@ -207,6 +274,45 @@ function Meters() {
           />
         )}
       </section>
+      <Modal
+        open={editingMeter !== null}
+        title={`Edit Meter ${editingMeter?.meterNumber ?? ""}`}
+        description="Update meter owner, zone, or tariff category."
+        onClose={() => setEditingMeter(null)}
+      >
+        <form onSubmit={(e) => void handleSaveMeter(e)} className="zone-form-grid">
+          <div className="form-field">
+            <label>Owner ID</label>
+            <input value={editOwnerId} onChange={(e) => setEditOwnerId(e.target.value)} required />
+          </div>
+          <div className="form-field">
+            <label>Zone</label>
+            <select value={editZoneId} onChange={(e) => setEditZoneId(e.target.value)} required>
+              {zones.map((z) => (
+                <option key={z.id} value={z.id}>{z.name}</option>
+              ))}
+            </select>
+          </div>
+          <div className="form-field full-width">
+            <label>Tariff Category</label>
+            <input value={editType} onChange={(e) => setEditType(e.target.value)} required />
+          </div>
+          <div className="zone-form-actions full-width">
+            <button type="button" className="cancel-button" onClick={() => setEditingMeter(null)} disabled={savingEdit}>Cancel</button>
+            <button type="submit" className="submit-zone-button" disabled={savingEdit}>{savingEdit ? "Saving..." : "Save Meter"}</button>
+          </div>
+        </form>
+      </Modal>
+      <ConfirmDialog
+        open={confirmMeter !== null}
+        title={`${confirmMeter?.status === "Active" ? "Deactivate" : "Activate"} meter?`}
+        description={`Confirm ${confirmMeter?.status === "Active" ? "deactivating" : "activating"} ${confirmMeter?.meterNumber ?? ""}?`}
+        confirmLabel={confirmMeter?.status === "Active" ? "Deactivate" : "Activate"}
+        loading={updatingStatus}
+        tone={confirmMeter?.status === "Active" ? "danger" : "primary"}
+        onCancel={() => setConfirmMeter(null)}
+        onConfirm={() => void handleConfirmMeterStatus()}
+      />
     </div>
   );
 }

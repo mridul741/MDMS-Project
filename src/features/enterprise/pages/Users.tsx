@@ -1,14 +1,19 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { ConfirmDialog } from "../../../shared/components/ConfirmDialog";
 import {
   ErrorState,
   LoadingState,
+  Modal,
   PaginationControls,
 } from "../../../shared/components/SharedComponents";
+import { useToast } from "../../../shared/components/useToast";
 import { useUrlListQuery } from "../../../shared/hooks/useUrlListQuery";
 import { useEnterprisePage } from "../hooks/useEnterprisePage";
 import {
   getEnterpriseUserCounts,
   getEnterpriseUsersPage,
+  updateEnterpriseUser,
+  updateEnterpriseUserStatus,
   type EnterpriseUser,
 } from "../services/userService";
 import type { EnterpriseListQuery } from "../services/listQuery";
@@ -18,6 +23,7 @@ type UserTab = "admins" | "consumers";
 const USER_FILTER_KEYS = ["status"] as const;
 
 function Users() {
+  const toast = useToast();
   const [activeTab, setActiveTab] = useState<UserTab>("admins");
   const { query, updateQuery: setQuery } = useUrlListQuery({
     defaultSort: "name",
@@ -40,11 +46,62 @@ function Users() {
     (pageQuery: EnterpriseListQuery) => getEnterpriseUsersPage(activeTab, pageQuery),
     [activeTab],
   );
-  const { items: users, result, loading, error } = useEnterprisePage<EnterpriseUser>(
+  const { items: users, result, loading, error, reload } = useEnterprisePage<EnterpriseUser>(
     loader,
     query,
     "Unable to load users. Please try again.",
   );
+  const [editingUser, setEditingUser] = useState<EnterpriseUser | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editPhone, setEditPhone] = useState("");
+  const [editZoneId, setEditZoneId] = useState("");
+  const [savingUser, setSavingUser] = useState(false);
+  const [confirmUser, setConfirmUser] = useState<EnterpriseUser | null>(null);
+  const [updatingStatus, setUpdatingStatus] = useState(false);
+
+  const openEditUser = (u: EnterpriseUser) => {
+    setEditingUser(u);
+    setEditName(u.name);
+    setEditPhone("+91-98000-00000");
+    setEditZoneId(u.zoneId ?? "");
+  };
+
+  const handleSaveUser = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!editingUser || savingUser) return;
+    setSavingUser(true);
+    try {
+      await updateEnterpriseUser(editingUser.id, {
+        name: editName.trim(),
+        phone: editPhone.trim(),
+        role: activeTab === "admins" ? "ZoneAdmin" : "Customer",
+        zoneId: editZoneId ? Number(editZoneId) : null,
+      });
+      toast.success(`User ${editName.trim()} updated.`);
+      setEditingUser(null);
+      reload();
+    } catch {
+      toast.error("Failed to update user.");
+    } finally {
+      setSavingUser(false);
+    }
+  };
+
+  const handleConfirmUserStatus = async () => {
+    if (!confirmUser || updatingStatus) return;
+    const nextStatus = confirmUser.status === "Active" ? "Deactivated" : "Active";
+    setUpdatingStatus(true);
+    try {
+      await updateEnterpriseUserStatus(confirmUser.id, nextStatus);
+      toast.success(`User ${confirmUser.name} ${nextStatus === "Active" ? "activated" : "deactivated"}.`);
+      setConfirmUser(null);
+      reload();
+    } catch {
+      toast.error("Failed to update user status.");
+    } finally {
+      setUpdatingStatus(false);
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -192,6 +249,7 @@ function Users() {
                 <th>Email</th>
                 <th>Zone ID</th>
                 <th>Status</th>
+                <th>Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -206,10 +264,18 @@ function Users() {
                       {user.status}
                     </span>
                   </td>
+                  <td>
+                    <div className="zone-actions">
+                      <button type="button" onClick={() => openEditUser(user)}>Edit</button>
+                      <button type="button" onClick={() => setConfirmUser(user)}>
+                        {user.status === "Active" ? "Deactivate" : "Activate"}
+                      </button>
+                    </div>
+                  </td>
                 </tr>
               ))}
               {users.length === 0 && (
-                <tr><td colSpan={5} className="empty-state">No users found.</td></tr>
+                <tr><td colSpan={6} className="empty-state">No users found.</td></tr>
               )}
             </tbody>
           </table>
@@ -226,6 +292,41 @@ function Users() {
           />
         )}
       </section>
+      <Modal
+        open={editingUser !== null}
+        title={`Edit User ${editingUser?.name ?? ""}`}
+        description="Update user details (Enterprise does not add customers)."
+        onClose={() => setEditingUser(null)}
+      >
+        <form onSubmit={(e) => void handleSaveUser(e)} className="zone-form-grid">
+          <div className="form-field">
+            <label>Name</label>
+            <input value={editName} onChange={(e) => setEditName(e.target.value)} required />
+          </div>
+          <div className="form-field">
+            <label>Phone</label>
+            <input value={editPhone} onChange={(e) => setEditPhone(e.target.value)} required />
+          </div>
+          <div className="form-field full-width">
+            <label>Zone ID</label>
+            <input value={editZoneId} onChange={(e) => setEditZoneId(e.target.value)} />
+          </div>
+          <div className="zone-form-actions full-width">
+            <button type="button" className="cancel-button" onClick={() => setEditingUser(null)} disabled={savingUser}>Cancel</button>
+            <button type="submit" className="submit-zone-button" disabled={savingUser}>{savingUser ? "Saving..." : "Save User"}</button>
+          </div>
+        </form>
+      </Modal>
+      <ConfirmDialog
+        open={confirmUser !== null}
+        title={`${confirmUser?.status === "Active" ? "Deactivate" : "Activate"} user?`}
+        description={`Confirm ${confirmUser?.status === "Active" ? "deactivating" : "activating"} ${confirmUser?.name ?? ""}?`}
+        confirmLabel={confirmUser?.status === "Active" ? "Deactivate" : "Activate"}
+        loading={updatingStatus}
+        tone={confirmUser?.status === "Active" ? "danger" : "primary"}
+        onCancel={() => setConfirmUser(null)}
+        onConfirm={() => void handleConfirmUserStatus()}
+      />
     </div>
   );
 }
