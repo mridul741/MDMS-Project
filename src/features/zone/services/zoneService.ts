@@ -1,4 +1,5 @@
 import API from "../../../services/http";
+import { getPagedResource } from "../../../shared/services/listQuery";
 import { getStoredUser } from "../../auth/services/authLogic";
 import {
   ZONE_ID,
@@ -89,53 +90,59 @@ export const getConsumption = async (range: "Week" | "Month") => {
 };
 
 export const getMeters = async (query: ListQuery) => {
-  const [meterResponse, userResponse] = await Promise.all([
-    API.get<Array<{
+  const zoneId = getActiveZoneId();
+  const apiStatus =
+    query.status === "Deactivated" ? "Inactive" : query.status;
+
+  const [meterPageRes, userResponse] = await Promise.all([
+    getPagedResource<{
       id: string;
       endUserId: string;
       zoneId: string;
       status: "Active" | "Inactive";
       meterNumber: string;
       type: string;
-    }>>("/meters", { params: { zoneId: getActiveZoneId() } }),
+    }>(
+      "/meters",
+      {
+        page: query.page,
+        perPage: query.perPage,
+        search: query.search,
+        filters: apiStatus && apiStatus !== "All" ? { status: apiStatus } : {},
+        sort: query.sort ?? "id",
+        order: query.order ?? "asc",
+      },
+      ["id", "meterNumber", "endUserId"],
+      { zoneId },
+    ),
     API.get<Array<{ id: string; name: string; zoneId: string }>>("/endUsers", {
-      params: { zoneId: getActiveZoneId() },
+      params: { zoneId },
     }),
   ]);
+
   const owners = new Map(userResponse.data.map((user) => [user.id, user]));
-  const meters = meterResponse.data
-    .map((meter) => ({
-      id: meter.meterNumber || meter.id,
-      ownerId: meter.endUserId,
-      ownerName: owners.get(meter.endUserId)?.name ?? meter.endUserId,
-      zoneId: meter.zoneId,
-      status: meter.status === "Active" ? "Active" : "Deactivated",
-      lastReading: 1245 + Number(meter.id.replace(/\D/g, "")) * 13,
-      lastReadingAt: "2026-11-24T10:30:00+05:30",
-      installedAt: "2025-01-12",
-      tariffCategory: "Residential",
-      address: "Mangalore, Karnataka",
-    }) as ZoneMeter)
-    .filter((meter) => {
-      if (query.status && query.status !== "All" && meter.status !== query.status) return false;
-      if (query.search?.trim()) {
-        const search = query.search.trim().toLowerCase();
-        return meter.id.toLowerCase().includes(search) ||
-          meter.ownerName.toLowerCase().includes(search);
-      }
-      return true;
-    });
-  const start = (query.page - 1) * query.perPage;
-  const page = meters.slice(start, start + query.perPage);
+  const paged = meterPageRes.data;
+  const mapped: ZoneMeter[] = paged.data.map((meter) => ({
+    id: meter.meterNumber || meter.id,
+    ownerId: meter.endUserId,
+    ownerName: owners.get(meter.endUserId)?.name ?? meter.endUserId,
+    zoneId: meter.zoneId,
+    status: meter.status === "Active" ? "Active" : "Deactivated",
+    lastReading: 1245 + Number(meter.id.replace(/\D/g, "")) * 13,
+    lastReadingAt: "2026-11-24T10:30:00+05:30",
+    installedAt: "2025-01-12",
+    tariffCategory: meter.type?.toLowerCase().includes("commercial")
+      ? "Commercial"
+      : meter.type?.toLowerCase().includes("industrial")
+        ? "Industrial"
+        : "Residential",
+    address: "Assigned Zone",
+  }));
+
   return {
     data: {
-      data: page,
-      first: page.length ? 1 : 0,
-      last: Math.max(1, Math.ceil(meters.length / query.perPage)),
-      next: start + query.perPage < meters.length ? query.page + 1 : null,
-      pages: Math.max(1, Math.ceil(meters.length / query.perPage)),
-      prev: query.page > 1 ? query.page - 1 : null,
-      items: meters.length,
+      ...paged,
+      data: mapped,
     } as PaginatedResponse<ZoneMeter>,
   };
 };
@@ -199,53 +206,55 @@ export const getMeterReadings = (meterId: string, page = 1, perPage = 10) => {
 };
 
 export const getUsers = async (query: ListQuery) => {
-  const [userResponse, meterResponse] = await Promise.all([
-    API.get<Array<{
+  const zoneId = getActiveZoneId();
+  const apiStatus =
+    query.status === "Deactivated" ? "Inactive" : query.status;
+
+  const [userPageRes, meterResponse] = await Promise.all([
+    getPagedResource<{
       id: string;
       name: string;
       email: string;
+      phone?: string;
       zoneId: string;
       status: "Active" | "Inactive";
       createdAt: string;
-    }>>("/endUsers", { params: { zoneId: getActiveZoneId() } }),
+    }>(
+      "/endUsers",
+      {
+        page: query.page,
+        perPage: query.perPage,
+        search: query.search,
+        filters: apiStatus && apiStatus !== "All" ? { status: apiStatus } : {},
+        sort: query.sort ?? "id",
+        order: query.order ?? "asc",
+      },
+      ["id", "name", "email"],
+      { zoneId },
+    ),
     API.get<Array<{ id: string; endUserId: string; zoneId: string }>>("/meters", {
-      params: { zoneId: getActiveZoneId() },
+      params: { zoneId },
     }),
   ]);
+
   const meters = meterResponse.data;
-  const users = userResponse.data
-    .map((user) => ({
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      phone: "",
-      role: "Customer" as const,
-      zoneId: user.zoneId,
-      status: user.status === "Active" ? "Active" : "Deactivated",
-      address: "Mangalore, Karnataka",
-      meterCount: meters.filter((meter) => meter.endUserId === user.id).length,
-    }) as ZoneUser)
-    .filter((user) => {
-      if (query.status && query.status !== "All" && user.status !== query.status) return false;
-      if (query.search?.trim()) {
-        const search = query.search.trim().toLowerCase();
-        return user.id.toLowerCase().includes(search) ||
-          user.name.toLowerCase().includes(search) ||
-          user.email.toLowerCase().includes(search);
-      }
-      return true;
-    });
-  const start = (query.page - 1) * query.perPage;
-  const page = users.slice(start, start + query.perPage);
+  const paged = userPageRes.data;
+  const mapped: ZoneUser[] = paged.data.map((user) => ({
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    phone: user.phone ?? "",
+    role: "Customer" as const,
+    zoneId: user.zoneId,
+    status: user.status === "Active" ? "Active" : "Deactivated",
+    address: "Assigned Zone",
+    meterCount: meters.filter((meter) => meter.endUserId === user.id).length,
+  }));
+
   return {
     data: {
-      data: page,
-      first: page.length ? 1 : 0,
-      last: Math.max(1, Math.ceil(users.length / query.perPage)),
-      next: start + query.perPage < users.length ? query.page + 1 : null,
-      pages: Math.max(1, Math.ceil(users.length / query.perPage)),
-      prev: query.page > 1 ? query.page - 1 : null,
-      items: users.length,
+      ...paged,
+      data: mapped,
     } as PaginatedResponse<ZoneUser>,
   };
 };
@@ -304,7 +313,15 @@ export const getUserMeters = async (userId: string) => {
 };
 
 export const getAlerts = async (query: ListQuery) => {
-  const response = await API.get<Array<{
+  const zoneId = getActiveZoneId();
+  const apiStatus = query.status === "Pending" ? "Open" : query.status;
+  const apiSeverity =
+    query.severity === "Low" ? "Info" : query.severity;
+  const filters: Record<string, string> = {};
+  if (apiStatus && apiStatus !== "All") filters.status = apiStatus;
+  if (apiSeverity && apiSeverity !== "All") filters.severity = apiSeverity;
+
+  const response = await getPagedResource<{
     id: string;
     meterId: string;
     zoneId: string;
@@ -313,33 +330,22 @@ export const getAlerts = async (query: ListQuery) => {
     severity: string;
     status: string;
     timestamp: string;
-  }>>("/alerts", { params: { zoneId: getActiveZoneId() } });
+  }>(
+    "/alerts",
+    {
+      page: query.page,
+      perPage: query.perPage,
+      search: query.search,
+      filters,
+      sort: query.sort ?? "timestamp",
+      order: query.order ?? "desc",
+    },
+    ["id", "meterId", "title"],
+    { zoneId },
+  );
 
-  const filtered = response.data.filter((alert) => {
-    const mappedStatus = alert.status === "Resolved" ? "Resolved" : "Pending";
-    if (query.status && query.status !== "All" && mappedStatus !== query.status) return false;
-    if (query.severity && query.severity !== "All") {
-      const mappedSeverity =
-        alert.severity === "Critical"
-          ? "Critical"
-          : ["High", "Medium", "Warning"].includes(alert.severity)
-            ? "Warning"
-            : "Low";
-      if (mappedSeverity !== query.severity) return false;
-    }
-    if (query.search?.trim()) {
-      const search = query.search.trim().toLowerCase();
-      if (
-        !alert.id.toLowerCase().includes(search) &&
-        !alert.meterId.toLowerCase().includes(search) &&
-        !alert.title.toLowerCase().includes(search)
-      ) return false;
-    }
-    return true;
-  });
-
-  const start = (query.page - 1) * query.perPage;
-  const page = filtered.slice(start, start + query.perPage).map((alert) => ({
+  const paged = response.data;
+  const mapped: ZoneAlert[] = paged.data.map((alert) => ({
     id: alert.id,
     meterId: alert.meterId,
     customerName: "",
@@ -359,13 +365,8 @@ export const getAlerts = async (query: ListQuery) => {
 
   return {
     data: {
-      data: page,
-      first: page.length ? 1 : 0,
-      last: Math.ceil(filtered.length / query.perPage),
-      next: start + query.perPage < filtered.length ? query.page + 1 : null,
-      pages: Math.max(1, Math.ceil(filtered.length / query.perPage)),
-      prev: query.page > 1 ? query.page - 1 : null,
-      items: filtered.length,
+      ...paged,
+      data: mapped,
     } as PaginatedResponse<ZoneAlert>,
   };
 };

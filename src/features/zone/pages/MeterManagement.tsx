@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Eye, Gauge, MoreHorizontal, Pencil, Plus, Power } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
+import { useUrlListQuery } from "../../../shared/hooks/useUrlListQuery";
 import { DataTable, Modal, PageHeader, SearchField, StatusBadge } from "../components/ZoneShared";
 import { getMeters, getUsers } from "../services/zoneService";
 import type { PaginatedResponse, ZoneMeter, ZoneUser } from "../types/zone";
@@ -24,12 +25,20 @@ const initialValues: MeterFormValues = {
   lastReading: "",
 };
 
+const METER_FILTER_KEYS = ["status"] as const;
+
 export default function MeterManagement() {
   const [searchParams] = useSearchParams();
   const [form, setForm] = useState<FormMode>(() => searchParams.get("add") === "true" ? "add" : null);
-  const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("All");
-  const [page, setPage] = useState(1);
+  const { query, setPage, setSearch, setFilter } = useUrlListQuery({
+    defaultSort: "id",
+    defaultOrder: "asc",
+    defaultPerPage: 10,
+    filterKeys: METER_FILTER_KEYS,
+  });
+  const search = query.search ?? "";
+  const status = query.filters?.status ?? "All";
+  const page = query.page;
   const [rows, setRows] = useState<ZoneMeter[]>([]);
   const [result, setResult] = useState<PaginatedResponse<ZoneMeter> | null>(null);
   const [customers, setCustomers] = useState<ZoneUser[]>([]);
@@ -72,10 +81,6 @@ export default function MeterManagement() {
     return () => { active = false; };
   }, []);
 
-  const updateFilter = (callback: () => void) => {
-    callback();
-    setPage(1);
-  };
   const closeForm = () => setForm(null);
 
   return (
@@ -91,8 +96,8 @@ export default function MeterManagement() {
         <div className="zone-table-toolbar">
           <div><h2>Smart meters <span className="zone-count-badge">{result?.items ?? "—"} total</span></h2><p><Gauge size={13} /> your assigned zone</p></div>
           <div className="zone-table-filters">
-            <SearchField value={search} onChange={(value) => updateFilter(() => setSearch(value))} placeholder="Search meter ID or owner..." />
-            <select className="zone-select" aria-label="Filter meter status" value={status} onChange={(event) => updateFilter(() => setStatus(event.target.value))}>
+            <SearchField value={search} onChange={setSearch} placeholder="Search meter ID or owner..." />
+            <select className="zone-select" aria-label="Filter meter status" value={status} onChange={(event) => setFilter("status", event.target.value)}>
               <option value="All">All statuses</option><option>Active</option><option>Deactivated</option>
             </select>
           </div>
