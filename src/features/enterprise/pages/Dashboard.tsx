@@ -1,7 +1,17 @@
 
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import API from "../../../services/http";
+import type { BillDayRecord, HourlyReadingRecord } from "../../../shared/contracts/data";
 import { APP_ROUTES } from "../../../shared/routes/routePaths";
+import {
+  aggregateDayHourly,
+  aggregateMonthWeekly,
+  aggregateWeekDaily,
+  aggregateYearMonthly,
+  type ChartRange,
+} from "../../../shared/utils/readingCharts";
+import { ZoneMap } from "../components/ZoneMap";
 
 import {
   ResponsiveContainer,
@@ -40,6 +50,9 @@ function Dashboard() {
   const [consumption, setConsumption] = useState<ZoneConsumption[]>([]);
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [logs, setLogs] = useState<AuditLog[]>([]);
+  const [hourlyReadings, setHourlyReadings] = useState<HourlyReadingRecord[]>([]);
+  const [billDays, setBillDays] = useState<BillDayRecord[]>([]);
+  const [trendRange, setTrendRange] = useState<ChartRange>("Week");
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -55,6 +68,8 @@ function Dashboard() {
           consumptionRes,
           alertRes,
           logRes,
+          hourlyRes,
+          dailyRes,
         ] = await Promise.all([
           getZones(),
           getAllMeters(),
@@ -63,6 +78,8 @@ function Dashboard() {
           getZoneConsumption(),
           getAlerts(),
           getAuditLogs(),
+          API.get<HourlyReadingRecord[]>("/hourlyReadings").catch(() => ({ data: [] as HourlyReadingRecord[] })),
+          API.get<BillDayRecord[]>("/billDays").catch(() => ({ data: [] as BillDayRecord[] })),
         ]);
 
         setZones(zoneRes.data);
@@ -72,6 +89,8 @@ function Dashboard() {
         setConsumption(consumptionRes.data);
         setAlerts(alertRes.data);
         setLogs(logRes.data);
+        setHourlyReadings(hourlyRes.data);
+        setBillDays(dailyRes.data);
       } catch {
         setError(
           "Unable to load dashboard data. Confirm the backend API is running."
@@ -814,6 +833,52 @@ function Dashboard() {
           </table>
         </div>
 
+      </section>
+
+      <ZoneMap />
+
+      <section className="command-panel" style={{ marginBottom: 22 }}>
+        <div className="command-panel-heading">
+          <div>
+            <span className="command-section-label">CALCULATED TREND</span>
+            <h3>Enterprise Consumption Trend</h3>
+            <p>Aggregated directly from hourly and daily meter readings.</p>
+          </div>
+          <div style={{ display: "flex", gap: 6 }}>
+            {(["Day", "Week", "Month", "Year"] as const).map((r) => (
+              <button
+                key={r}
+                type="button"
+                className={trendRange === r ? "submit-zone-button" : "cancel-button"}
+                onClick={() => setTrendRange(r)}
+              >
+                {r}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div style={{ width: "100%", height: 240 }}>
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart
+              data={(() => {
+                const latest =
+                  hourlyReadings[hourlyReadings.length - 1]?.timestamp.slice(0, 10) ??
+                  billDays[billDays.length - 1]?.date ??
+                  new Date().toISOString().slice(0, 10);
+                if (trendRange === "Day") return aggregateDayHourly(hourlyReadings, latest);
+                if (trendRange === "Week") return aggregateWeekDaily(hourlyReadings, billDays, latest);
+                if (trendRange === "Month") return aggregateMonthWeekly(hourlyReadings, billDays, latest.slice(0, 7));
+                return aggregateYearMonthly(hourlyReadings, billDays, latest.slice(0, 4));
+              })()}
+            >
+              <CartesianGrid strokeDasharray="3 5" vertical={false} stroke="#cbd5e1" />
+              <XAxis dataKey="label" tick={{ fill: "#64748b", fontSize: 11 }} />
+              <YAxis tick={{ fill: "#64748b", fontSize: 11 }} />
+              <Tooltip />
+              <Bar dataKey="units" fill="#4f46e5" radius={[6, 6, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
       </section>
 
     </div>
