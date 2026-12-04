@@ -22,3 +22,13 @@ export async function getMeterCounts() {
   ]);
   return { active, inactive, total: active + inactive };
 }
+
+export const updateEnterpriseMeter = (
+  meterId: string,
+  input: { ownerId: number; zoneId: number; address: string; tariffCategory: string },
+) => API.put(`/meters/${encodeURIComponent(meterId)}`, input);
+
+export const updateEnterpriseMeterStatus = (
+  meterId: string,
+  status: "Active" | "Deactivated",
+) => API.patch(`/meters/${encodeURIComponent(meterId)}/status`, { status });

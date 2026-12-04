@@ -1,19 +1,21 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import axios from "axios";
 import { Link } from "react-router-dom";
+import { ConfirmDialog } from "../../../shared/components/ConfirmDialog";
 import { ErrorState, LoadingState, PaginationControls } from "../../../shared/components/SharedComponents";
+import { useToast } from "../../../shared/components/useToast";
 import { useUrlListQuery } from "../../../shared/hooks/useUrlListQuery";
 import { useEnterprisePage } from "../hooks/useEnterprisePage";
-import { getZonesPage } from "../services/zoneService";
-import type {
-  Zone,
-  ZoneStatus,
-  CreateZoneInput,
-} from "../types/zone";
+import { getZoneAdmins } from "../services/userService";
+import { createZone, getZonesPage, updateZone, updateZoneStatus } from "../services/zoneService";
+import type { ZoneAdmin } from "../types/zoneAdmin";
+import type { Zone } from "../types/zone";
 
 const ZONE_FILTER_KEYS = ["status"] as const;
 
 function Zones() {
+  const toast = useToast();
   const { query, updateQuery: setQuery } = useUrlListQuery({
     defaultSort: "name",
     defaultOrder: "asc",
@@ -25,56 +27,135 @@ function Zones() {
     result,
     loading,
     error,
+    reload,
   } = useEnterprisePage(getZonesPage, query, "Unable to load zones. Confirm the backend API is running.");
 
-  // Add Zone form states
+  const [zoneAdmins, setZoneAdmins] = useState<ZoneAdmin[]>([]);
   const [showAddForm, setShowAddForm] = useState(false);
-  const [formMessage, setFormMessage] = useState("");
+  const [editingZone, setEditingZone] = useState<Zone | null>(null);
+  const [savingZone, setSavingZone] = useState(false);
+  const [formError, setFormError] = useState("");
+  const [confirmZone, setConfirmZone] = useState<Zone | null>(null);
+  const [updatingStatus, setUpdatingStatus] = useState(false);
 
-  const [formData, setFormData] = useState<CreateZoneInput>({
+  const [formData, setFormData] = useState({
     name: "",
-    admin: "",
+    assignedAdminId: "",
     location: "",
     pincode: "",
+    latitude: "12.9141",
+    longitude: "74.8560",
     description: "",
   });
 
-  const handleStatusAction = (zone: Zone) => {
-    const nextStatus: ZoneStatus =
-      zone.status === "Active" ? "Inactive" : "Active";
+  useEffect(() => {
+    getZoneAdmins()
+      .then((res) => setZoneAdmins(res.data))
+      .catch(() => {});
+  }, []);
 
-    alert(
-      `Phase 1 demo: ${zone.name} would be changed to ${nextStatus}. No data was saved.`
-    );
-  };
-
-  // Handle Add Zone input changes
-  const handleFormChange = (
-    event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
-  ) => {
-    const { name, value } = event.target;
-
-    setFormData((previous) => ({
-      ...previous,
-      [name]: value,
-    }));
-  };
-
-  // Validate Add Zone form (no database save in Phase 1)
-  const handleAddZone = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-
-    setFormMessage(
-      "Zone details validated successfully. No data was saved in Phase 1."
-    );
-
+  const openAddForm = () => {
+    setEditingZone(null);
+    setFormError("");
     setFormData({
       name: "",
-      admin: "",
+      assignedAdminId: "",
       location: "",
       pincode: "",
+      latitude: "12.9141",
+      longitude: "74.8560",
       description: "",
     });
+    setShowAddForm(true);
+  };
+
+  const openEditForm = (zone: Zone & { latitude?: number; longitude?: number }) => {
+    setEditingZone(zone);
+    setFormError("");
+    setFormData({
+      name: zone.name,
+      assignedAdminId: "",
+      location: zone.location,
+      pincode: zone.pincode ?? "",
+      latitude: String(zone.latitude ?? 12.9141),
+      longitude: String(zone.longitude ?? 74.856),
+      description: zone.description ?? "",
+    });
+    setShowAddForm(true);
+  };
+
+  const handleConfirmZoneStatus = async () => {
+    if (!confirmZone || updatingStatus) return;
+    const nextStatus = confirmZone.status === "Active" ? "Deactivated" : "Active";
+    setUpdatingStatus(true);
+    try {
+      const res = await updateZoneStatus(confirmZone.id, nextStatus);
+      toast.success(res.data.message || `Zone ${confirmZone.name} updated.`);
+      setConfirmZone(null);
+      reload();
+    } catch (cause) {
+      console.error(cause);
+      toast.error("Failed to update zone status.");
+    } finally {
+      setUpdatingStatus(false);
+    }
+  };
+
+  const handleFormChange = (
+    event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
+  ) => {
+    const { name, value } = event.target;
+    setFormData((previous) => ({ ...previous, [name]: value }));
+  };
+
+  const handleSaveZone = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (savingZone) return;
+    setFormError("");
+
+    const lat = Number(formData.latitude);
+    const lng = Number(formData.longitude);
+    if (!formData.name.trim() || !formData.location.trim() || !formData.pincode.trim()) {
+      setFormError("Zone name, location, and pincode are required.");
+      return;
+    }
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+      setFormError("Enter valid latitude and longitude coordinates.");
+      return;
+    }
+
+    setSavingZone(true);
+    try {
+      const payload = {
+        name: formData.name.trim(),
+        location: formData.location.trim(),
+        pincode: formData.pincode.trim(),
+        description: formData.description.trim(),
+        latitude: lat,
+        longitude: lng,
+        assignedAdminId: formData.assignedAdminId ? Number(formData.assignedAdminId) : null,
+      };
+      if (editingZone) {
+        await updateZone(editingZone.id, payload);
+        toast.success(`Zone ${payload.name} updated.`);
+      } else {
+        await createZone(payload);
+        toast.success(`Zone ${payload.name} created.`);
+      }
+      setShowAddForm(false);
+      setEditingZone(null);
+      reload();
+    } catch (cause) {
+      const msg = axios.isAxiosError(cause)
+        ? ((cause.response?.data as { detail?: string; message?: string } | undefined)?.detail ??
+          (cause.response?.data as { message?: string } | undefined)?.message ??
+          "Failed to save zone.")
+        : "Failed to save zone.";
+      setFormError(msg);
+      toast.error(msg);
+    } finally {
+      setSavingZone(false);
+    }
   };
 
   const setSort = (value: string) => {
@@ -107,10 +188,7 @@ function Zones() {
           <button
             type="button"
             className="add-zone-button"
-            onClick={() => {
-              setShowAddForm(!showAddForm);
-              setFormMessage("");
-            }}
+            onClick={openAddForm}
           >
             + Add Zone
           </button>
@@ -122,21 +200,21 @@ function Zones() {
         <section className="add-zone-card">
           <div className="add-zone-heading">
             <div>
-              <h3>Add New Zone</h3>
-              <p>Enter the distribution zone details.</p>
+              <h3>{editingZone ? `Edit Zone: ${editingZone.name}` : "Add New Zone"}</h3>
+              <p>Enter distribution zone details and coordinates.</p>
             </div>
 
             <button
               type="button"
               className="close-form-button"
               onClick={() => setShowAddForm(false)}
-              aria-label="Close Add Zone form"
+              aria-label="Close Zone form"
             >
               ✕
             </button>
           </div>
 
-          <form onSubmit={handleAddZone}>
+          <form onSubmit={(e) => void handleSaveZone(e)}>
             <div className="zone-form-grid">
               <div className="form-field">
                 <label htmlFor="name">Zone Name *</label>
@@ -145,21 +223,26 @@ function Zones() {
                   name="name"
                   value={formData.name}
                   onChange={handleFormChange}
-                  placeholder="e.g. Kadapa North"
+                  placeholder="e.g. Mangalore South"
                   required
                 />
               </div>
 
               <div className="form-field">
-                <label htmlFor="admin">Zone Admin *</label>
-                <input
-                  id="admin"
-                  name="admin"
-                  value={formData.admin}
+                <label htmlFor="assignedAdminId">Zone Admin</label>
+                <select
+                  id="assignedAdminId"
+                  name="assignedAdminId"
+                  value={formData.assignedAdminId}
                   onChange={handleFormChange}
-                  placeholder="Enter admin name"
-                  required
-                />
+                >
+                  <option value="">Unassigned / Keep existing</option>
+                  {zoneAdmins.map((admin) => (
+                    <option key={admin.id} value={admin.id}>
+                      {admin.name} ({admin.email})
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div className="form-field">
@@ -188,6 +271,32 @@ function Zones() {
                 />
               </div>
 
+              <div className="form-field">
+                <label htmlFor="latitude">Latitude *</label>
+                <input
+                  id="latitude"
+                  name="latitude"
+                  type="number"
+                  step="any"
+                  value={formData.latitude}
+                  onChange={handleFormChange}
+                  required
+                />
+              </div>
+
+              <div className="form-field">
+                <label htmlFor="longitude">Longitude *</label>
+                <input
+                  id="longitude"
+                  name="longitude"
+                  type="number"
+                  step="any"
+                  value={formData.longitude}
+                  onChange={handleFormChange}
+                  required
+                />
+              </div>
+
               <div className="form-field full-width">
                 <label htmlFor="description">Description</label>
                 <textarea
@@ -201,9 +310,9 @@ function Zones() {
               </div>
             </div>
 
-            {formMessage && (
-              <p className="success-message" role="status">
-                {formMessage}
+            {formError && (
+              <p className="page-error" role="alert">
+                {formError}
               </p>
             )}
 
@@ -211,16 +320,17 @@ function Zones() {
               <button
                 type="button"
                 className="cancel-button"
+                disabled={savingZone}
                 onClick={() => {
                   setShowAddForm(false);
-                  setFormMessage("");
+                  setFormError("");
                 }}
               >
                 Cancel
               </button>
 
-              <button type="submit" className="submit-zone-button">
-                Validate Zone
+              <button type="submit" className="submit-zone-button" disabled={savingZone}>
+                {savingZone ? "Saving..." : editingZone ? "Save Zone" : "Create Zone"}
               </button>
             </div>
           </form>
@@ -317,10 +427,12 @@ function Zones() {
                         <Link to={`/enterprise/zones/${zone.id}`}>
                           View
                         </Link>
-
+                        <button type="button" onClick={() => openEditForm(zone)}>
+                          Edit
+                        </button>
                         <button
                           type="button"
-                          onClick={() => handleStatusAction(zone)}
+                          onClick={() => setConfirmZone(zone)}
                         >
                           {zone.status === "Active"
                             ? "Deactivate"
@@ -353,6 +465,20 @@ function Zones() {
           />
         )}
       </section>
+      <ConfirmDialog
+        open={confirmZone !== null}
+        title={`${confirmZone?.status === "Active" ? "Deactivate" : "Activate"} zone?`}
+        description={
+          confirmZone?.status === "Active"
+            ? `Deactivating ${confirmZone.name} affects ${confirmZone.meterCount} meter(s) in this zone.`
+            : `Activate ${confirmZone?.name ?? ""}?`
+        }
+        confirmLabel={confirmZone?.status === "Active" ? "Deactivate" : "Activate"}
+        loading={updatingStatus}
+        tone={confirmZone?.status === "Active" ? "danger" : "primary"}
+        onCancel={() => setConfirmZone(null)}
+        onConfirm={() => void handleConfirmZoneStatus()}
+      />
     </div>
   );
 }

@@ -1,75 +1,126 @@
-
-import { useEffect, useState } from "react";
-import { getEnterpriseSettings } from "../services/settingsService";
-import type { EnterpriseSettings } from "../types/enterpriseSettings";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   Bell,
   Database,
   Globe2,
+  Save,
   Settings as SettingsIcon,
   ShieldCheck,
 } from "lucide-react";
+import { useToast } from "../../../shared/components/useToast";
+import {
+  getEnterpriseSettings,
+  updateEnterpriseSettings,
+} from "../services/settingsService";
 
-// Reusable status component - declared outside Settings
-function Status({ enabled }: { enabled: boolean }) {
-  return (
-    <span className={`setting-status ${enabled ? "enabled" : "disabled"}`}>
-      <span className="setting-status-dot" />
-      {enabled ? "Enabled" : "Disabled"}
-    </span>
-  );
+interface EditableSettings {
+  dataRetentionDays: number;
+  autoLogoutMinutes: number;
+  auditLogRetentionDays: number;
+  timeZone: string;
+  defaultLanguage: string;
+  currency: string;
+  defaultEmailNotifications: boolean;
+  defaultSmsNotifications: boolean;
 }
 
+const defaultSettings: EditableSettings = {
+  dataRetentionDays: 365,
+  autoLogoutMinutes: 30,
+  auditLogRetentionDays: 365,
+  timeZone: "Asia/Kolkata",
+  defaultLanguage: "en-IN",
+  currency: "INR",
+  defaultEmailNotifications: true,
+  defaultSmsNotifications: false,
+};
+
 function Settings() {
-  const [settings, setSettings] = useState<EnterpriseSettings | null>(null);
+  const toast = useToast();
+  const [form, setForm] = useState<EditableSettings>(defaultSettings);
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
     let isMounted = true;
+    getEnterpriseSettings()
+      .then((response) => {
+        if (!isMounted) return;
+        const raw = response.data as unknown as Record<string, unknown>;
+        const dataRetention = raw.dataRetention as Record<string, number> | undefined;
+        const security = raw.security as Record<string, number> | undefined;
+        const localisation = raw.localisation as Record<string, string> | undefined;
+        const notifications = raw.notifications as Record<string, boolean> | undefined;
 
-    const fetchSettings = async () => {
-      try {
-        const response = await getEnterpriseSettings();
-
-        if (isMounted) {
-          setSettings(response.data);
-        }
-      } catch {
+        setForm({
+          dataRetentionDays: Number(
+            raw.dataRetentionDays ?? dataRetention?.meterDataRetentionDays ?? 365,
+          ),
+          autoLogoutMinutes: Number(
+            raw.autoLogoutMinutes ?? security?.autoLogoutMinutes ?? 30,
+          ),
+          auditLogRetentionDays: Number(
+            raw.auditLogRetentionDays ?? dataRetention?.auditLogRetentionDays ?? 365,
+          ),
+          timeZone: String(raw.timeZone ?? localisation?.timezone ?? "Asia/Kolkata"),
+          defaultLanguage: String(
+            raw.defaultLanguage ?? localisation?.language ?? "en-IN",
+          ),
+          currency: String(raw.currency ?? localisation?.currency ?? "INR"),
+          defaultEmailNotifications: Boolean(
+            raw.defaultEmailNotifications ?? notifications?.emailNotifications ?? true,
+          ),
+          defaultSmsNotifications: Boolean(
+            raw.defaultSmsNotifications ?? false,
+          ),
+        });
+      })
+      .catch(() => {
         if (isMounted) {
           setError("Unable to load enterprise settings. Confirm the backend API is running.");
         }
-      } finally {
-        if (isMounted) {
-          setLoading(false);
-        }
-      }
-    };
-
-    fetchSettings();
+      })
+      .finally(() => {
+        if (isMounted) setLoading(false);
+      });
 
     return () => {
       isMounted = false;
     };
   }, []);
 
+  const handleSave = async (e: FormEvent) => {
+    e.preventDefault();
+    if (saving) return;
+    setSaving(true);
+    try {
+      await updateEnterpriseSettings(form);
+      toast.success("Enterprise settings saved to PostgreSQL.");
+    } catch {
+      toast.error("Failed to save enterprise settings.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   if (loading) {
     return <div className="page-loading">Loading enterprise settings...</div>;
   }
 
-  if (error || !settings) {
-    return <div className="page-error">{error || "Settings not found."}</div>;
+  if (error) {
+    return <div className="page-error">{error}</div>;
   }
 
   return (
-    <div className="settings-page">
+    <form className="settings-page" onSubmit={(e) => void handleSave(e)}>
       <section className="settings-hero">
         <div>
           <span className="settings-eyebrow">ENTERPRISE CONFIGURATION</span>
           <h2>System Settings</h2>
           <p>
-            Review enterprise-wide configuration, security policies,
-            localisation, and notification preferences.
+            Configure enterprise-wide data retention, security policies,
+            localisation, and default notifications.
           </p>
         </div>
 
@@ -77,6 +128,7 @@ function Settings() {
           <SettingsIcon size={28} aria-hidden="true" />
         </div>
       </section>
+
       <section className="settings-section">
         <div className="settings-section-heading">
           <span className="settings-section-icon">
@@ -84,27 +136,39 @@ function Settings() {
           </span>
           <div>
             <h3>Data Retention</h3>
-            <p>Review how long different categories of records are retained.</p>
+            <p>Configure retention periods in days (30–3650).</p>
           </div>
         </div>
 
-        <div className="settings-grid">
-          <div className="setting-card">
-            <span>Meter Data Retention</span>
-            <strong>{settings.dataRetention.meterDataRetentionDays} Days</strong>
-            <small>Meter readings and consumption records</small>
+        <div className="zone-form-grid">
+          <div className="form-field">
+            <label htmlFor="dataRetentionDays">Meter Data Retention (Days)</label>
+            <input
+              id="dataRetentionDays"
+              type="number"
+              min={30}
+              max={3650}
+              value={form.dataRetentionDays}
+              onChange={(e) =>
+                setForm({ ...form, dataRetentionDays: Number(e.target.value) })
+              }
+              required
+            />
           </div>
 
-          <div className="setting-card">
-            <span>Audit Log Retention</span>
-            <strong>{settings.dataRetention.auditLogRetentionDays} Days</strong>
-            <small>System activity and access records</small>
-          </div>
-
-          <div className="setting-card">
-            <span>Report Retention</span>
-            <strong>{settings.dataRetention.reportRetentionDays} Days</strong>
-            <small>Generated report records</small>
+          <div className="form-field">
+            <label htmlFor="auditLogRetentionDays">Audit Log Retention (Days)</label>
+            <input
+              id="auditLogRetentionDays"
+              type="number"
+              min={30}
+              max={3650}
+              value={form.auditLogRetentionDays}
+              onChange={(e) =>
+                setForm({ ...form, auditLogRetentionDays: Number(e.target.value) })
+              }
+              required
+            />
           </div>
         </div>
       </section>
@@ -116,35 +180,24 @@ function Settings() {
           </span>
           <div>
             <h3>Security Policies</h3>
-            <p>Review enterprise security-related configuration.</p>
+            <p>Configure inactivity auto-logout timeout (5–1440 minutes).</p>
           </div>
         </div>
 
-        <div className="settings-list">
-          <div className="setting-row">
-            <div>
-              <strong>Automatic Session Logout</strong>
-              <p>Configured inactivity timeout</p>
-            </div>
-            <span className="setting-value">
-              {settings.security.autoLogoutMinutes} minutes
-            </span>
-          </div>
-
-          <div className="setting-row">
-            <div>
-              <strong>Strong Password Policy</strong>
-              <p>Require passwords to follow stronger security rules</p>
-            </div>
-            <Status enabled={settings.security.requireStrongPassword} />
-          </div>
-
-          <div className="setting-row">
-            <div>
-              <strong>Audit Logging</strong>
-              <p>Record system activity for monitoring and review</p>
-            </div>
-            <Status enabled={settings.security.auditLoggingEnabled} />
+        <div className="zone-form-grid">
+          <div className="form-field">
+            <label htmlFor="autoLogoutMinutes">Auto Logout Minutes</label>
+            <input
+              id="autoLogoutMinutes"
+              type="number"
+              min={5}
+              max={1440}
+              value={form.autoLogoutMinutes}
+              onChange={(e) =>
+                setForm({ ...form, autoLogoutMinutes: Number(e.target.value) })
+              }
+              required
+            />
           </div>
         </div>
       </section>
@@ -156,33 +209,37 @@ function Settings() {
           </span>
           <div>
             <h3>Localisation</h3>
-            <p>Regional preferences used across the enterprise portal.</p>
+            <p>Regional timezone, language, and currency.</p>
           </div>
         </div>
 
-        <div className="settings-grid">
-          <div className="setting-card">
-            <span>Timezone</span>
-            <strong className="setting-text-value">
-              {settings.localisation.timezone}
-            </strong>
-            <small>Regional time configuration</small>
+        <div className="zone-form-grid">
+          <div className="form-field">
+            <label htmlFor="timeZone">Time Zone</label>
+            <input
+              id="timeZone"
+              value={form.timeZone}
+              onChange={(e) => setForm({ ...form, timeZone: e.target.value })}
+              required
+            />
           </div>
-
-          <div className="setting-card">
-            <span>Language</span>
-            <strong className="setting-text-value">
-              {settings.localisation.language}
-            </strong>
-            <small>Portal display language</small>
+          <div className="form-field">
+            <label htmlFor="defaultLanguage">Default Language</label>
+            <input
+              id="defaultLanguage"
+              value={form.defaultLanguage}
+              onChange={(e) => setForm({ ...form, defaultLanguage: e.target.value })}
+              required
+            />
           </div>
-
-          <div className="setting-card">
-            <span>Currency</span>
-            <strong className="setting-text-value">
-              {settings.localisation.currency}
-            </strong>
-            <small>Default currency code</small>
+          <div className="form-field">
+            <label htmlFor="currency">Currency</label>
+            <input
+              id="currency"
+              value={form.currency}
+              onChange={(e) => setForm({ ...form, currency: e.target.value })}
+              required
+            />
           </div>
         </div>
       </section>
@@ -193,46 +250,48 @@ function Settings() {
             <Bell size={20} aria-hidden="true" />
           </span>
           <div>
-            <h3>Notification Preferences</h3>
-            <p>Review the default notification configuration.</p>
+            <h3>Default Notifications</h3>
+            <p>System-wide default notification channels.</p>
           </div>
         </div>
 
         <div className="settings-list">
-          <div className="setting-row">
+          <label className="setting-row" style={{ cursor: "pointer" }}>
             <div>
-              <strong>Critical Alerts</strong>
-              <p>Notifications for critical-severity alerts</p>
+              <strong>Default Email Notifications</strong>
+              <p>Enable email alerts by default for new accounts</p>
             </div>
-            <Status enabled={settings.notifications.criticalAlerts} />
-          </div>
+            <input
+              type="checkbox"
+              checked={form.defaultEmailNotifications}
+              onChange={(e) =>
+                setForm({ ...form, defaultEmailNotifications: e.target.checked })
+              }
+            />
+          </label>
+          <label className="setting-row" style={{ cursor: "pointer" }}>
+            <div>
+              <strong>Default SMS Notifications</strong>
+              <p>Enable SMS alerts by default for critical events</p>
+            </div>
+            <input
+              type="checkbox"
+              checked={form.defaultSmsNotifications}
+              onChange={(e) =>
+                setForm({ ...form, defaultSmsNotifications: e.target.checked })
+              }
+            />
+          </label>
+        </div>
 
-          <div className="setting-row">
-            <div>
-              <strong>High Priority Alerts</strong>
-              <p>Notifications for high-severity alerts</p>
-            </div>
-            <Status enabled={settings.notifications.highPriorityAlerts} />
-          </div>
-
-          <div className="setting-row">
-            <div>
-              <strong>Daily Summary</strong>
-              <p>Daily summary notification preference</p>
-            </div>
-            <Status enabled={settings.notifications.dailySummary} />
-          </div>
-
-          <div className="setting-row">
-            <div>
-              <strong>Email Notifications</strong>
-              <p>Email notification preference</p>
-            </div>
-            <Status enabled={settings.notifications.emailNotifications} />
-          </div>
+        <div className="zone-form-actions" style={{ marginTop: 16 }}>
+          <button type="submit" className="submit-zone-button" disabled={saving}>
+            <Save size={16} style={{ verticalAlign: "middle", marginRight: 6 }} />
+            {saving ? "Saving..." : "Save Enterprise Settings"}
+          </button>
         </div>
       </section>
-    </div>
+    </form>
   );
 }
 

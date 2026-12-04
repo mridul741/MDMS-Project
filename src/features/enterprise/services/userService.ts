@@ -45,3 +45,13 @@ export const getZoneAdmins = () =>
 
 export const getAllEndUsers = () =>
   API.get<EndUser[]>("/endUsers");
+
+export const updateEnterpriseUser = (
+  userId: string,
+  input: { name: string; phone: string; role: string; zoneId?: number | null },
+) => API.put(`/users/${encodeURIComponent(userId)}`, input);
+
+export const updateEnterpriseUserStatus = (
+  userId: string,
+  status: "Active" | "Deactivated",
+) => API.patch(`/users/${encodeURIComponent(userId)}/status`, { status });
