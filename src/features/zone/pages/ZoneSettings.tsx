@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Bell, Mail, Save, SlidersHorizontal, Smartphone } from "lucide-react";
+import { useToast } from "../../../shared/components/useToast";
 import { PageHeader } from "../components/ZoneShared";
-import { getZoneSettings } from "../services/zoneService";
+import { getZoneSettings, saveZoneSettings } from "../services/zoneService";
 import type { ZoneSettings as Settings } from "../types/zone";
 
 type SettingsForm = Omit<Settings, "id" | "zoneId">;
@@ -26,11 +27,13 @@ const thresholdFields: {
 ];
 
 export default function ZoneSettings() {
+  const toast = useToast();
   const [values, setValues] = useState<SettingsForm>(initialSettings);
   const [loaded, setLoaded] = useState(false);
   const loading = !loaded;
   const [loadError, setLoadError] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
 
   useEffect(() => {
@@ -62,8 +65,9 @@ export default function ZoneSettings() {
     return () => { active = false; };
   }, []);
 
-  const submit = (event: FormEvent<HTMLFormElement>) => {
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (saving) return;
     const next: Record<string, string> = {};
     for (const field of thresholdFields) {
       if (!Number.isFinite(values[field.key]) || values[field.key] <= 0) {
@@ -74,7 +78,34 @@ export default function ZoneSettings() {
       next.lowConsumption = "Low threshold must be less than high threshold.";
     }
     setErrors(next);
-    setMessage(Object.keys(next).length ? "" : "Settings are valid. No changes were saved in this read-only phase.");
+    if (Object.keys(next).length > 0) return;
+
+    setSaving(true);
+    try {
+      await saveZoneSettings(values);
+      setMessage("Zone settings saved to PostgreSQL.");
+      toast.success("Zone settings saved.");
+    } catch (cause) {
+      console.error("Failed to save zone settings.", cause);
+      toast.error("Failed to save zone settings.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const savePreferences = async () => {
+    if (saving) return;
+    setSaving(true);
+    try {
+      await saveZoneSettings(values);
+      setMessage("Notification preferences saved.");
+      toast.success("Notification preferences saved.");
+    } catch (cause) {
+      console.error("Failed to save preferences.", cause);
+      toast.error("Failed to save notification preferences.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -89,7 +120,7 @@ export default function ZoneSettings() {
               <span className="zone-stat-icon blue"><SlidersHorizontal size={19} /></span>
               <div><h2>Alert threshold configuration</h2><p>Set the normal operating limits for your meters.</p></div>
             </header>
-            <form className="zone-form" noValidate onSubmit={submit}>
+            <form className="zone-form" noValidate onSubmit={(e) => void submit(e)}>
               <div className="zone-settings-fields">
                 {thresholdFields.map((field) => (
                   <label key={field.key}>
@@ -106,7 +137,7 @@ export default function ZoneSettings() {
                   </label>
                 ))}
               </div>
-              <div className="zone-form-actions zone-settings-save"><span>Validation only · Settings are not persisted</span><button className="zone-button" type="submit"><Save size={16} /> Validate settings</button></div>
+              <div className="zone-form-actions zone-settings-save"><span>Saved per zone in PostgreSQL</span><button className="zone-button" type="submit" disabled={saving}><Save size={16} /> {saving ? "Saving..." : "Save settings"}</button></div>
             </form>
           </section>
           <section className="zone-panel zone-settings-panel">
@@ -130,7 +161,7 @@ export default function ZoneSettings() {
                 </label>
               ))}
             </div>
-            <div className="zone-form-actions zone-settings-save"><span>Sample preferences</span><button className="zone-button zone-button-outline" type="button" onClick={() => setMessage("Notification preferences previewed. No settings were saved.")}><Save size={16} /> Preview preferences</button></div>
+            <div className="zone-form-actions zone-settings-save"><span>Zone notification channels</span><button className="zone-button zone-button-outline" type="button" disabled={saving} onClick={() => void savePreferences()}><Save size={16} /> {saving ? "Saving..." : "Save preferences"}</button></div>
           </section>
         </div>
       )}

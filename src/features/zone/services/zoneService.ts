@@ -124,6 +124,7 @@ export const getMeters = async (query: ListQuery) => {
   const paged = meterPageRes.data;
   const mapped: ZoneMeter[] = paged.data.map((meter) => ({
     id: meter.meterNumber || meter.id,
+    numericId: meter.id,
     ownerId: meter.endUserId,
     ownerName: owners.get(meter.endUserId)?.name ?? meter.endUserId,
     zoneId: meter.zoneId,
@@ -374,14 +375,96 @@ export const getAlerts = async (query: ListQuery) => {
 export const getReportReadings = (query: ListQuery & { from: string; to: string; meterId: string }) =>
   getMeterReadings(query.meterId === "All" ? "MNG1001" : query.meterId, query.page, query.perPage);
 
-export const getZoneSettings = () => Promise.resolve({
-  data: [{
-    id: getActiveZoneId(),
-    zoneId: getActiveZoneId(),
-    highConsumption: 300,
-    lowConsumption: 10,
-    readingFrequencyMinutes: 60,
-    inactiveMeterHours: 24,
-    notifications: { email: true, sms: false, inApp: true },
-  } as ZoneSettings],
-});
+export const getZoneSettings = async () => {
+  const zoneId = Number(getActiveZoneId().replace(/\D/g, "")) || undefined;
+  const response = await API.get<{
+    zoneId: number;
+    zoneName: string;
+    highConsumptionThreshold: number;
+    lowConsumptionThreshold: number;
+    abnormalReadingFrequencyHours: number;
+    inactiveMeterDurationDays: number;
+    emailEnabled: boolean;
+    smsEnabled: boolean;
+  }>("/settings/zone", { params: zoneId ? { zoneId } : {} });
+
+  const s = response.data;
+  return {
+    data: [
+      {
+        id: String(s.zoneId),
+        zoneId: String(s.zoneId),
+        highConsumption: Number(s.highConsumptionThreshold),
+        lowConsumption: Number(s.lowConsumptionThreshold),
+        readingFrequencyMinutes: s.abnormalReadingFrequencyHours * 60,
+        inactiveMeterHours: s.inactiveMeterDurationDays * 24,
+        notifications: {
+          email: s.emailEnabled,
+          sms: s.smsEnabled,
+          inApp: true,
+        },
+      } as ZoneSettings,
+    ],
+  };
+};
+
+export const saveZoneSettings = (values: Omit<ZoneSettings, "id" | "zoneId">) => {
+  const zoneId = Number(getActiveZoneId().replace(/\D/g, "")) || undefined;
+  return API.put("/settings/zone", {
+    zoneId,
+    highConsumptionThreshold: values.highConsumption,
+    lowConsumptionThreshold: values.lowConsumption,
+    abnormalReadingFrequencyHours: Math.max(1, Math.round(values.readingFrequencyMinutes / 60)),
+    inactiveMeterDurationDays: Math.max(1, Math.round(values.inactiveMeterHours / 24)),
+    emailEnabled: values.notifications.email,
+    smsEnabled: values.notifications.sms,
+  });
+};
+
+export const createMeter = (input: {
+  meterNumber: string;
+  ownerId: number;
+  address: string;
+  tariffCategory: string;
+}) => {
+  const zoneId = Number(getActiveZoneId().replace(/\D/g, "")) || undefined;
+  return API.post("/meters", { ...input, zoneId });
+};
+
+export const updateMeter = (
+  meterNumericId: string,
+  input: { ownerId: number; address: string; tariffCategory: string },
+) => {
+  const zoneId = Number(getActiveZoneId().replace(/\D/g, "")) || 1;
+  return API.put(`/meters/${encodeURIComponent(meterNumericId)}`, {
+    ...input,
+    zoneId,
+  });
+};
+
+export const updateMeterStatus = (
+  meterNumericId: string,
+  status: "Active" | "Deactivated",
+) =>
+  API.patch(`/meters/${encodeURIComponent(meterNumericId)}/status`, {
+    status,
+  });
+
+export const createCustomer = (input: {
+  name: string;
+  email: string;
+  phone: string;
+}) => API.post("/customers", input);
+
+export const updateCustomer = (
+  customerId: string,
+  input: { name: string; phone: string },
+) => API.put(`/customers/${encodeURIComponent(customerId)}`, input);
+
+export const updateCustomerStatus = (
+  customerId: string,
+  status: "Active" | "Deactivated",
+) =>
+  API.patch(`/customers/${encodeURIComponent(customerId)}/status`, {
+    status,
+  });
