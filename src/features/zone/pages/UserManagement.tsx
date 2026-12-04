@@ -1,9 +1,10 @@
 import { useEffect, useState, type FormEvent } from "react";
 import axios from "axios";
-import { Eye, MoreHorizontal, Pencil, Plus, Power, UserRound } from "lucide-react";
+import { Eye, MoreHorizontal, Pencil, Plus, Power, Upload, UserRound } from "lucide-react";
 import { ConfirmDialog } from "../../../shared/components/ConfirmDialog";
 import { useToast } from "../../../shared/components/useToast";
 import { useUrlListQuery } from "../../../shared/hooks/useUrlListQuery";
+import { CsvImportModal } from "../components/CsvImportModal";
 import { DataTable, Modal, PageHeader, SearchField, StatusBadge } from "../components/ZoneShared";
 import {
   createCustomer,
@@ -43,6 +44,7 @@ export default function UserManagement() {
   const [form, setForm] = useState<CustomerFormMode>(null);
   const [confirm, setConfirm] = useState<ZoneUser | null>(null);
   const [updatingStatus, setUpdatingStatus] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -98,7 +100,16 @@ export default function UserManagement() {
       <PageHeader
         title="User Management"
         subtitle="View and manage customers registered under your assigned zone."
-        actions={<button type="button" className="zone-button" onClick={() => setForm("add")}><Plus size={17} /> Add customer</button>}
+        actions={
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button type="button" className="zone-button zone-button-outline" onClick={() => setImportOpen(true)}>
+              <Upload size={16} /> Import CSV
+            </button>
+            <button type="button" className="zone-button" onClick={() => setForm("add")}>
+              <Plus size={17} /> Add customer
+            </button>
+          </div>
+        }
       />
       {error && <p className="zone-error" role="alert">{error}</p>}
       <section className="zone-panel">
@@ -174,6 +185,12 @@ export default function UserManagement() {
         tone={confirm?.status === "Active" ? "danger" : "primary"}
         onCancel={() => setConfirm(null)}
         onConfirm={() => void handleConfirmStatus()}
+      />
+      <CsvImportModal
+        kind="customers"
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        onImported={() => setRefreshTick((t) => t + 1)}
       />
     </>
   );

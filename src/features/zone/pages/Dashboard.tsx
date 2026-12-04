@@ -7,12 +7,12 @@ import { getAlerts, getConsumption, getZoneStats } from "../services/zoneService
 import type { ConsumptionPoint, PaginatedResponse, ZoneAlert, ZoneStats } from "../types/zone";
 
 export default function Dashboard() {
-  const [range, setRange] = useState<"Week" | "Month">("Week");
+  const [range, setRange] = useState<"Day" | "Week" | "Month" | "Year">("Week");
   const [stats, setStats] = useState<ZoneStats | null>(null);
   const [chart, setChart] = useState<ConsumptionPoint[]>([]);
   const [alerts, setAlerts] = useState<ZoneAlert[]>([]);
   const [alertResult, setAlertResult] = useState<PaginatedResponse<ZoneAlert> | null>(null);
-  const [loadState, setLoadState] = useState<{ range: "Week" | "Month"; error?: string } | null>(null);
+  const [loadState, setLoadState] = useState<{ range: "Day" | "Week" | "Month" | "Year"; error?: string } | null>(null);
   const loading = loadState?.range !== range;
   const error = loadState?.range === range ? loadState.error ?? "" : "";
 
@@ -38,7 +38,7 @@ export default function Dashboard() {
     return () => { active = false; };
   }, [range]);
 
-  const changeRange = (next: "Week" | "Month") => setRange(next);
+  const changeRange = (next: "Day" | "Week" | "Month" | "Year") => setRange(next);
   const displayDate = new Intl.DateTimeFormat("en-IN", {
     weekday: "long",
     day: "numeric",
@@ -78,7 +78,7 @@ export default function Dashboard() {
             <header className="zone-panel-heading">
               <div><h2>Zone consumption</h2><p>Electricity usage across your assigned zone</p></div>
               <div className="zone-segmented" aria-label="Consumption range">
-                {(["Week", "Month"] as const).map((value) => <button key={value} type="button" className={range === value ? "active" : ""} onClick={() => changeRange(value)}>{value}</button>)}
+                {(["Day", "Week", "Month", "Year"] as const).map((value) => <button key={value} type="button" className={range === value ? "active" : ""} onClick={() => changeRange(value)}>{value}</button>)}
               </div>
             </header>
             <div className="zone-chart-loading">Loading consumption…</div>
@@ -88,7 +88,7 @@ export default function Dashboard() {
             title="Zone consumption"
             subtitle="Electricity usage across your assigned zone"
             data={chart.map((point) => ({ label: point.label, value: point.usage, previous: point.previous }))}
-            actions={<div className="zone-segmented" aria-label="Consumption range">{(["Week", "Month"] as const).map((value) => <button key={value} type="button" className={range === value ? "active" : ""} onClick={() => changeRange(value)}>{value}</button>)}</div>}
+            actions={<div className="zone-segmented" aria-label="Consumption range">{(["Day", "Week", "Month", "Year"] as const).map((value) => <button key={value} type="button" className={range === value ? "active" : ""} onClick={() => changeRange(value)}>{value}</button>)}</div>}
           />
         )}
         <section className="zone-panel zone-overview-card">
