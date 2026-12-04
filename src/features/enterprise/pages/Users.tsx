@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import {
+  Cell,
+  Legend,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+} from "recharts";
 import { ConfirmDialog } from "../../../shared/components/ConfirmDialog";
 import {
   ErrorState,
@@ -8,6 +16,8 @@ import {
 } from "../../../shared/components/SharedComponents";
 import { useToast } from "../../../shared/components/useToast";
 import { useUrlListQuery } from "../../../shared/hooks/useUrlListQuery";
+import API from "../../../services/http";
+import { aggregateUserStatusByYear } from "../../../shared/utils/readingCharts";
 import { useEnterprisePage } from "../hooks/useEnterprisePage";
 import {
   getEnterpriseUserCounts,
@@ -58,6 +68,46 @@ function Users() {
   const [savingUser, setSavingUser] = useState(false);
   const [confirmUser, setConfirmUser] = useState<EnterpriseUser | null>(null);
   const [updatingStatus, setUpdatingStatus] = useState(false);
+  const currentYear = new Date().getFullYear();
+  const [selectedYear, setSelectedYear] = useState<number>(currentYear);
+  const [chartUsers, setChartUsers] = useState<
+    Array<{ createdAt?: string; deactivatedAt?: string | null; status?: string }>
+  >([]);
+
+  useEffect(() => {
+    let active = true;
+    API.get<Array<{ createdAt?: string; deactivatedAt?: string | null; status?: string }>>(
+      "/users",
+    )
+      .then((res) => {
+        if (active && Array.isArray(res.data)) {
+          setChartUsers(res.data);
+        }
+      })
+      .catch(() => {
+        // Fallback to currently loaded page users if /users list is unavailable.
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const donutStats = useMemo(
+    () =>
+      aggregateUserStatusByYear(
+        chartUsers.length > 0 ? chartUsers : users,
+        selectedYear,
+      ),
+    [chartUsers, users, selectedYear],
+  );
+
+  const donutData = useMemo(
+    () => [
+      { name: "Active", value: donutStats.active, color: "#16a34a" },
+      { name: "Deactivated", value: donutStats.deactivated, color: "#dc2626" },
+    ],
+    [donutStats],
+  );
 
   const openEditUser = (u: EnterpriseUser) => {
     setEditingUser(u);
@@ -157,6 +207,63 @@ function Users() {
       {countsError && (
         <ErrorState title="User totals unavailable" description={countsError} />
       )}
+
+      <section className="users-card" style={{ marginBottom: "1.25rem" }}>
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: "1rem",
+            flexWrap: "wrap",
+            marginBottom: "0.75rem",
+          }}
+        >
+          <div>
+            <h3 style={{ margin: 0 }}>Active vs Deactivated Users ({selectedYear})</h3>
+            <p className="muted" style={{ margin: "0.25rem 0 0" }}>
+              Yearly breakdown computed from user creation and deactivation timestamps.
+            </p>
+          </div>
+          <label style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+            <span>Year</span>
+            <select
+              aria-label="Select year for user status chart"
+              value={selectedYear}
+              onChange={(event) => setSelectedYear(Number(event.target.value))}
+            >
+              {[currentYear - 2, currentYear - 1, currentYear].map((yr) => (
+                <option key={yr} value={yr}>
+                  {yr}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+
+        <div style={{ width: "100%", height: 260 }}>
+          <ResponsiveContainer width="100%" height="100%">
+            <PieChart>
+              <Pie
+                data={donutData}
+                dataKey="value"
+                nameKey="name"
+                cx="50%"
+                cy="50%"
+                innerRadius={60}
+                outerRadius={92}
+                paddingAngle={3}
+              >
+                {donutData.map((entry) => (
+                  <Cell key={entry.name} fill={entry.color} />
+                ))}
+              </Pie>
+              <Tooltip />
+              <Legend />
+            </PieChart>
+          </ResponsiveContainer>
+        </div>
+      </section>
 
       <section className="users-card">
         <div className="zone-tabs">

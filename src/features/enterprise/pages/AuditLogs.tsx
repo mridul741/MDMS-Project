@@ -1,10 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
+import { Download, FileDown } from "lucide-react";
 import {
   ErrorState,
   LoadingState,
   PaginationControls,
 } from "../../../shared/components/SharedComponents";
+import { useToast } from "../../../shared/components/useToast";
 import { useUrlListQuery } from "../../../shared/hooks/useUrlListQuery";
+import { getFilteredResource } from "../../../shared/services/listQuery";
+import { exportToCsv } from "../../../shared/utils/csvUtils";
+import { exportAuditLogsPdf } from "../../../shared/utils/pdfUtils";
 import { useEnterprisePage } from "../hooks/useEnterprisePage";
 import { getAuditLogCounts, getAuditLogsPage } from "../services/auditLogService";
 import type { AuditLog } from "../types/auditLog";
@@ -16,6 +21,7 @@ const AUDIT_FILTER_OPERATORS = {
 } as const;
 
 function AuditLogs() {
+  const toast = useToast();
   const { query, updateQuery: setQuery } = useUrlListQuery({
     defaultSort: "timestamp",
     defaultOrder: "desc",
@@ -77,6 +83,37 @@ function AuditLogs() {
   if (loading) return <LoadingState label="Loading audit logs..." />;
   if (error) return <ErrorState description={error} />;
 
+  const handleExportCsv = async () => {
+    const allMatching = await getFilteredResource<AuditLog>(
+      "/auditLogs",
+      query,
+      ["id", "user", "action", "resource"],
+    );
+    exportToCsv(
+      "enterprise-audit-logs.csv",
+      [
+        { header: "Log ID", accessor: (l) => l.id },
+        { header: "Timestamp", accessor: (l) => l.timestamp },
+        { header: "User", accessor: (l) => l.user },
+        { header: "Action", accessor: (l) => l.action },
+        { header: "Resource", accessor: (l) => l.resource },
+        { header: "Status", accessor: (l) => l.status },
+      ],
+      allMatching,
+    );
+    toast.success(`Exported ${allMatching.length} audit log(s) to CSV.`);
+  };
+
+  const handleExportPdf = async () => {
+    const allMatching = await getFilteredResource<AuditLog>(
+      "/auditLogs",
+      query,
+      ["id", "user", "action", "resource"],
+    );
+    exportAuditLogsPdf({ rows: allMatching });
+    toast.success(`Exported ${allMatching.length} audit log(s) to PDF.`);
+  };
+
   return (
     <div className="audit-page">
       <section className="audit-hero">
@@ -120,7 +157,15 @@ function AuditLogs() {
             <h3>Activity History</h3>
             <p>Review and filter recorded system activities.</p>
           </div>
-          <span className="audit-record-count">{result?.items ?? 0} matching records</span>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <span className="audit-record-count">{result?.items ?? 0} matching records</span>
+            <button type="button" className="cancel-button" onClick={() => void handleExportCsv()}>
+              <Download size={14} style={{ verticalAlign: "middle", marginRight: 4 }} /> Export CSV
+            </button>
+            <button type="button" className="submit-zone-button" onClick={() => void handleExportPdf()}>
+              <FileDown size={14} style={{ verticalAlign: "middle", marginRight: 4 }} /> Export PDF
+            </button>
+          </div>
         </div>
 
         <div className="audit-filters">

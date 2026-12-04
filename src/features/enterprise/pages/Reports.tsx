@@ -1,5 +1,24 @@
 
 import { useEffect, useMemo, useState } from "react";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import API from "../../../services/http";
+import type { BillDayRecord, HourlyReadingRecord } from "../../../shared/contracts/data";
+import {
+  aggregateDayHourly,
+  aggregateMonthWeekly,
+  aggregateWeekDaily,
+  aggregateYearMonthly,
+  type ChartPoint,
+  type ChartRange,
+} from "../../../shared/utils/readingCharts";
 
 import { getZoneConsumption } from "../services/reportService";
 import { getZones } from "../services/zoneService";
@@ -17,6 +36,42 @@ function Reports() {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [chartRange, setChartRange] = useState<ChartRange>("Day");
+  const [hourlyReadings, setHourlyReadings] = useState<HourlyReadingRecord[]>([]);
+  const [billDays, setBillDays] = useState<BillDayRecord[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      API.get<HourlyReadingRecord[]>("/hourlyReadings")
+        .then((res) => res.data)
+        .catch(() => [] as HourlyReadingRecord[]),
+      API.get<BillDayRecord[]>("/billDays")
+        .then((res) => res.data)
+        .catch(() => [] as BillDayRecord[]),
+    ]).then(([hourly, daily]) => {
+      if (!active) return;
+      setHourlyReadings(Array.isArray(hourly) ? hourly : []);
+      setBillDays(Array.isArray(daily) ? daily : []);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const calculatedSeries = useMemo<ChartPoint[]>(() => {
+    const todayStr = new Date().toISOString().slice(0, 10);
+    if (chartRange === "Day") {
+      return aggregateDayHourly(hourlyReadings, todayStr);
+    }
+    if (chartRange === "Week") {
+      return aggregateWeekDaily(hourlyReadings, billDays, todayStr);
+    }
+    if (chartRange === "Month") {
+      return aggregateMonthWeekly(hourlyReadings, billDays, todayStr.slice(0, 7));
+    }
+    return aggregateYearMonthly(hourlyReadings, billDays, todayStr.slice(0, 4));
+  }, [chartRange, hourlyReadings, billDays]);
 
   useEffect(() => {
     Promise.all([getZoneConsumption(), getZones()])
@@ -119,6 +174,50 @@ function Reports() {
             <option value="weekly">Weekly</option>
             <option value="monthly">Monthly</option>
           </select>
+        </div>
+      </section>
+
+      {/* Calculated Consumption Trend */}
+      <section className="reports-panel" style={{ marginBottom: "1.25rem" }}>
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: "1rem",
+            flexWrap: "wrap",
+            marginBottom: "0.75rem",
+          }}
+        >
+          <div>
+            <h3 style={{ margin: 0 }}>Calculated Consumption Series ({chartRange})</h3>
+            <p className="muted" style={{ margin: "0.25rem 0 0" }}>
+              Aggregated from hourly readings and daily billing records.
+            </p>
+          </div>
+          <div style={{ display: "flex", gap: "0.5rem" }}>
+            {(["Day", "Week", "Month", "Year"] as ChartRange[]).map((range) => (
+              <button
+                key={range}
+                type="button"
+                className={chartRange === range ? "primary-btn" : "secondary-btn"}
+                onClick={() => setChartRange(range)}
+              >
+                {range}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div style={{ width: "100%", height: 260 }}>
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={calculatedSeries}>
+              <CartesianGrid strokeDasharray="3 3" />
+              <XAxis dataKey="label" />
+              <YAxis />
+              <Tooltip />
+              <Bar dataKey="units" name="kWh" fill="#2563eb" radius={[4, 4, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
         </div>
       </section>
 

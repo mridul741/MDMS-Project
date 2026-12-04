@@ -16,6 +16,7 @@
     "validate:data": "node scripts/validate-phase1-data.mjs"
   },
   "dependencies": {
+    "@react-google-maps/api": "^2.20.8",
     "axios": "^1.21.1",
     "bcryptjs": "^3.0.3",
     "jspdf": "^4.2.1",
