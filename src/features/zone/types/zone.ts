@@ -5,7 +5,7 @@ export const ZONE_ID = ZONE_IDS.MANGALORE;
 export type RecordStatus = "Active" | "Deactivated";
 export type AlertSeverity = "Critical" | "Warning" | "Low";
 export type AlertStatus = "Pending" | "Resolved";
-export type ConsumptionRange = "Week" | "Month";
+export type ConsumptionRange = "Day" | "Week" | "Month" | "Year";
 
 export interface ZoneUser {
   id: string;

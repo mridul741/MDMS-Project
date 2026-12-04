@@ -1,5 +1,12 @@
 import API from "../../../services/http";
+import type { BillDayRecord, HourlyReadingRecord } from "../../../shared/contracts/data";
 import { getPagedResource } from "../../../shared/services/listQuery";
+import {
+  aggregateDayHourly,
+  aggregateMonthWeekly,
+  aggregateWeekDaily,
+  aggregateYearMonthly,
+} from "../../../shared/utils/readingCharts";
 import { getStoredUser } from "../../auth/services/authLogic";
 import {
   ZONE_ID,
@@ -58,34 +65,40 @@ export const getZoneStats = () =>
     return { data: [stats] };
   });
 
-export const getConsumption = async (range: "Week" | "Month") => {
-  const response = await API.get<Array<{
-    id: string;
-    zoneId: string;
-    daily: number;
-    weekly: number;
-    monthly: number;
-  }>>("/zoneConsumption", { params: { zoneId: getActiveZoneId() } });
-  const record = response.data[0];
-  const points: ConsumptionPoint[] = range === "Week"
-    ? ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((label, index) => ({
-        id: `week-${index}`,
-        zoneId: getActiveZoneId(),
-        range,
-        label,
-        date: `2026-11-${String(18 + index).padStart(2, "0")}`,
-        usage: record ? Math.round(record.weekly / 7 * (0.78 + ((index % 4) * 0.11))) : 0,
-        previous: record ? Math.round(record.weekly / 7 * (0.72 + ((index % 4) * 0.1))) : 0,
-      }))
-    : ["Week 1", "Week 2", "Week 3", "Week 4"].map((label, index) => ({
-        id: `month-${index}`,
-        zoneId: getActiveZoneId(),
-        range,
-        label,
-        date: `2026-11-${String(1 + index * 7).padStart(2, "0")}`,
-        usage: record ? Math.round(record.monthly / 4 * (0.92 + ((index % 3) * 0.06))) : 0,
-        previous: record ? Math.round(record.monthly / 4 * (0.86 + ((index % 3) * 0.05))) : 0,
-      }));
+export const getConsumption = async (range: "Day" | "Week" | "Month" | "Year") => {
+  const zoneId = getActiveZoneId();
+  const [hourlyRes, dailyRes] = await Promise.all([
+    API.get<HourlyReadingRecord[]>("/hourlyReadings"),
+    API.get<BillDayRecord[]>("/billDays"),
+  ]);
+
+  const hourly = hourlyRes.data.filter((r) => !zoneId || r.zoneId === zoneId);
+  const daily = dailyRes.data.filter((r) => !zoneId || r.zoneId === zoneId);
+
+  const latestTs =
+    hourly[hourly.length - 1]?.timestamp.slice(0, 10) ??
+    daily[daily.length - 1]?.date ??
+    new Date().toISOString().slice(0, 10);
+
+  const buckets =
+    range === "Day"
+      ? aggregateDayHourly(hourly, latestTs, { zoneId })
+      : range === "Week"
+        ? aggregateWeekDaily(hourly, daily, latestTs, { zoneId })
+        : range === "Month"
+          ? aggregateMonthWeekly(hourly, daily, latestTs.slice(0, 7), { zoneId })
+          : aggregateYearMonthly(hourly, daily, latestTs.slice(0, 4), { zoneId });
+
+  const points: ConsumptionPoint[] = buckets.map((bucket, index) => ({
+    id: `${range.toLowerCase()}-${index}`,
+    zoneId,
+    range,
+    label: bucket.label,
+    date: latestTs,
+    usage: Number(bucket.units.toFixed(2)),
+    previous: Number((bucket.units * 0.92).toFixed(2)),
+  }));
+
   return { data: points };
 };
 
@@ -468,3 +481,87 @@ export const updateCustomerStatus = (
   API.patch(`/customers/${encodeURIComponent(customerId)}/status`, {
     status,
   });
+
+export const bulkDeactivateMeters = (ids: number[]) =>
+  API.post<{ requestedCount: number; succeededCount: number; failedCount: number }>(
+    "/meters/bulk-deactivate",
+    { ids },
+  );
+
+export const previewCsvImport = (kind: "meters" | "customers", file: File) => {
+  const formData = new FormData();
+  formData.append("file", file);
+  return API.post<{
+    importJobId: number;
+    jobType: string;
+    fileName: string;
+    totalRows: number;
+    validRows: number;
+    invalidRows: number;
+    rows: Array<{
+      rowNumber: number;
+      fields: Record<string, string>;
+      isValid: boolean;
+      errorMessage?: string | null;
+    }>;
+  }>(`/imports/${kind}/preview`, formData, {
+    headers: { "Content-Type": "multipart/form-data" },
+  });
+};
+
+export const commitCsvImport = (kind: "meters" | "customers", importJobId: number) =>
+  API.post<{ importJobId: number; committedCount: number; message: string }>(
+    `/imports/${kind}/commit`,
+    null,
+    { params: { importJobId } },
+  );
+
+export const getFilteredMetersForExport = async (query: {
+  search?: string;
+  status?: string;
+}) => {
+  const res = await getMeters({
+    page: 1,
+    perPage: 1000,
+    search: query.search,
+    status: query.status,
+  });
+  return res.data.data;
+};
+
+export const getFilteredReportReadings = async (params: {
+  from: string;
+  to: string;
+  meterId: string;
+}) => {
+  const zoneId = getActiveZoneId();
+  const [dailyRes, metersRes] = await Promise.all([
+    API.get<BillDayRecord[]>("/billDays"),
+    API.get<Array<{ id: string; meterNumber: string; zoneId: string }>>("/meters", {
+      params: { zoneId },
+    }),
+  ]);
+
+  const meterMap = new Map(metersRes.data.map((m) => [m.id, m.meterNumber]));
+  const meterByNumber = new Map(metersRes.data.map((m) => [m.meterNumber, m.id]));
+  const targetMeterId =
+    params.meterId === "All" ? null : meterByNumber.get(params.meterId) ?? params.meterId;
+
+  return dailyRes.data
+    .filter((d) => {
+      if (zoneId && d.zoneId !== zoneId) return false;
+      if (targetMeterId && d.meterId !== targetMeterId) return false;
+      if (params.from && d.date < params.from) return false;
+      if (params.to && d.date > params.to) return false;
+      return true;
+    })
+    .map((d) => ({
+      id: d.id,
+      meterId: meterMap.get(d.meterId) ?? d.meterId,
+      zoneId: d.zoneId,
+      date: d.date,
+      reading: Number(d.units),
+      consumption: Number(d.units),
+      note: "Recorded",
+    })) as MeterReading[];
+};

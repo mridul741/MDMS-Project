@@ -1,13 +1,17 @@
 import { useEffect, useState, type FormEvent } from "react";
 import axios from "axios";
-import { Eye, Gauge, MoreHorizontal, Pencil, Plus, Power } from "lucide-react";
+import { Download, Eye, Gauge, MoreHorizontal, Pencil, Plus, Power, Upload } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ConfirmDialog } from "../../../shared/components/ConfirmDialog";
 import { useToast } from "../../../shared/components/useToast";
 import { useUrlListQuery } from "../../../shared/hooks/useUrlListQuery";
+import { exportToCsv } from "../../../shared/utils/csvUtils";
+import { CsvImportModal } from "../components/CsvImportModal";
 import { DataTable, Modal, PageHeader, SearchField, StatusBadge } from "../components/ZoneShared";
 import {
+  bulkDeactivateMeters,
   createMeter,
+  getFilteredMetersForExport,
   getMeters,
   getUsers,
   updateMeter,
@@ -56,6 +60,11 @@ export default function MeterManagement() {
   const error = loadState?.key === queryKey ? loadState.error ?? "" : "";
   const [confirm, setConfirm] = useState<ZoneMeter | null>(null);
   const [updatingStatus, setUpdatingStatus] = useState(false);
+  const [selectedNumericIds, setSelectedNumericIds] = useState<string[]>([]);
+  const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -108,12 +117,105 @@ export default function MeterManagement() {
     }
   };
 
+  const rowNumericIds = rows.map((m) => m.numericId ?? m.id);
+  const allCurrentSelected =
+    rowNumericIds.length > 0 && rowNumericIds.every((id) => selectedNumericIds.includes(id));
+
+  const toggleSelectAll = () => {
+    if (allCurrentSelected) {
+      setSelectedNumericIds((prev) => prev.filter((id) => !rowNumericIds.includes(id)));
+    } else {
+      setSelectedNumericIds((prev) => Array.from(new Set([...prev, ...rowNumericIds])));
+    }
+  };
+
+  const toggleRowSelection = (numericId: string) => {
+    setSelectedNumericIds((prev) =>
+      prev.includes(numericId) ? prev.filter((id) => id !== numericId) : [...prev, numericId],
+    );
+  };
+
+  const handleBulkDeactivate = async () => {
+    if (selectedNumericIds.length === 0 || bulkBusy) return;
+    setBulkBusy(true);
+    try {
+      const numericIds = selectedNumericIds
+        .map((id) => Number(id))
+        .filter((n) => Number.isFinite(n) && n > 0);
+      const res = await bulkDeactivateMeters(numericIds);
+      toast.success(`Deactivated ${res.data.succeededCount} meter(s).`);
+      setSelectedNumericIds([]);
+      setBulkConfirmOpen(false);
+      setRefreshTick((t) => t + 1);
+    } catch (cause) {
+      console.error("Bulk deactivate failed.", cause);
+      toast.error("Failed to bulk deactivate selected meters.");
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const handleExportCsv = async () => {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      const filtered = await getFilteredMetersForExport({ search, status });
+      exportToCsv(
+        "zone-meters.csv",
+        [
+          { header: "Meter ID", accessor: (m) => m.id },
+          { header: "Owner", accessor: (m) => m.ownerName },
+          { header: "Owner ID", accessor: (m) => m.ownerId },
+          { header: "Zone ID", accessor: (m) => m.zoneId },
+          { header: "Tariff", accessor: (m) => m.tariffCategory },
+          { header: "Status", accessor: (m) => m.status },
+        ],
+        filtered,
+      );
+      toast.success(`Exported ${filtered.length} meter(s) to CSV.`);
+    } catch (cause) {
+      console.error("Export failed.", cause);
+      toast.error("Failed to export meters CSV.");
+    } finally {
+      setExporting(false);
+    }
+  };
+
   return (
     <>
       <PageHeader
         title="Meter Management"
         subtitle="Monitor and manage the smart meters assigned to your assigned zone."
-        actions={<button type="button" className="zone-button" onClick={() => setForm("add")}><Plus size={17} /> Add meter</button>}
+        actions={
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button
+              type="button"
+              className="zone-button zone-button-outline"
+              disabled={selectedNumericIds.length === 0}
+              onClick={() => setBulkConfirmOpen(true)}
+            >
+              <Power size={16} /> Deactivate selected ({selectedNumericIds.length})
+            </button>
+            <button
+              type="button"
+              className="zone-button zone-button-outline"
+              onClick={() => setImportOpen(true)}
+            >
+              <Upload size={16} /> Import CSV
+            </button>
+            <button
+              type="button"
+              className="zone-button zone-button-outline"
+              disabled={exporting}
+              onClick={() => void handleExportCsv()}
+            >
+              <Download size={16} /> {exporting ? "Exporting..." : "Export CSV"}
+            </button>
+            <button type="button" className="zone-button" onClick={() => setForm("add")}>
+              <Plus size={17} /> Add meter
+            </button>
+          </div>
+        }
       />
       {error && <p className="zone-error" role="alert">{error}</p>}
       <section className="zone-panel">
@@ -134,6 +236,27 @@ export default function MeterManagement() {
           onPageChange={setPage}
           loading={loading}
           columns={[
+            {
+              label: (
+                <input
+                  type="checkbox"
+                  aria-label="Select all meters on page"
+                  checked={allCurrentSelected}
+                  onChange={toggleSelectAll}
+                />
+              ) as unknown as string,
+              render: (meter) => {
+                const nid = meter.numericId ?? meter.id;
+                return (
+                  <input
+                    type="checkbox"
+                    aria-label={`Select meter ${meter.id}`}
+                    checked={selectedNumericIds.includes(nid)}
+                    onChange={() => toggleRowSelection(nid)}
+                  />
+                );
+              },
+            },
             { label: "METER ID", render: (meter) => <Link className="zone-meter-link" to={`/zone/meters/${meter.id}`}><Gauge size={16} /> {meter.id}</Link> },
             { label: "OWNER", render: (meter) => <div className="zone-person-cell"><span className="zone-small-avatar">{meter.ownerName.split(" ").map((part) => part[0]).join("")}</span><span><strong>{meter.ownerName}</strong><small>{meter.ownerId}</small></span></div> },
             { label: "STATUS", render: (meter) => <StatusBadge value={meter.status} /> },
@@ -172,6 +295,22 @@ export default function MeterManagement() {
         tone={confirm?.status === "Active" ? "danger" : "primary"}
         onCancel={() => setConfirm(null)}
         onConfirm={() => void handleConfirmStatus()}
+      />
+      <ConfirmDialog
+        open={bulkConfirmOpen}
+        title="Bulk deactivate selected meters?"
+        description={`This will deactivate ${selectedNumericIds.length} selected meter(s).`}
+        confirmLabel="Deactivate all"
+        loading={bulkBusy}
+        tone="danger"
+        onCancel={() => setBulkConfirmOpen(false)}
+        onConfirm={() => void handleBulkDeactivate()}
+      />
+      <CsvImportModal
+        kind="meters"
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        onImported={() => setRefreshTick((t) => t + 1)}
       />
     </>
   );

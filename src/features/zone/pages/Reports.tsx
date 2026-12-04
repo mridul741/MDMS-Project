@@ -1,10 +1,15 @@
 import { useEffect, useState } from "react";
-import { CalendarDays, CheckCircle2, FileChartColumn } from "lucide-react";
+import { CalendarDays, CheckCircle2, Download, FileChartColumn, FileDown } from "lucide-react";
+import { useToast } from "../../../shared/components/useToast";
+import { exportToCsv } from "../../../shared/utils/csvUtils";
+import { exportZoneReportPdf } from "../../../shared/utils/pdfUtils";
+import { getStoredUser } from "../../auth/services/authLogic";
 import { DataTable, PageHeader, UsageChart } from "../components/ZoneShared";
-import { getMeters, getReportReadings } from "../services/zoneService";
+import { getFilteredReportReadings, getMeters, getReportReadings } from "../services/zoneService";
 import type { MeterReading, PaginatedResponse, ZoneMeter } from "../types/zone";
 
 export default function Reports() {
+  const toast = useToast();
   const [from, setFrom] = useState("2026-11-18");
   const [to, setTo] = useState("2026-11-24");
   const [meterId, setMeterId] = useState("All");
@@ -52,6 +57,44 @@ export default function Reports() {
   const visibleResult = validRange ? result : null;
   const pageConsumption = visibleReadings.reduce((total, reading) => total + reading.consumption, 0);
 
+  const handleExportCsv = async () => {
+    if (!validRange) return;
+    const rows = await getFilteredReportReadings({ from, to, meterId });
+    const source = rows.length > 0 ? rows : visibleReadings;
+    exportToCsv(
+      `zone-report-${from}-to-${to}.csv`,
+      [
+        { header: "Meter ID", accessor: (r) => r.meterId },
+        { header: "Date", accessor: (r) => r.date },
+        { header: "Reading (kWh)", accessor: (r) => r.reading },
+        { header: "Consumption (kWh)", accessor: (r) => r.consumption },
+      ],
+      source,
+    );
+    toast.success(`Exported ${source.length} report row(s) to CSV.`);
+  };
+
+  const handleExportPdf = async () => {
+    if (!validRange) return;
+    const rows = await getFilteredReportReadings({ from, to, meterId });
+    const source = rows.length > 0 ? rows : visibleReadings;
+    const totalKwh = source.reduce((sum, r) => sum + r.consumption, 0);
+    exportZoneReportPdf({
+      zoneName: getStoredUser()?.zoneName ?? "Assigned Zone",
+      from,
+      to,
+      meterLabel: meterId === "All" ? "All meters" : meterId,
+      totalKwh,
+      rows: source.map((r) => ({
+        timestamp: r.date,
+        meterId: r.meterId,
+        usage: r.consumption,
+        status: r.note || "Recorded",
+      })),
+    });
+    toast.success("Zone report PDF downloaded.");
+  };
+
   return (
     <>
       <PageHeader title="Reports & Analytics" subtitle="Analyse electricity consumption and meter performance across your zone." />
@@ -62,9 +105,11 @@ export default function Reports() {
         <label>To date<input type="date" value={to} min={from || undefined} onChange={(event) => { setTo(event.target.value); setPage(1); setGenerated(false); }} /></label>
         <label>Meter<select className="zone-select" value={meterId} onChange={(event) => { setMeterId(event.target.value); setPage(1); setGenerated(false); }}><option value="All">All meters</option>{meters.map((meter) => <option key={meter.id} value={meter.id}>{meter.id} · {meter.ownerName}</option>)}</select></label>
         <button type="button" className="zone-button" disabled={!validRange} onClick={() => setGenerated(true)}><FileChartColumn size={17} /> Generate report</button>
+        <button type="button" className="zone-button zone-button-outline" disabled={!validRange} onClick={() => void handleExportCsv()}><Download size={16} /> Export CSV</button>
+        <button type="button" className="zone-button zone-button-outline" disabled={!validRange} onClick={() => void handleExportPdf()}><FileDown size={16} /> Download PDF</button>
       </section>
       {!validRange && <p className="zone-field-error">Choose a valid date range. The end date must be on or after the start date.</p>}
-      {generated && <div className="zone-inline-message"><CheckCircle2 size={17} /> Report preview generated for {from} to {to}. No file was created.</div>}
+      {generated && <div className="zone-inline-message"><CheckCircle2 size={17} /> Report generated for {from} to {to}. Use Export CSV or Download PDF to save locally.</div>}
       <div className="zone-report-summary">
         <article><span>{meterId === "All" ? "Readings in range" : "Meter readings in range"}</span><strong>{visibleResult?.items ?? 0}</strong></article>
         <article><span>Consumption on this page</span><strong>{pageConsumption.toFixed(1)} <small>kWh</small></strong></article>
