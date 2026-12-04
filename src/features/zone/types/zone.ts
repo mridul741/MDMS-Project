@@ -31,6 +31,7 @@ export interface MeterReading {
 
 export interface ZoneMeter {
   id: string;
+  numericId?: string;
   ownerId: string;
   ownerName: string;
   zoneId: string;
