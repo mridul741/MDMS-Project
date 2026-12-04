@@ -64,3 +64,23 @@ export function getPagedResource<Row>(
     params: createListParams(query, searchFields, lockedFilters),
   });
 }
+
+export async function getFilteredResource<Row>(
+  resource: string,
+  query: Omit<ListQuery, "page" | "perPage">,
+  searchFields: readonly string[] = [],
+  lockedFilters: Record<string, string> = {},
+): Promise<Row[]> {
+  const params = createListParams(
+    { ...query, page: 1, perPage: 10000 },
+    searchFields,
+    lockedFilters,
+  );
+  const { _page: _p, _per_page: _pp, ...rest } = params;
+  void _p;
+  void _pp;
+  const response = await API.get<Row[] | JsonServerPage<Row>>(resource, {
+    params: rest,
+  });
+  return Array.isArray(response.data) ? response.data : response.data.data;
+}

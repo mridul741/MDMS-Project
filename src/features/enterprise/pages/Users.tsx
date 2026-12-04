@@ -4,6 +4,7 @@ import {
   LoadingState,
   PaginationControls,
 } from "../../../shared/components/SharedComponents";
+import { useUrlListQuery } from "../../../shared/hooks/useUrlListQuery";
 import { useEnterprisePage } from "../hooks/useEnterprisePage";
 import {
   getEnterpriseUserCounts,
@@ -14,15 +15,15 @@ import type { EnterpriseListQuery } from "../services/listQuery";
 
 type UserTab = "admins" | "consumers";
 
+const USER_FILTER_KEYS = ["status"] as const;
+
 function Users() {
   const [activeTab, setActiveTab] = useState<UserTab>("admins");
-  const [query, setQuery] = useState<EnterpriseListQuery>({
-    page: 1,
-    perPage: 10,
-    search: "",
-    filters: { status: "All" },
-    sort: "name",
-    order: "asc",
+  const { query, updateQuery: setQuery } = useUrlListQuery({
+    defaultSort: "name",
+    defaultOrder: "asc",
+    defaultPerPage: 10,
+    filterKeys: USER_FILTER_KEYS,
   });
   const [counts, setCounts] = useState<{
     admins: number;
