@@ -51,7 +51,7 @@ export default function Dashboard() {
       <PageHeader
         title="Zone Dashboard"
         subtitle="Monitor meter performance, customer activity and electricity consumption."
-        actions={<><span className="zone-chip"><MapPin size={14} /> your assigned zone</span><span className="zone-date-chip">{displayDate}</span></>}
+        actions={<><span className="zone-chip"><MapPin size={14} /> {stats?.name || "your assigned zone"}</span><span className="zone-date-chip">{displayDate}</span></>}
       />
       {error && <p className="zone-error" role="alert">{error}</p>}
       <div className="zone-overview-label"><i /> Zone overview <span>Last updated: Today, 10:30 AM</span></div>
@@ -93,15 +93,15 @@ export default function Dashboard() {
         )}
         <section className="zone-panel zone-overview-card">
           <div className="zone-panel-heading"><div><h2>Zone overview</h2><p>Your assigned service area</p></div><MapPin size={18} /></div>
-          <div className="zone-map-art" role="img" aria-label="Mangalore service area illustration">
+          <div className="zone-map-art" role="img" aria-label={`${stats?.name || "Zone"} service area illustration`}>
             <svg viewBox="0 0 300 120" aria-hidden="true">
               <path d="M32 0 70 17 89 43 118 45 140 70 134 120H300V0Z" className="zone-map-land" />
               <path d="m42 0 41 35 28 3 35 38-5 44M99 0l7 42 39 25 6 53m45-120-25 46 32 37-8 37M233 0l-19 42 27 35-6 43M0 39l99 2 65 21 93-20M21 88l92-20 66 13 86 31" className="zone-map-road" />
               <path d="m113 26 53-11 38 32-9 42-49 14-35-32Z" className="zone-map-boundary" />
               <circle cx="160" cy="58" r="11" className="zone-map-pin" /><path d="M160 53v10m-5-5h10" className="zone-map-pin-cross" />
-              <text x="177" y="62">Mangalore</text>
+              <text x="177" y="62">{stats?.name || "Zone"}</text>
             </svg>
-            <span><i /> your assigned zone</span>
+            <span><i /> {stats?.name || "your assigned zone"}</span>
           </div>
           <div className="zone-summary-list">
             <div><span>Total customers</span><strong>{stats?.customerCount ?? "—"}</strong></div>
