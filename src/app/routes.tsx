@@ -14,6 +14,7 @@ import HomeRedirect from "../features/auth/components/HomeRedirect";
 import Dashboard from "../features/end-user/pages/Dashboard";
 import Bills from "../features/end-user/pages/Bills";
 import BillDetails from "../features/end-user/pages/BillDetails";
+import PaymentHistory from "../features/end-user/pages/PaymentHistory";
 import MeterData from "../features/end-user/pages/MeterData";
 import UserAlerts from "../features/end-user/pages/UserAlerts";
 import Profile from "../features/end-user/pages/Profile";
@@ -103,6 +104,7 @@ export const router = createBrowserRouter([
           { path: "user/dashboard", element: <Dashboard /> },
           { path: "user/bills", element: <Bills /> },
           { path: "user/bills/:billId", element: <BillDetails /> },
+          { path: "user/payments", element: <PaymentHistory /> },
           { path: "user/readings", element: <MeterData /> },
           { path: "user/meter-data", element: <Navigate to={APP_ROUTES.user.readings} replace /> },
           { path: "user/notifications", element: <UserAlerts /> },

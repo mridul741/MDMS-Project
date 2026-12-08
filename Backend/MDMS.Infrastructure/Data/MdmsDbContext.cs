@@ -1,3 +1,4 @@
+
 using MDMS.Domain.Entities;
 using MDMS.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
@@ -17,6 +18,7 @@ public sealed class MdmsDbContext : IdentityDbContext<ApplicationUser, IdentityR
     public DbSet<Meter> Meters => Set<Meter>();
     public DbSet<MeterReading> MeterReadings => Set<MeterReading>();
     public DbSet<Bill> Bills => Set<Bill>();
+    public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<BillDay> BillDays => Set<BillDay>();
     public DbSet<Alert> Alerts => Set<Alert>();
     public DbSet<Notification> Notifications => Set<Notification>();
@@ -128,6 +130,26 @@ public sealed class MdmsDbContext : IdentityDbContext<ApplicationUser, IdentityR
             entity.HasOne(e => e.Meter)
                 .WithMany(m => m.Bills)
                 .HasForeignKey(e => e.MeterId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<Payment>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Amount).HasPrecision(18, 2);
+            entity.Property(e => e.PaymentMethod).HasMaxLength(50).IsRequired();
+            entity.Property(e => e.TransactionId).HasMaxLength(100).IsRequired();
+            entity.Property(e => e.Status).HasConversion<string>().HasMaxLength(20);
+            entity.HasIndex(e => e.TransactionId).IsUnique();
+
+            entity.HasOne(e => e.Bill)
+                .WithMany()
+                .HasForeignKey(e => e.BillId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(e => e.Customer)
+                .WithMany()
+                .HasForeignKey(e => e.CustomerId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
