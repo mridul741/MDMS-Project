@@ -19,7 +19,11 @@ public enum BillStatus
     Pending = 2,
     Overdue = 3
 }
-
+public enum PaymentStatus
+{
+    Success = 1,
+    Failed = 2
+}
 public enum AlertSeverity
 {
     Critical = 1,

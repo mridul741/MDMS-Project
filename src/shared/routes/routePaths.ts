@@ -1,3 +1,4 @@
+
 export type WorkspaceRole = "end-user" | "zone" | "enterprise";
 
 export const APP_ROUTES = {
@@ -18,8 +19,10 @@ export const APP_ROUTES = {
   user: {
     dashboard: "/user/dashboard",
     bills: "/user/bills",
+    payments: "/user/payments",
     billDetailsPattern: "/user/bills/:billId",
-    billDetails: (billId: string) => `/user/bills/${encodeURIComponent(billId)}`,
+    billDetails: (billId: string) =>
+      `/user/bills/${encodeURIComponent(billId)}`,
     readings: "/user/readings",
     legacyMeterData: "/user/meter-data",
     notifications: "/user/notifications",
@@ -32,7 +35,8 @@ export const APP_ROUTES = {
     dashboard: "/zone/dashboard",
     meters: "/zone/meters",
     meterDetailsPattern: "/zone/meters/:meterId",
-    meterDetails: (meterId: string) => `/zone/meters/${encodeURIComponent(meterId)}`,
+    meterDetails: (meterId: string) =>
+      `/zone/meters/${encodeURIComponent(meterId)}`,
     users: "/zone/users",
     reports: "/zone/reports",
     alerts: "/zone/alerts",
@@ -43,7 +47,8 @@ export const APP_ROUTES = {
     dashboard: "/enterprise/dashboard",
     zones: "/enterprise/zones",
     zoneDetailsPattern: "/enterprise/zones/:zoneId",
-    zoneDetails: (zoneId: string) => `/enterprise/zones/${encodeURIComponent(zoneId)}`,
+    zoneDetails: (zoneId: string) =>
+      `/enterprise/zones/${encodeURIComponent(zoneId)}`,
     users: "/enterprise/users",
     meters: "/enterprise/meters",
     reports: "/enterprise/reports",

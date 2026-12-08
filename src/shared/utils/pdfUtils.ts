@@ -1,6 +1,10 @@
+
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
-import type { BillRecord } from "../contracts/data";
+import type {
+  BillRecord,
+  PaymentRecord,
+} from "../contracts/data";
 
 export function exportBillPdf(params: {
   bill: BillRecord;
@@ -42,6 +46,65 @@ export function exportBillPdf(params: {
   doc.save(`MDMS-Bill-${bill.id}.pdf`);
 }
 
+export function exportPaymentReceiptPdf(params: {
+  payment: PaymentRecord;
+  customerName: string;
+  customerEmail: string;
+}): void {
+  const { payment, customerName, customerEmail } = params;
+  const doc = new jsPDF();
+
+  doc.setFontSize(20);
+  doc.setTextColor(32, 43, 60);
+  doc.text("MDMS Payment Receipt", 14, 22);
+
+  doc.setFontSize(10);
+  doc.setTextColor(100, 116, 139);
+  doc.text("Mahadevapura Digital Metering System", 14, 30);
+  doc.text(
+    `Generated: ${new Date().toLocaleString("en-IN")}`,
+    14,
+    37,
+  );
+
+  autoTable(doc, {
+    startY: 46,
+    theme: "grid",
+    headStyles: { fillColor: [66, 104, 213] },
+    head: [["Payment Information", "Details"]],
+    body: [
+      ["Receipt / Transaction ID", payment.transactionId],
+      ["Payment Record ID", payment.id],
+      ["Bill ID", payment.billId],
+      ["Customer Name", customerName],
+      ["Customer Email", customerEmail],
+      ["Payment Date", new Date(payment.paidAt).toLocaleString("en-IN")],
+      ["Payment Method", payment.paymentMethod],
+      [
+        "Amount Paid",
+        `INR ${payment.amount.toLocaleString("en-IN", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        })}`,
+      ],
+      ["Payment Status", payment.status],
+    ],
+  });
+
+  doc.setFontSize(11);
+  doc.setTextColor(22, 101, 52);
+  doc.text("Thank you for your payment!", 14, 125);
+
+  doc.setFontSize(9);
+  doc.setTextColor(100, 116, 139);
+  doc.text(
+    "This is a computer-generated receipt for the MDMS demonstration system.",
+    14,
+    134,
+  );
+
+  doc.save(`MDMS-Receipt-${payment.transactionId}.pdf`);
+}
 
 export function exportZoneReportPdf(params: {
   zoneName: string;

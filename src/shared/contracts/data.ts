@@ -73,3 +73,13 @@ export interface HourlyReadingRecord {
   timestamp: string;
   units: number;
 }
+export interface PaymentRecord {
+  id: EntityId;
+  billId: EntityId;
+  customerId: EntityId;
+  amount: number;
+  paymentMethod: "UPI" | "Card" | "Net Banking";
+  transactionId: string;
+  status: "Success" | "Failed";
+  paidAt: string;
+}
