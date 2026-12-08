@@ -900,6 +900,89 @@
 
 
 /* Dark mode visibility safeguards across all feature pages */
+.mdms-shell.dark .mdms-main {
+  color: var(--mdms-text);
+  background: var(--mdms-bg);
+}
+
+.mdms-shell.dark .mdms-main h1,
+.mdms-shell.dark .mdms-main h2,
+.mdms-shell.dark .mdms-main h3,
+.mdms-shell.dark .mdms-main h4,
+.mdms-shell.dark .mdms-main h5,
+.mdms-shell.dark .mdms-main h6,
+.mdms-shell.dark .mdms-main strong,
+.mdms-shell.dark .mdms-main label {
+  color: #f8fafc;
+}
+
+.mdms-shell.dark .mdms-main :where(p, small, span, li):not([class*="icon"]):not([class*="badge"]):not([class*="status"]):not([class*="chip"]) {
+  color: #cbd5e1;
+}
+
+.mdms-shell.dark .mdms-main :is(.kpi-icon, .settings-section-icon, .audit-hero-icon, .zone-quick-icon) {
+  background: #334155;
+  color: #93c5fd;
+}
+
+.mdms-shell.dark .mdms-main .command-kpi-icon.blue {
+  background: rgba(37, 99, 235, 0.22);
+  color: #93c5fd;
+}
+
+.mdms-shell.dark .mdms-main .command-kpi-icon.purple {
+  background: rgba(124, 58, 237, 0.22);
+  color: #c4b5fd;
+}
+
+.mdms-shell.dark .mdms-main .command-kpi-icon.green {
+  background: rgba(21, 128, 61, 0.22);
+  color: #86efac;
+}
+
+.mdms-shell.dark .mdms-main .command-kpi-icon.red {
+  background: rgba(220, 38, 38, 0.22);
+  color: #fca5a5;
+}
+
+.mdms-shell.dark .mdms-main .muted {
+  color: var(--mdms-muted);
+}
+
+.mdms-shell.dark .mdms-main :is(
+  .summary-card,
+  .dashboard-placeholder,
+  .dashboard-date,
+  .zones-table-card,
+  .add-zone-card,
+  .zone-info-card,
+  .zone-resources-card,
+  .users-card,
+  .report-chart-card,
+  .report-data-card,
+  .report-kpi,
+  .reports-panel,
+  .reports-hero,
+  .command-panel,
+  .command-kpi,
+  .enterprise-card,
+  .data-card,
+  .audit-kpi,
+  .audit-table-panel,
+  .audit-hero,
+  .setting-card,
+  .zone-panel,
+  .zone-stat-card,
+  .zone-quick-actions,
+  .mdms-card,
+  .mdms-modal,
+  .modal-card
+) {
+  background: var(--mdms-card);
+  border-color: var(--mdms-border);
+  color: var(--mdms-text);
+}
+
 .mdms-shell.dark .mdms-main table,
 .mdms-shell.dark .mdms-main thead,
 .mdms-shell.dark .mdms-main tbody,
@@ -914,10 +997,81 @@
   color: var(--mdms-muted);
 }
 
+.mdms-shell.dark .mdms-main :is(.zone-actions button, .zone-actions a, td button:not(.primary-btn)) {
+  color: #f1f5f9;
+  background: #334155;
+  border: 1px solid #475569;
+  border-radius: 6px;
+  padding: 5px 10px;
+}
+
+.mdms-shell.dark .mdms-main :is(.zone-actions button, .zone-actions a, td button:not(.primary-btn)):hover {
+  background: #475569;
+  border-color: #60a5fa;
+  color: #ffffff;
+}
+
+.mdms-shell.dark :is(.mdms-avatar, .user-avatar, .zone-small-avatar, .profile-avatar, .command-zone-avatar) {
+  background: #334155;
+  color: #f8fafc;
+  border-color: #475569;
+}
+
+.mdms-shell.dark .mdms-main :is(.record-count, .audit-record-count, .count-pill) {
+  background: #334155;
+  color: #e2e8f0;
+  border: 1px solid #475569;
+}
+
+.mdms-shell.dark .mdms-main .audit-action {
+  background: #334155;
+  color: #93c5fd;
+  border: 1px solid #475569;
+}
+
+.mdms-shell.dark .mdms-main .audit-filters {
+  background: #1e293b;
+  border-color: #334155;
+}
+
+.mdms-shell.dark .mdms-main :is(.cancel-button, .secondary-btn, .audit-filters button) {
+  background: #334155;
+  color: #f1f5f9;
+  border: 1px solid #475569;
+}
+
+.mdms-shell.dark .mdms-main :is(.cancel-button, .secondary-btn, .audit-filters button):hover {
+  background: #475569;
+  border-color: #60a5fa;
+  color: #ffffff;
+}
+
 .mdms-shell.dark .mdms-main input,
 .mdms-shell.dark .mdms-main select,
 .mdms-shell.dark .mdms-main textarea {
   background: var(--mdms-bg);
   color: var(--mdms-text);
   border-color: var(--mdms-border);
+}
+
+.mdms-shell.dark .mdms-main input::placeholder,
+.mdms-shell.dark .mdms-main textarea::placeholder {
+  color: var(--mdms-muted);
+}
+
+.mdms-shell.dark .mdms-main .recharts-cartesian-axis-tick-value,
+.mdms-shell.dark .mdms-main .recharts-legend-item-text,
+.mdms-shell.dark .mdms-main .recharts-label {
+  fill: #cbd5e1;
+  color: #cbd5e1;
+}
+
+.mdms-shell.dark .mdms-main .recharts-cartesian-grid line {
+  stroke: var(--mdms-border);
+}
+
+.mdms-shell.dark .mdms-main .recharts-default-tooltip {
+  background: var(--mdms-card) !important;
+  border-color: var(--mdms-border) !important;
+  color: var(--mdms-text) !important;
 }

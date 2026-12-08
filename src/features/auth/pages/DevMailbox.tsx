@@ -45,7 +45,7 @@ export default function DevMailbox() {
 
   return (
     <main className="mdms-auth-page" style={{ alignItems: "start", paddingTop: "36px" }}>
-      <section className="mdms-auth-card" style={{ width: "min(100%, 760px)" }}>
+      <section className="mdms-auth-card" style={{ width: "min(100%, 760px)", marginInline: "auto", overflow: "hidden" }}>
         <div
           style={{
             display: "flex",
@@ -88,7 +88,7 @@ export default function DevMailbox() {
           </p>
         )}
 
-        <div style={{ display: "grid", gap: "12px" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: "12px" }}>
           {mails.map((mail) => (
             <article
               key={mail.id}
@@ -97,6 +97,8 @@ export default function DevMailbox() {
                 borderRadius: "10px",
                 padding: "14px 16px",
                 background: "#f9fbff",
+                minWidth: 0,
+                overflowWrap: "anywhere",
               }}
             >
               <div style={{ display: "flex", justifyContent: "space-between", gap: "12px", marginBottom: "6px" }}>
@@ -112,6 +114,8 @@ export default function DevMailbox() {
                 style={{
                   margin: "0 0 10px",
                   whiteSpace: "pre-wrap",
+                  overflowWrap: "anywhere",
+                  wordBreak: "break-word",
                   fontFamily: "inherit",
                   fontSize: "13px",
                   color: "#344054",
@@ -121,8 +125,20 @@ export default function DevMailbox() {
                 {mail.body}
               </pre>
               {mail.link && (
-                <Link className="mdms-auth-reset-link" to={mail.link} style={{ fontSize: "13px", fontWeight: 600, color: "#3155bd" }}>
-                  Open link ({mail.link})
+                <Link
+                  className="mdms-auth-reset-link"
+                  to={mail.link}
+                  style={{
+                    fontSize: "13px",
+                    fontWeight: 600,
+                    color: "#3155bd",
+                    overflowWrap: "anywhere",
+                    wordBreak: "break-word",
+                    display: "inline-block",
+                    maxWidth: "100%",
+                  }}
+                >
+                  Open reset link
                 </Link>
               )}
             </article>

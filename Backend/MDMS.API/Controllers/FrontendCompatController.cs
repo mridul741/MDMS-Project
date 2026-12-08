@@ -19,17 +19,18 @@ public sealed class FrontendCompatController : ControllerBase
 {
     private readonly MdmsDbContext _db;
     private readonly ICurrentUserService _currentUser;
+    private readonly IDevMailboxService _devMailbox;
 
-    private static readonly ConcurrentQueue<MailItem> MailQueue = new();
-    private static int _mailSeq = 1;
-
-    public sealed record MailItem(string Id, string To, string Subject, string Body, string? Link, string Type, string CreatedAt);
     public sealed record CreateMailDto(string To, string Subject, string Body, string? Link, string? Type);
 
-    public FrontendCompatController(MdmsDbContext db, ICurrentUserService currentUser)
+    public FrontendCompatController(
+        MdmsDbContext db,
+        ICurrentUserService currentUser,
+        IDevMailboxService devMailbox)
     {
         _db = db;
         _currentUser = currentUser;
+        _devMailbox = devMailbox;
     }
 
     internal static int? ParseZoneId(string? zoneIdParam)
@@ -113,21 +114,18 @@ public sealed class FrontendCompatController : ControllerBase
     [HttpGet("mails")]
     public IActionResult GetMails()
     {
-        return Ok(MailQueue.Reverse().ToList());
+        return Ok(_devMailbox.GetAll());
     }
 
     [HttpPost("mails")]
     public IActionResult CreateMail([FromBody] CreateMailDto request)
     {
-        var item = new MailItem(
-            $"MAIL-{Interlocked.Increment(ref _mailSeq)}",
+        var item = _devMailbox.Enqueue(
             request.To,
             request.Subject,
             request.Body,
             request.Link,
-            string.IsNullOrWhiteSpace(request.Type) ? "credentials" : request.Type,
-            DateTime.UtcNow.ToString("O"));
-        MailQueue.Enqueue(item);
+            string.IsNullOrWhiteSpace(request.Type) ? "credentials" : request.Type);
         return Ok(item);
     }
 
@@ -272,6 +270,26 @@ public sealed class FrontendCompatController : ControllerBase
             Enum.TryParse<AuditStatus>(statusFilter, true, out var parsedStatus))
         {
             query = query.Where(a => a.Status == parsedStatus);
+        }
+
+        if (filters.TryGetValue("user", out var userFilter) && !string.IsNullOrWhiteSpace(userFilter))
+        {
+            var userTerm = userFilter.Trim().ToLower();
+            query = query.Where(a => a.UserName.ToLower().Contains(userTerm));
+        }
+
+        if (filters.TryGetValue("fromDate", out var fromStr) &&
+            DateTime.TryParse(fromStr, out var fromDate))
+        {
+            var fromUtc = DateTime.SpecifyKind(fromDate.Date, DateTimeKind.Utc);
+            query = query.Where(a => a.Timestamp >= fromUtc);
+        }
+
+        if (filters.TryGetValue("toDate", out var toStr) &&
+            DateTime.TryParse(toStr, out var toDate))
+        {
+            var toExclusiveUtc = DateTime.SpecifyKind(toDate.Date.AddDays(1), DateTimeKind.Utc);
+            query = query.Where(a => a.Timestamp < toExclusiveUtc);
         }
 
         if (!string.IsNullOrWhiteSpace(search))

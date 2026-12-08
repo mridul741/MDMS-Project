@@ -14,11 +14,7 @@ import { useEnterprisePage } from "../hooks/useEnterprisePage";
 import { getAuditLogCounts, getAuditLogsPage } from "../services/auditLogService";
 import type { AuditLog } from "../types/auditLog";
 
-const AUDIT_FILTER_KEYS = ["user", "status", "timestamp"] as const;
-const AUDIT_FILTER_OPERATORS = {
-  user: "contains",
-  timestamp: "startsWith",
-} as const;
+const AUDIT_FILTER_KEYS = ["status", "fromDate", "toDate"] as const;
 
 function AuditLogs() {
   const toast = useToast();
@@ -27,7 +23,6 @@ function AuditLogs() {
     defaultOrder: "desc",
     defaultPerPage: 10,
     filterKeys: AUDIT_FILTER_KEYS,
-    filterOperators: AUDIT_FILTER_OPERATORS,
   });
   const [counts, setCounts] = useState<{
     total: number;
@@ -172,23 +167,12 @@ function AuditLogs() {
           <input
             type="search"
             aria-label="Search audit logs"
-            placeholder="Search ID, action or resource..."
+            placeholder="Search ID, user, action or resource..."
             value={query.search ?? ""}
             onChange={(event) => setQuery((current) => ({
               ...current,
               page: 1,
               search: event.target.value,
-            }))}
-          />
-          <input
-            type="search"
-            aria-label="Filter audit logs by user"
-            placeholder="Filter by user..."
-            value={query.filters?.user ?? ""}
-            onChange={(event) => setQuery((current) => ({
-              ...current,
-              page: 1,
-              filters: { ...current.filters, user: event.target.value },
             }))}
           />
           <select
@@ -206,12 +190,24 @@ function AuditLogs() {
           </select>
           <input
             type="date"
-            aria-label="Filter audit logs by date"
-            value={query.filters?.timestamp ?? ""}
+            aria-label="Filter audit logs from date"
+            title="From date"
+            value={query.filters?.fromDate ?? ""}
             onChange={(event) => setQuery((current) => ({
               ...current,
               page: 1,
-              filters: { ...current.filters, timestamp: event.target.value },
+              filters: { ...current.filters, fromDate: event.target.value },
+            }))}
+          />
+          <input
+            type="date"
+            aria-label="Filter audit logs to date"
+            title="To date"
+            value={query.filters?.toDate ?? ""}
+            onChange={(event) => setQuery((current) => ({
+              ...current,
+              page: 1,
+              filters: { ...current.filters, toDate: event.target.value },
             }))}
           />
           <select
@@ -233,7 +229,7 @@ function AuditLogs() {
               ...current,
               page: 1,
               search: "",
-              filters: { user: "", status: "All", timestamp: "" },
+              filters: { status: "All", fromDate: "", toDate: "" },
             }))}
           >
             Reset
