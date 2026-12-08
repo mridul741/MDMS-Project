@@ -4,7 +4,6 @@ import {
   Database,
   Globe2,
   Save,
-  Settings as SettingsIcon,
   ShieldCheck,
 } from "lucide-react";
 import { useToast } from "../../../shared/components/useToast";
@@ -122,10 +121,6 @@ function Settings() {
             Configure enterprise-wide data retention, security policies,
             localisation, and default notifications.
           </p>
-        </div>
-
-        <div className="settings-hero-icon">
-          <SettingsIcon size={28} aria-hidden="true" />
         </div>
       </section>
 

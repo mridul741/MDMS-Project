@@ -47,6 +47,11 @@
 }
 
 .mdms-shell.dark {
+  --bg: #1e293b;
+  --code-bg: #0f172a;
+  --border: #334155;
+  --text: #cbd5e1;
+  --text-h: #f8fafc;
   --mdms-bg: #0f172a;
   --mdms-card: #1e293b;
   --mdms-text: #f1f5f9;
