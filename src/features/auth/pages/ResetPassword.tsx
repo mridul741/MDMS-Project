@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { APP_ROUTES } from "../../../shared/routes/routePaths";
 import { useToast } from "../../../shared/components/useToast";
 import {
@@ -10,6 +10,8 @@ import AuthPageShell from "./AuthPageShell";
 
 export default function ResetPassword() {
   const { token = "" } = useParams<{ token: string }>();
+  const [searchParams] = useSearchParams();
+  const email = searchParams.get("email") ?? "";
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [validationState, setValidationState] = useState<{
@@ -67,7 +69,7 @@ export default function ResetPassword() {
 
     setSubmitting(true);
     try {
-      const result = await completePasswordReset(token, password);
+      const result = await completePasswordReset(token, password, email);
       if (!result.ok) {
         setError(result.message);
         return;
