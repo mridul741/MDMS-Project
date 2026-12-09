@@ -1,7 +1,3 @@
-export const ZONE_IDS = {
-  MANGALORE: "Z001",
-} as const;
-
 export type ZoneId = string;
 export type EntityId = string;
 

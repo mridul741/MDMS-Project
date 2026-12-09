@@ -1,15 +1,18 @@
 import API from "../../../services/http";
 import type { BillDayRecord, HourlyReadingRecord } from "../../../shared/contracts/data";
-import { getPagedResource } from "../../../shared/services/listQuery";
+import {
+  getFilteredResource,
+  getPagedResource,
+} from "../../../shared/services/listQuery";
 import {
   aggregateDayHourly,
   aggregateMonthWeekly,
   aggregateWeekDaily,
   aggregateYearMonthly,
+  getLatestReadingDate,
 } from "../../../shared/utils/readingCharts";
 import { getStoredUser } from "../../auth/services/authLogic";
 import {
-  ZONE_ID,
   type ConsumptionPoint,
   type ListQuery,
   type MeterReading,
@@ -21,7 +24,21 @@ import {
   type ZoneUser,
 } from "../types/zone";
 
-const getActiveZoneId = () => getStoredUser()?.zoneId ?? ZONE_ID;
+const getActiveZoneId = () => {
+  const zoneId = getStoredUser()?.zoneId;
+  if (!zoneId) {
+    throw new Error("The signed-in Zone Admin does not have an assigned zone.");
+  }
+  return zoneId;
+};
+
+const getNumericActiveZoneId = () => {
+  const zoneId = Number(getActiveZoneId().replace(/\D/g, ""));
+  if (!Number.isSafeInteger(zoneId) || zoneId <= 0) {
+    throw new Error("The signed-in Zone Admin has an invalid assigned zone.");
+  }
+  return zoneId;
+};
 
 export const getZoneStats = () =>
   Promise.all([
@@ -36,7 +53,13 @@ export const getZoneStats = () =>
       params: { zoneId: getActiveZoneId() },
     }),
     API.get<{
+      zoneName: string;
+      activeMetersCount: number;
+      totalMetersCount: number;
+      currentMonthAvgUsageKwh: number;
+      overallAvgUsageKwh: number;
       totalRevenue: number;
+      pendingAlertsCount: number;
       pendingBillsCount: number;
       pendingAmount: number;
       overdueBillsCount: number;
@@ -51,11 +74,11 @@ export const getZoneStats = () =>
     const stats: ZoneStats = {
       id: getActiveZoneId(),
       zoneId: getActiveZoneId(),
-      name: zone?.name ?? "Mangalore",
+      name: zone?.name ?? getStoredUser()?.zoneName ?? "Assigned Zone",
       activeMeters,
       totalMeters: meters.length,
-      averageUsage: 185,
-      previousAverageUsage: 194,
+      averageUsage: dashboardResponse.data.currentMonthAvgUsageKwh,
+      previousAverageUsage: dashboardResponse.data.overallAvgUsageKwh,
       pendingAlerts: openAlerts.length,
       criticalAlerts: openAlerts.filter((alert) => alert.severity === "Critical").length,
       warningAlerts: openAlerts.filter((alert) =>
@@ -90,28 +113,38 @@ export const getConsumption = async (range: "Day" | "Week" | "Month" | "Year") =
   const hourly = hourlyRes.data.filter((r) => !zoneId || r.zoneId === zoneId);
   const daily = dailyRes.data.filter((r) => !zoneId || r.zoneId === zoneId);
 
-  const latestTs =
-    hourly[hourly.length - 1]?.timestamp.slice(0, 10) ??
-    daily[daily.length - 1]?.date ??
-    new Date().toISOString().slice(0, 10);
+  const today = new Date().toISOString().slice(0, 10);
+  const latestTs = getLatestReadingDate(hourly, daily, today) ?? today;
+  const previousDate = new Date(`${latestTs}T00:00:00Z`);
+  previousDate.setUTCDate(previousDate.getUTCDate() - (range === "Week" ? 7 : 1));
+  const previousTs = previousDate.toISOString().slice(0, 10);
 
-  const buckets =
+  const aggregate = (date: string) =>
     range === "Day"
-      ? aggregateDayHourly(hourly, latestTs, { zoneId })
+      ? aggregateDayHourly(hourly, date, { zoneId })
       : range === "Week"
-        ? aggregateWeekDaily(hourly, daily, latestTs, { zoneId })
+        ? aggregateWeekDaily(hourly, daily, date, { zoneId })
         : range === "Month"
-          ? aggregateMonthWeekly(hourly, daily, latestTs.slice(0, 7), { zoneId })
-          : aggregateYearMonthly(hourly, daily, latestTs.slice(0, 4), { zoneId });
+          ? aggregateMonthWeekly(hourly, daily, date.slice(0, 7), { zoneId })
+          : aggregateYearMonthly(hourly, daily, date.slice(0, 4), { zoneId });
+  const currentBuckets = aggregate(latestTs);
+  const previousBuckets = aggregate(
+    range === "Year" ? `${Number(latestTs.slice(0, 4)) - 1}-12-31` :
+      range === "Month"
+        ? new Date(Date.parse(`${latestTs.slice(0, 7)}-01T00:00:00Z`) - 1)
+            .toISOString()
+            .slice(0, 10)
+        : previousTs,
+  );
 
-  const points: ConsumptionPoint[] = buckets.map((bucket, index) => ({
+  const points: ConsumptionPoint[] = currentBuckets.map((bucket, index) => ({
     id: `${range.toLowerCase()}-${index}`,
     zoneId,
     range,
     label: bucket.label,
     date: latestTs,
     usage: Number(bucket.units.toFixed(2)),
-    previous: Number((bucket.units * 0.92).toFixed(2)),
+    previous: Number((previousBuckets[index]?.units ?? 0).toFixed(2)),
   }));
 
   return { data: points };
@@ -122,50 +155,49 @@ export const getMeters = async (query: ListQuery) => {
   const apiStatus =
     query.status === "Deactivated" ? "Inactive" : query.status;
 
-  const [meterPageRes, userResponse] = await Promise.all([
-    getPagedResource<{
-      id: string;
-      endUserId: string;
-      zoneId: string;
-      status: "Active" | "Inactive";
-      meterNumber: string;
-      type: string;
-    }>(
-      "/meters",
-      {
-        page: query.page,
-        perPage: query.perPage,
-        search: query.search,
-        filters: apiStatus && apiStatus !== "All" ? { status: apiStatus } : {},
-        sort: query.sort ?? "id",
-        order: query.order ?? "asc",
-      },
-      ["id", "meterNumber", "endUserId"],
-      { zoneId },
-    ),
-    API.get<Array<{ id: string; name: string; zoneId: string }>>("/endUsers", {
-      params: { zoneId },
-    }),
-  ]);
+  const meterPageRes = await getPagedResource<{
+    id: string;
+    endUserId: string;
+    ownerName: string;
+    zoneId: string;
+    status: "Active" | "Inactive";
+    meterNumber: string;
+    type: string;
+    address: string;
+    installedDate: string;
+    lastReading: number;
+    lastReadingAt: string | null;
+  }>(
+    "/meters",
+    {
+      page: query.page,
+      perPage: query.perPage,
+      search: query.search,
+      filters: apiStatus && apiStatus !== "All" ? { status: apiStatus } : {},
+      sort: query.sort ?? "id",
+      order: query.order ?? "asc",
+    },
+    ["id", "meterNumber", "endUserId"],
+    { zoneId },
+  );
 
-  const owners = new Map(userResponse.data.map((user) => [user.id, user]));
   const paged = meterPageRes.data;
   const mapped: ZoneMeter[] = paged.data.map((meter) => ({
     id: meter.meterNumber || meter.id,
     numericId: meter.id,
     ownerId: meter.endUserId,
-    ownerName: owners.get(meter.endUserId)?.name ?? meter.endUserId,
+    ownerName: meter.ownerName,
     zoneId: meter.zoneId,
     status: meter.status === "Active" ? "Active" : "Deactivated",
-    lastReading: 1245 + Number(meter.id.replace(/\D/g, "")) * 13,
-    lastReadingAt: "2026-11-24T10:30:00+05:30",
-    installedAt: "2025-01-12",
+    lastReading: Number(meter.lastReading),
+    lastReadingAt: meter.lastReadingAt ?? meter.installedDate,
     tariffCategory: meter.type?.toLowerCase().includes("commercial")
       ? "Commercial"
       : meter.type?.toLowerCase().includes("industrial")
         ? "Industrial"
         : "Residential",
-    address: "Assigned Zone",
+    installedAt: meter.installedDate,
+    address: meter.address,
   }));
 
   return {
@@ -184,7 +216,7 @@ export const getMeter = async (meterId: string) => {
       meterNumber: string;
     }>>("/meters", { params: { zoneId: getActiveZoneId() } });
     const meter = meterResponse.data.find((item) => item.meterNumber === meterId);
-    if (!meter) throw new Error(`Meter ${meterId} is not assigned to Mangalore Zone.`);
+    if (!meter) throw new Error(`Meter ${meterId} is not assigned to your zone.`);
     numericId = meter.id;
   }
 
@@ -196,10 +228,11 @@ export const getMeter = async (meterId: string) => {
     zoneId: number;
     zoneName: string;
     address: string;
-    status: "Active" | "Inactive";
+    status: string;
     installedDate: string;
     tariffCategory: string;
     lastReading: number;
+    recentReadings: Array<{ timestamp: string }>;
   }>(`/meters/${encodeURIComponent(numericId)}`);
   const meter = response.data;
   const mapped = {
@@ -210,7 +243,7 @@ export const getMeter = async (meterId: string) => {
     zoneId: String(meter.zoneId),
     status: meter.status === "Active" ? "Active" : "Deactivated",
     lastReading: Number(meter.lastReading),
-    lastReadingAt: new Date().toISOString(),
+    lastReadingAt: meter.recentReadings[0]?.timestamp ?? meter.installedDate,
     installedAt: meter.installedDate,
     tariffCategory: meter.tariffCategory,
     address: meter.address,
@@ -226,7 +259,7 @@ export const getMeterReadings = async (meterId: string, page = 1, perPage = 10) 
     });
     numericId = meterResponse.data.find((item) => item.meterNumber === meterId)?.id ?? "";
   }
-  if (!numericId) throw new Error(`Meter ${meterId} is not assigned to Mangalore Zone.`);
+  if (!numericId) throw new Error(`Meter ${meterId} is not assigned to your zone.`);
 
   const response = await API.get<{
     meterId: number;
@@ -271,7 +304,7 @@ export const getUsers = async (query: ListQuery) => {
       email: string;
       phone?: string;
       zoneId: string;
-      status: "Active" | "Inactive";
+      status: string;
       createdAt: string;
     }>(
       "/endUsers",
@@ -301,7 +334,7 @@ export const getUsers = async (query: ListQuery) => {
     role: "Customer" as const,
     zoneId: user.zoneId,
     status: user.status === "Active" ? "Active" : "Deactivated",
-    address: "Assigned Zone",
+    address: "",
     meterCount: meters.filter((meter) => meter.endUserId === user.id).length,
   }));
 
@@ -314,28 +347,29 @@ export const getUsers = async (query: ListQuery) => {
 };
 
 export const getUser = async (userId: string) => {
-  const response = await API.get<Array<{
-    id: string;
+  const response = await API.get<{
+    id: number;
     name: string;
     email: string;
-    zoneId: string;
+    phone: string;
+    zoneId: number | null;
+    zoneName: string;
     status: "Active" | "Inactive";
-  }>>("/endUsers", { params: { zoneId: getActiveZoneId() } });
-  const user = response.data.find((item) => item.id === userId);
-  if (!user) {
-    throw new Error(`Customer ${userId} is not assigned to Mangalore Zone.`);
-  }
+    meters: Array<unknown>;
+  }>(`/customers/${encodeURIComponent(userId)}`);
+  const user = response.data;
   return {
     data: {
-      id: user.id,
+      id: String(user.id),
       name: user.name,
       email: user.email,
-      phone: "",
+      phone: user.phone,
       role: "Customer",
-      zoneId: user.zoneId,
+      zoneId: String(user.zoneId ?? ""),
+      zoneName: user.zoneName,
       status: user.status === "Active" ? "Active" : "Deactivated",
-      address: "Mangalore, Karnataka",
-      meterCount: 0,
+      address: "",
+      meterCount: user.meters.length,
     } as ZoneUser,
   };
 };
@@ -345,8 +379,14 @@ export const getUserMeters = async (userId: string) => {
     id: string;
     meterNumber: string;
     endUserId: string;
+    ownerName: string;
     zoneId: string;
     status: "Active" | "Inactive";
+    type: string;
+    address: string;
+    installedDate: string;
+    lastReading: number;
+    lastReadingAt: string | null;
   }>>("/meters", {
     params: { zoneId: getActiveZoneId(), endUserId: userId },
   });
@@ -354,14 +394,18 @@ export const getUserMeters = async (userId: string) => {
     data: response.data.map((meter) => ({
       id: meter.meterNumber || meter.id,
       ownerId: meter.endUserId,
-      ownerName: "",
+      ownerName: meter.ownerName,
       zoneId: meter.zoneId,
       status: meter.status === "Active" ? "Active" : "Deactivated",
-      lastReading: 1245,
-      lastReadingAt: "2026-11-24T10:30:00+05:30",
-      installedAt: "2025-01-12",
-      tariffCategory: "Residential",
-      address: "Mangalore, Karnataka",
+      lastReading: Number(meter.lastReading),
+      lastReadingAt: meter.lastReadingAt ?? meter.installedDate,
+      installedAt: meter.installedDate,
+      tariffCategory: meter.type?.toLowerCase().includes("commercial")
+        ? "Commercial"
+        : meter.type?.toLowerCase().includes("industrial")
+          ? "Industrial"
+          : "Residential",
+      address: meter.address,
     }) as ZoneMeter),
   };
 };
@@ -378,6 +422,8 @@ export const getAlerts = async (query: ListQuery) => {
   const response = await getPagedResource<{
     id: string;
     meterId: string;
+    meterNumber: string;
+    customerName: string;
     zoneId: string;
     title: string;
     description: string;
@@ -396,13 +442,13 @@ export const getAlerts = async (query: ListQuery) => {
     },
     ["id", "meterId", "title"],
     { zoneId },
-  );
+    );
 
   const paged = response.data;
   const mapped: ZoneAlert[] = paged.data.map((alert) => ({
     id: alert.id,
-    meterId: alert.meterId,
-    customerName: "",
+    meterId: alert.meterNumber || alert.meterId,
+    customerName: alert.customerName,
     zoneId: alert.zoneId,
     type: alert.title,
     description: alert.description,
@@ -425,32 +471,8 @@ export const getAlerts = async (query: ListQuery) => {
   };
 };
 
-export const getReportReadings = async (
-  query: ListQuery & { from: string; to: string; meterId: string },
-) => {
-  const rows = await getFilteredReportReadings({
-    from: query.from,
-    to: query.to,
-    meterId: query.meterId,
-  });
-  const start = (query.page - 1) * query.perPage;
-  const data = rows.slice(start, start + query.perPage);
-
-  return {
-    data: {
-      data,
-      first: data.length ? 1 : 0,
-      last: Math.max(1, Math.ceil(rows.length / query.perPage)),
-      next: start + query.perPage < rows.length ? query.page + 1 : null,
-      pages: Math.max(1, Math.ceil(rows.length / query.perPage)),
-      prev: query.page > 1 ? query.page - 1 : null,
-      items: rows.length,
-    } as PaginatedResponse<MeterReading>,
-  };
-};
-
 export const getZoneSettings = async () => {
-  const zoneId = Number(getActiveZoneId().replace(/\D/g, "")) || undefined;
+  const zoneId = getNumericActiveZoneId();
   const response = await API.get<{
     zoneId: number;
     zoneName: string;
@@ -483,7 +505,7 @@ export const getZoneSettings = async () => {
 };
 
 export const saveZoneSettings = (values: Omit<ZoneSettings, "id" | "zoneId">) => {
-  const zoneId = Number(getActiveZoneId().replace(/\D/g, "")) || undefined;
+  const zoneId = getNumericActiveZoneId();
   return API.put("/settings/zone", {
     zoneId,
     highConsumptionThreshold: values.highConsumption,
@@ -501,7 +523,7 @@ export const createMeter = (input: {
   address: string;
   tariffCategory: string;
 }) => {
-  const zoneId = Number(getActiveZoneId().replace(/\D/g, "")) || undefined;
+  const zoneId = getNumericActiveZoneId();
   return API.post("/meters", { ...input, zoneId });
 };
 
@@ -509,7 +531,7 @@ export const updateMeter = (
   meterNumericId: string,
   input: { ownerId: number; address: string; tariffCategory: string },
 ) => {
-  const zoneId = Number(getActiveZoneId().replace(/\D/g, "")) || 1;
+  const zoneId = getNumericActiveZoneId();
   return API.put(`/meters/${encodeURIComponent(meterNumericId)}`, {
     ...input,
     zoneId,
@@ -581,13 +603,46 @@ export const getFilteredMetersForExport = async (query: {
   search?: string;
   status?: string;
 }) => {
-  const res = await getMeters({
-    page: 1,
-    perPage: 1000,
-    search: query.search,
-    status: query.status,
-  });
-  return res.data.data;
+  const status =
+    query.status === "Deactivated" ? "Inactive" : query.status;
+  return getFilteredResource<{
+    id: string;
+    endUserId: string;
+    ownerName: string;
+    zoneId: string;
+    status: "Active" | "Inactive";
+    meterNumber: string;
+    type: string;
+    address: string;
+    installedDate: string;
+    lastReading: number;
+  }>(
+    "/meters",
+    {
+      search: query.search,
+      filters: status && status !== "All" ? { status } : {},
+      sort: "id",
+      order: "asc",
+    },
+    ["id", "meterNumber", "endUserId"],
+    { zoneId: getActiveZoneId() },
+  ).then((meters) => meters.map((meter) => ({
+    id: meter.meterNumber || meter.id,
+    numericId: meter.id,
+    ownerId: meter.endUserId,
+    ownerName: meter.ownerName,
+    zoneId: meter.zoneId,
+    status: meter.status === "Active" ? "Active" : "Deactivated",
+    lastReading: Number(meter.lastReading),
+    lastReadingAt: meter.installedDate,
+    installedAt: meter.installedDate,
+    tariffCategory: meter.type?.toLowerCase().includes("commercial")
+      ? "Commercial"
+      : meter.type?.toLowerCase().includes("industrial")
+        ? "Industrial"
+        : "Residential",
+    address: meter.address,
+  } as ZoneMeter)));
 };
 
 export const getFilteredReportReadings = async (params: {

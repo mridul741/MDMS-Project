@@ -4,7 +4,8 @@ import { Download, FileSpreadsheet, Upload } from "lucide-react";
 import { useToast } from "../../../shared/components/useToast";
 import { downloadCsvTemplate } from "../../../shared/utils/csvUtils";
 import { commitCsvImport, previewCsvImport } from "../services/zoneService";
-import { Modal } from "./ZoneShared";
+import type { PaginatedResponse } from "../types/zone";
+import { DataTable, Modal } from "./ZoneShared";
 
 interface PreviewRow {
   rowNumber: number;
@@ -38,6 +39,22 @@ export function CsvImportModal({
   const [previewing, setPreviewing] = useState(false);
   const [committing, setCommitting] = useState(false);
   const [error, setError] = useState("");
+  const [previewPage, setPreviewPage] = useState(1);
+  const previewPageSize = 10;
+
+  const previewPageCount = Math.max(1, Math.ceil((preview?.rows.length ?? 0) / previewPageSize));
+  const previewRows = preview?.rows.slice((previewPage - 1) * previewPageSize, previewPage * previewPageSize) ?? [];
+  const previewResult: PaginatedResponse<PreviewRow> | null = preview
+    ? {
+        data: previewRows,
+        first: preview.rows.length ? 1 : 0,
+        last: previewPageCount,
+        next: previewPage < previewPageCount ? previewPage + 1 : null,
+        pages: previewPageCount,
+        prev: previewPage > 1 ? previewPage - 1 : null,
+        items: preview.rows.length,
+      }
+    : null;
 
   const handleDownloadTemplate = () => {
     if (kind === "meters") {
@@ -60,6 +77,7 @@ export function CsvImportModal({
     if (!file) return;
     setError("");
     setPreview(null);
+    setPreviewPage(1);
     setPreviewing(true);
     try {
       const response = await previewCsvImport(kind, file);
@@ -102,6 +120,7 @@ export function CsvImportModal({
 
   const handleClose = () => {
     setPreview(null);
+    setPreviewPage(1);
     setError("");
     onClose();
   };
@@ -134,28 +153,28 @@ export function CsvImportModal({
               {preview.totalRows} total · <span style={{ color: "var(--mdms-success)" }}>{preview.validRows} valid</span> ·{" "}
               <span style={{ color: preview.invalidRows > 0 ? "var(--mdms-danger)" : "inherit" }}>{preview.invalidRows} errors</span>
             </p>
-            <div style={{ maxHeight: 240, overflowY: "auto", border: "1px solid var(--mdms-border)", borderRadius: 8 }}>
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
-                <thead>
-                  <tr>
-                    <th style={{ textAlign: "left", padding: "6px 8px" }}>Row</th>
-                    <th style={{ textAlign: "left", padding: "6px 8px" }}>Data</th>
-                    <th style={{ textAlign: "left", padding: "6px 8px" }}>Validation</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {preview.rows.map((row) => (
-                    <tr key={row.rowNumber}>
-                      <td style={{ padding: "6px 8px" }}>{row.rowNumber}</td>
-                      <td style={{ padding: "6px 8px" }}>{Object.values(row.fields).join(" · ")}</td>
-                      <td style={{ padding: "6px 8px", color: row.isValid ? "var(--mdms-success)" : "var(--mdms-danger)" }}>
-                        {row.isValid ? "Valid" : row.errorMessage || "Invalid row"}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <DataTable
+              rows={previewRows}
+              rowKey={(row) => String(row.rowNumber)}
+              result={previewResult}
+              page={previewPage}
+              pageSize={previewPageSize}
+              onPageChange={setPreviewPage}
+              loading={false}
+              columns={[
+                { label: "ROW", render: (row) => row.rowNumber },
+                { label: "DATA", render: (row) => <span className="zone-muted">{Object.values(row.fields).join(" · ")}</span> },
+                {
+                  label: "VALIDATION",
+                  render: (row) => (
+                    <span style={{ color: row.isValid ? "var(--mdms-success)" : "var(--mdms-danger)" }}>
+                      {row.isValid ? "Valid" : row.errorMessage || "Invalid row"}
+                    </span>
+                  ),
+                },
+              ]}
+              emptyText="The selected CSV has no rows to preview."
+            />
           </div>
         )}
 

@@ -36,6 +36,7 @@ public sealed class AlertsController : ControllerBase
         [FromQuery] string? sortDir = null,
         [FromQuery(Name = "_page")] int? jsonPage = null,
         [FromQuery(Name = "_per_page")] int jsonPerPage = 10,
+        [FromQuery(Name = "_sort")] string? jsonSort = null,
         [FromQuery(Name = "_where")] string? where = null,
         CancellationToken cancellationToken = default)
     {
@@ -86,15 +87,37 @@ public sealed class AlertsController : ControllerBase
             query = query.Where(a =>
                 a.Title.ToLower().Contains(term) ||
                 a.Message.ToLower().Contains(term) ||
-                a.Id.ToString().Contains(term));
+                a.Id.ToString().Contains(term) ||
+                (a.Meter != null &&
+                    (a.Meter.MeterNumber.ToLower().Contains(term) ||
+                     a.Meter.Owner.Name.ToLower().Contains(term))));
         }
 
+        var sortDescending = jsonSort?.StartsWith("-", StringComparison.Ordinal) == true;
+        var sortField = jsonSort?.TrimStart('-').ToLowerInvariant();
+        query = (sortField, sortDescending) switch
+        {
+            ("id", false) => query.OrderBy(a => a.Id),
+            ("id", true) => query.OrderByDescending(a => a.Id),
+            ("meterid", false) => query.OrderBy(a => a.MeterId),
+            ("meterid", true) => query.OrderByDescending(a => a.MeterId),
+            ("title", false) => query.OrderBy(a => a.Title),
+            ("title", true) => query.OrderByDescending(a => a.Title),
+            ("severity", false) => query.OrderBy(a => a.Severity),
+            ("severity", true) => query.OrderByDescending(a => a.Severity),
+            ("status", false) => query.OrderBy(a => a.Status),
+            ("status", true) => query.OrderByDescending(a => a.Status),
+            ("timestamp", false) => query.OrderBy(a => a.Timestamp),
+            _ => query.OrderByDescending(a => a.Timestamp)
+        };
+
         var alerts = await query
-            .OrderByDescending(a => a.Timestamp)
             .Select(a => new
             {
                 id = a.Id.ToString(),
                 meterId = a.MeterId.HasValue ? a.MeterId.Value.ToString() : "",
+                meterNumber = a.Meter != null ? a.Meter.MeterNumber : "",
+                customerName = a.Meter != null ? a.Meter.Owner.Name : "",
                 zoneId = a.ZoneId.ToString(),
                 title = a.Title,
                 description = a.Message,

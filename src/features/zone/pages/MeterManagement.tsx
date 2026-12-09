@@ -40,7 +40,7 @@ export default function MeterManagement() {
   const toast = useToast();
   const [searchParams] = useSearchParams();
   const [form, setForm] = useState<FormMode>(() => searchParams.get("add") === "true" ? "add" : null);
-  const { query, setPage, setSearch, setFilter } = useUrlListQuery({
+  const { query, setPage, setSearch, setFilter, setSort, setPerPage } = useUrlListQuery({
     defaultSort: "id",
     defaultOrder: "asc",
     defaultPerPage: 10,
@@ -54,7 +54,7 @@ export default function MeterManagement() {
   const [result, setResult] = useState<PaginatedResponse<ZoneMeter> | null>(null);
   const [customers, setCustomers] = useState<ZoneUser[]>([]);
   const [customerError, setCustomerError] = useState("");
-  const queryKey = JSON.stringify([page, search, status, refreshTick]);
+  const queryKey = JSON.stringify([page, query.perPage, search, status, query.sort, query.order, refreshTick]);
   const [loadState, setLoadState] = useState<{ key: string; error?: string } | null>(null);
   const loading = loadState?.key !== queryKey;
   const error = loadState?.key === queryKey ? loadState.error ?? "" : "";
@@ -68,7 +68,14 @@ export default function MeterManagement() {
 
   useEffect(() => {
     let active = true;
-    getMeters({ page, perPage: 10, search, status })
+    getMeters({
+      page,
+      perPage: query.perPage,
+      search,
+      status,
+      sort: query.sort,
+      order: query.order,
+    })
       .then(({ data }) => {
         if (!active) return;
         setRows(data.data);
@@ -80,7 +87,7 @@ export default function MeterManagement() {
         if (active) setLoadState({ key: queryKey, error: "Unable to load meters. Confirm the backend API is running." });
       });
     return () => { active = false; };
-  }, [page, queryKey, search, status]);
+  }, [page, query.perPage, query.sort, query.order, queryKey, search, status]);
 
   useEffect(() => {
     let active = true;
@@ -226,6 +233,30 @@ export default function MeterManagement() {
             <select className="zone-select" aria-label="Filter meter status" value={status} onChange={(event) => setFilter("status", event.target.value)}>
               <option value="All">All statuses</option><option>Active</option><option>Deactivated</option>
             </select>
+            <select
+              className="zone-select"
+              aria-label="Sort meters"
+              value={`${query.sort}|${query.order}`}
+              onChange={(event) => {
+                const [sort, order] = event.target.value.split("|");
+                setSort(sort, order === "desc" ? "desc" : "asc");
+              }}
+            >
+              <option value="id|asc">Meter ID (A–Z)</option>
+              <option value="id|desc">Meter ID (Z–A)</option>
+              <option value="status|asc">Status (A–Z)</option>
+              <option value="status|desc">Status (Z–A)</option>
+              <option value="lastReading|desc">Highest reading</option>
+              <option value="lastReading|asc">Lowest reading</option>
+            </select>
+            <select
+              className="zone-select"
+              aria-label="Rows per page"
+              value={query.perPage}
+              onChange={(event) => setPerPage(Number(event.target.value))}
+            >
+              {[5, 10, 25, 50].map((size) => <option key={size} value={size}>{size} per page</option>)}
+            </select>
           </div>
         </div>
         <DataTable
@@ -233,6 +264,7 @@ export default function MeterManagement() {
           rowKey={(meter) => meter.id}
           result={result}
           page={page}
+          pageSize={query.perPage}
           onPageChange={setPage}
           loading={loading}
           columns={[

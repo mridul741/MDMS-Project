@@ -135,6 +135,7 @@ public sealed class FrontendCompatController : ControllerBase
         [FromQuery] string? zoneId = null,
         [FromQuery(Name = "_page")] int? page = null,
         [FromQuery(Name = "_per_page")] int perPage = 10,
+        [FromQuery(Name = "_sort")] string? sort = null,
         [FromQuery(Name = "_where")] string? where = null,
         CancellationToken cancellationToken = default)
     {
@@ -147,7 +148,11 @@ public sealed class FrontendCompatController : ControllerBase
         }
 
         var query = _db.Users.AsNoTracking().Where(u => u.Role == UserRole.Customer);
-        if (resolvedZoneId.HasValue)
+        if (current?.Role == "Customer")
+        {
+            query = query.Where(u => u.Id == current.DomainUserId);
+        }
+        else if (resolvedZoneId.HasValue)
         {
             query = query.Where(u => u.ZoneId == resolvedZoneId.Value);
         }
@@ -169,8 +174,27 @@ public sealed class FrontendCompatController : ControllerBase
                 u.Id.ToString().Contains(term));
         }
 
+        var descending = sort?.StartsWith("-", StringComparison.Ordinal) == true;
+        var field = sort?.TrimStart('-').ToLowerInvariant();
+        query = (field, descending) switch
+        {
+            ("name", false) => query.OrderBy(u => u.Name),
+            ("name", true) => query.OrderByDescending(u => u.Name),
+            ("email", false) => query.OrderBy(u => u.Email),
+            ("email", true) => query.OrderByDescending(u => u.Email),
+            ("status", false) => query.OrderBy(u => u.Status),
+            ("status", true) => query.OrderByDescending(u => u.Status),
+            ("zoneid", false) => query.OrderBy(u => u.ZoneId),
+            ("zoneid", true) => query.OrderByDescending(u => u.ZoneId),
+            ("createdat", false) => query.OrderBy(u => u.CreatedAtUtc),
+            ("createdat", true) => query.OrderByDescending(u => u.CreatedAtUtc),
+            ("phone", false) => query.OrderBy(u => u.Phone),
+            ("phone", true) => query.OrderByDescending(u => u.Phone),
+            ("id", true) => query.OrderByDescending(u => u.Id),
+            _ => query.OrderBy(u => u.Id)
+        };
+
         var items = await query
-            .OrderBy(u => u.Id)
             .Select(u => new
             {
                 id = u.Id.ToString(),
@@ -324,11 +348,22 @@ public sealed class FrontendCompatController : ControllerBase
         [FromQuery] string? zoneId = null,
         CancellationToken cancellationToken = default)
     {
-        var current = await _currentUser.GetCurrentUserAsync(cancellationToken);
-        var resolvedZoneId = ParseZoneId(zoneId);
-        if (current?.Role == "ZoneAdmin" && current.ZoneId.HasValue)
+        var current = await _currentUser.GetCurrentUserAsync(cancellationToken)
+            ?? throw new UnauthorizedAccessException("User account is not available.");
+        if (!current.IsActive)
         {
-            resolvedZoneId = current.ZoneId.Value;
+            throw new UnauthorizedAccessException("This account is deactivated.");
+        }
+        var resolvedZoneId = ParseZoneId(zoneId);
+        if (current.Role == "ZoneAdmin")
+        {
+            resolvedZoneId = current.ZoneId
+                ?? throw new UnauthorizedAccessException("Zone Admin has no assigned zone.");
+        }
+        else if (current.Role == "Customer")
+        {
+            resolvedZoneId = current.ZoneId
+                ?? throw new UnauthorizedAccessException("Customer has no assigned zone.");
         }
 
         var zonesQuery = _db.Zones.AsNoTracking().AsQueryable();
@@ -338,10 +373,16 @@ public sealed class FrontendCompatController : ControllerBase
         }
 
         var zones = await zonesQuery.OrderBy(z => z.Id).ToListAsync(cancellationToken);
-        var readings = await _db.MeterReadings.AsNoTracking()
-            .Include(r => r.Meter)
-            .Where(r => !resolvedZoneId.HasValue || r.Meter.ZoneId == resolvedZoneId.Value)
-            .ToListAsync(cancellationToken);
+        var readingQuery = _db.MeterReadings.AsNoTracking().Include(r => r.Meter).AsQueryable();
+        if (resolvedZoneId.HasValue)
+        {
+            readingQuery = readingQuery.Where(r => r.Meter.ZoneId == resolvedZoneId.Value);
+        }
+        if (current.Role == "Customer")
+        {
+            readingQuery = readingQuery.Where(r => r.Meter.OwnerId == current.DomainUserId);
+        }
+        var readings = await readingQuery.ToListAsync(cancellationToken);
 
         var now = DateTime.UtcNow;
         var result = zones.Select(z =>
@@ -367,9 +408,29 @@ public sealed class FrontendCompatController : ControllerBase
         [FromQuery] string? customerId = null,
         CancellationToken cancellationToken = default)
     {
+        var current = await _currentUser.GetCurrentUserAsync(cancellationToken)
+            ?? throw new UnauthorizedAccessException("User account is not available.");
+        if (!current.IsActive)
+        {
+            throw new UnauthorizedAccessException("This account is deactivated.");
+        }
         int.TryParse(customerId, out var cid);
         var query = _db.BillDays.AsNoTracking().Include(d => d.Bill).AsQueryable();
-        if (cid > 0)
+        if (current.Role == "ZoneAdmin")
+        {
+            var zoneId = current.ZoneId
+                ?? throw new UnauthorizedAccessException("Zone Admin has no assigned zone.");
+            query = query.Where(d => d.Bill.Meter.ZoneId == zoneId);
+        }
+        else if (current.Role == "Customer")
+        {
+            if (cid > 0 && cid != current.DomainUserId)
+            {
+                throw new UnauthorizedAccessException("Customer cannot access another customer's readings.");
+            }
+            query = query.Where(d => d.Bill.CustomerId == current.DomainUserId);
+        }
+        else if (cid > 0)
         {
             query = query.Where(d => d.Bill.CustomerId == cid);
         }
@@ -396,9 +457,29 @@ public sealed class FrontendCompatController : ControllerBase
         [FromQuery] string? customerId = null,
         CancellationToken cancellationToken = default)
     {
+        var current = await _currentUser.GetCurrentUserAsync(cancellationToken)
+            ?? throw new UnauthorizedAccessException("User account is not available.");
+        if (!current.IsActive)
+        {
+            throw new UnauthorizedAccessException("This account is deactivated.");
+        }
         int.TryParse(customerId, out var cid);
         var query = _db.MeterReadings.AsNoTracking().Include(r => r.Meter).AsQueryable();
-        if (cid > 0)
+        if (current.Role == "ZoneAdmin")
+        {
+            var zoneId = current.ZoneId
+                ?? throw new UnauthorizedAccessException("Zone Admin has no assigned zone.");
+            query = query.Where(r => r.Meter.ZoneId == zoneId);
+        }
+        else if (current.Role == "Customer")
+        {
+            if (cid > 0 && cid != current.DomainUserId)
+            {
+                throw new UnauthorizedAccessException("Customer cannot access another customer's readings.");
+            }
+            query = query.Where(r => r.Meter.OwnerId == current.DomainUserId);
+        }
+        else if (cid > 0)
         {
             query = query.Where(r => r.Meter.OwnerId == cid);
         }
