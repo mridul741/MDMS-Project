@@ -19,6 +19,7 @@ import {
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { APP_NAVIGATION, type WorkspaceRole } from "./navigation";
 import { useAppTheme } from "../theme/useAppTheme";
+import { useAppLanguage, useTranslateDom, type AppLanguage } from "../i18n/translations";
 import { useAuth } from "../../features/auth/context/useAuth";
 import { APP_ROUTES } from "../routes/routePaths";
 import {
@@ -37,7 +38,10 @@ export default function AppLayout({ role }: { role: WorkspaceRole }) {
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [markingAll, setMarkingAll] = useState(false);
   const bellRef = useRef<HTMLDivElement | null>(null);
+  const contentRef = useRef<HTMLElement | null>(null);
   const { isDark, toggleTheme } = useAppTheme();
+  const { language, setLanguage, t } = useAppLanguage();
+  useTranslateDom(contentRef, language);
   const location = useLocation();
   const navigate = useNavigate();
   const { user, logout } = useAuth();
@@ -150,14 +154,13 @@ export default function AppLayout({ role }: { role: WorkspaceRole }) {
       <aside className={`mdms-sidebar${mobileOpen ? " mdms-mobile-open" : ""}`}>
         <NavLink to={configuration.homePath} className="mdms-brand">
           <span className="mdms-brand-mark"><Zap size={21} fill="currentColor" /></span>
-          <span>MDMS<small>Meter data management</small></span>
+          <span>MDMS<small>{t("Meter data management")}</small></span>
         </NavLink>
         <div className="mdms-workspace">
           <span className="mdms-workspace-icon"><MapPin size={17} /></span>
-          <span><strong>{role === "zone" && user?.zoneName ? user.zoneName : configuration.workspace}</strong><small>{configuration.roleLabel}</small></span>
-          <ChevronDown size={15} />
+          <span><strong>{role === "zone" && user?.zoneName ? user.zoneName : configuration.workspace}</strong><small>{t(configuration.roleLabel)}</small></span>
         </div>
-        <span className="mdms-nav-caption">WORKSPACE</span>
+        <span className="mdms-nav-caption">{t("WORKSPACE")}</span>
         <nav className="mdms-nav" aria-label={`${configuration.roleLabel} navigation`}>
           {configuration.navigation.map(({ label, path, icon: Icon, badge }) => (
             <NavLink
@@ -167,7 +170,7 @@ export default function AppLayout({ role }: { role: WorkspaceRole }) {
               className={({ isActive }) => `mdms-nav-link${isActive ? " active" : ""}`}
             >
               <Icon size={18} />
-              <span>{label}</span>
+              <span>{t(label)}</span>
               {badge && <b>{badge}</b>}
             </NavLink>
           ))}
@@ -175,7 +178,7 @@ export default function AppLayout({ role }: { role: WorkspaceRole }) {
         <div className="mdms-sidebar-footer">
           <div className="mdms-health">
             <ShieldCheck size={17} />
-            <span><strong>Systems operational</strong><small><i /> Synced just now</small></span>
+            <span><strong>{t("Systems operational")}</strong><small><i /> {t("Synced just now")}</small></span>
           </div>
           <button
             type="button"
@@ -183,7 +186,7 @@ export default function AppLayout({ role }: { role: WorkspaceRole }) {
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             onClick={() => setCollapsed((current) => !current)}
           >
-            <Activity size={17} /><span>{collapsed ? "Expand sidebar" : "Collapse sidebar"}</span>
+            <Activity size={17} /><span>{collapsed ? t("Expand sidebar") : t("Collapse sidebar")}</span>
           </button>
         </div>
       </aside>
@@ -210,8 +213,8 @@ export default function AppLayout({ role }: { role: WorkspaceRole }) {
             >
               <Menu size={19} />
             </button>
-            <span>Workspace</span><ChevronRight size={14} />
-            <strong>{currentPage?.label ?? "Dashboard"}</strong>
+            <span>{t("Workspace")}</span><ChevronRight size={14} />
+            <strong>{t(currentPage?.label ?? "Dashboard")}</strong>
           </div>
           <div className="mdms-header-tools">
             <button
@@ -224,8 +227,14 @@ export default function AppLayout({ role }: { role: WorkspaceRole }) {
             </button>
             <label className="mdms-language">
               <Globe size={16} />
-              <select aria-label="Language">
-                <option>EN</option><option>ಕನ್ನಡ</option><option>हिन्दी</option>
+              <select
+                aria-label="Language"
+                value={language}
+                onChange={(event) => setLanguage(event.target.value as AppLanguage)}
+              >
+                <option value="en">EN</option>
+                <option value="kn">ಕನ್ನಡ</option>
+                <option value="hi">हिन्दी</option>
               </select>
             </label>
             <div className="mdms-notification-menu" ref={bellRef}>
@@ -245,8 +254,8 @@ export default function AppLayout({ role }: { role: WorkspaceRole }) {
                 <div className="mdms-notification-dropdown" role="dialog" aria-label="Latest notifications">
                   <div className="mdms-notification-header">
                     <div>
-                      <strong>Notifications</strong>
-                      <small>{unreadCount} unread</small>
+                      <strong>{t("Notifications")}</strong>
+                      <small>{unreadCount} {t("unread")}</small>
                     </div>
                     <button
                       type="button"
@@ -255,12 +264,12 @@ export default function AppLayout({ role }: { role: WorkspaceRole }) {
                       onClick={() => void handleMarkAllRead()}
                     >
                       <CheckCheck size={13} />
-                      {markingAll ? "Saving..." : "Mark all as read"}
+                      {markingAll ? t("Saving...") : t("Mark all as read")}
                     </button>
                   </div>
                   <div className="mdms-notification-list">
                     {latestNotifications.length === 0 ? (
-                      <p className="mdms-notification-empty">No notifications yet.</p>
+                      <p className="mdms-notification-empty">{t("No notifications yet.")}</p>
                     ) : (
                       latestNotifications.map((item) => (
                         <div
@@ -292,7 +301,7 @@ export default function AppLayout({ role }: { role: WorkspaceRole }) {
                       to={configuration.notificationsPath}
                       onClick={() => setBellOpen(false)}
                     >
-                      View all notifications
+                      {t("View all notifications")}
                     </Link>
                   </div>
                 </div>
@@ -302,26 +311,26 @@ export default function AppLayout({ role }: { role: WorkspaceRole }) {
               <summary>
                 <span className="mdms-avatar">{initials}</span>
                 <span className="mdms-profile-copy">
-                  <strong>{userName}</strong><small>{configuration.roleLabel}</small>
+                  <strong>{userName}</strong><small>{t(configuration.roleLabel)}</small>
                 </span>
                 <ChevronDown size={14} />
               </summary>
               <div className="mdms-profile-dropdown">
                 <div><strong>{userName}</strong><small>{user?.email ?? configuration.email}</small></div>
-                <NavLink to={configuration.settingsPath}><Settings size={15} /> Settings</NavLink>
+                <NavLink to={configuration.settingsPath}><Settings size={15} /> {t("Settings")}</NavLink>
                 <button type="button" onClick={handleLogout}>
-                  <LogOut size={15} /> Log out
+                  <LogOut size={15} /> {t("Log out")}
                 </button>
               </div>
             </details>
           </div>
         </header>
-        <main className="mdms-content">
+        <main className="mdms-content" ref={contentRef}>
           <Outlet context={{ role }} />
         </main>
         <footer className="mdms-footer">
-          <span>© 2026 MDMS · Meter Data Management System</span>
-          <span><i /> System online <b>·</b> {role === "zone" && user?.zoneName ? user.zoneName : configuration.workspace}</span>
+          <span>© 2026 MDMS · {t("Meter data management")}</span>
+          <span><i /> {t("System online")} <b>·</b> {role === "zone" && user?.zoneName ? user.zoneName : configuration.workspace}</span>
         </footer>
       </div>
     </div>

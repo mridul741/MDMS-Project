@@ -27,7 +27,8 @@
   display: flex;
 }
 
-.zone-shell.dark {
+.zone-shell.dark,
+.mdms-shell.dark {
   --zone-bg: #1c2533;
   --zone-card: #263345;
   --zone-text: #e8edf5;
