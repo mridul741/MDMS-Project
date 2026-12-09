@@ -177,61 +177,86 @@ export const getMeters = async (query: ListQuery) => {
 };
 
 export const getMeter = async (meterId: string) => {
-  const [meterResponse, userResponse] = await Promise.all([
-    API.get<Array<{
+  let numericId = /^\d+$/.test(meterId) ? meterId : "";
+  if (!numericId) {
+    const meterResponse = await API.get<Array<{
       id: string;
       meterNumber: string;
-      endUserId: string;
-      zoneId: string;
-      status: "Active" | "Inactive";
-    }>>("/meters", { params: { zoneId: getActiveZoneId() } }),
-    API.get<Array<{ id: string; name: string }>>("/endUsers", {
-      params: { zoneId: getActiveZoneId() },
-    }),
-  ]);
-  const meter = meterResponse.data.find((item) =>
-    item.id === meterId || item.meterNumber === meterId,
-  );
-  if (!meter) throw new Error(`Meter ${meterId} is not assigned to Mangalore Zone.`);
-  const owner = userResponse.data.find((item) => item.id === meter.endUserId);
+    }>>("/meters", { params: { zoneId: getActiveZoneId() } });
+    const meter = meterResponse.data.find((item) => item.meterNumber === meterId);
+    if (!meter) throw new Error(`Meter ${meterId} is not assigned to Mangalore Zone.`);
+    numericId = meter.id;
+  }
+
+  const response = await API.get<{
+    id: number;
+    meterNumber: string;
+    ownerId: number;
+    ownerName: string;
+    zoneId: number;
+    zoneName: string;
+    address: string;
+    status: "Active" | "Inactive";
+    installedDate: string;
+    tariffCategory: string;
+    lastReading: number;
+  }>(`/meters/${encodeURIComponent(numericId)}`);
+  const meter = response.data;
   const mapped = {
-    id: meter.meterNumber || meter.id,
-    ownerId: meter.endUserId,
-    ownerName: owner?.name ?? meter.endUserId,
-    zoneId: meter.zoneId,
+    id: meter.meterNumber || String(meter.id),
+    numericId: String(meter.id),
+    ownerId: String(meter.ownerId),
+    ownerName: meter.ownerName,
+    zoneId: String(meter.zoneId),
     status: meter.status === "Active" ? "Active" : "Deactivated",
-    lastReading: 1245,
-    lastReadingAt: "2026-11-24T10:30:00+05:30",
-    installedAt: "2025-01-12",
-    tariffCategory: "Residential",
-    address: "Mangalore, Karnataka",
+    lastReading: Number(meter.lastReading),
+    lastReadingAt: new Date().toISOString(),
+    installedAt: meter.installedDate,
+    tariffCategory: meter.tariffCategory,
+    address: meter.address,
   } as ZoneMeter;
   return { data: mapped };
 };
 
-export const getMeterReadings = (meterId: string, page = 1, perPage = 10) => {
-  const readings = Array.from({ length: 7 }, (_, index) => ({
-    id: `${meterId}-${24 - index}`,
-    meterId,
+export const getMeterReadings = async (meterId: string, page = 1, perPage = 10) => {
+  let numericId = /^\d+$/.test(meterId) ? meterId : "";
+  if (!numericId) {
+    const meterResponse = await API.get<Array<{ id: string; meterNumber: string }>>("/meters", {
+      params: { zoneId: getActiveZoneId() },
+    });
+    numericId = meterResponse.data.find((item) => item.meterNumber === meterId)?.id ?? "";
+  }
+  if (!numericId) throw new Error(`Meter ${meterId} is not assigned to Mangalore Zone.`);
+
+  const response = await API.get<{
+    meterId: number;
+    meterNumber: string;
+    readings: Array<{ timestamp: string; readingValue: number; difference: number; notes: string }>;
+  }>(`/meters/${encodeURIComponent(numericId)}/readings`);
+
+  const all = response.data.readings.map((reading, index) => ({
+    id: `${numericId}-${reading.timestamp}-${index}`,
+    meterId: response.data.meterNumber,
     zoneId: getActiveZoneId(),
-    date: `2026-11-${24 - index}`,
-    reading: 1245 - index * 6,
-    consumption: 5.2 + index * 0.4,
-    note: "Regular reading",
+    date: reading.timestamp.slice(0, 10),
+    reading: Number(reading.readingValue),
+    consumption: Number(reading.difference),
+    note: reading.notes || "Regular reading",
   })) as MeterReading[];
   const start = (page - 1) * perPage;
-  const data = readings.slice(start, start + perPage);
-  return Promise.resolve({
+  const data = all.slice(start, start + perPage);
+
+  return {
     data: {
       data,
       first: data.length ? 1 : 0,
-      last: Math.max(1, Math.ceil(readings.length / perPage)),
-      next: start + perPage < readings.length ? page + 1 : null,
-      pages: Math.max(1, Math.ceil(readings.length / perPage)),
+      last: Math.max(1, Math.ceil(all.length / perPage)),
+      next: start + perPage < all.length ? page + 1 : null,
+      pages: Math.max(1, Math.ceil(all.length / perPage)),
       prev: page > 1 ? page - 1 : null,
-      items: readings.length,
+      items: all.length,
     } as PaginatedResponse<MeterReading>,
-  });
+  };
 };
 
 export const getUsers = async (query: ListQuery) => {
@@ -400,8 +425,29 @@ export const getAlerts = async (query: ListQuery) => {
   };
 };
 
-export const getReportReadings = (query: ListQuery & { from: string; to: string; meterId: string }) =>
-  getMeterReadings(query.meterId === "All" ? "MNG1001" : query.meterId, query.page, query.perPage);
+export const getReportReadings = async (
+  query: ListQuery & { from: string; to: string; meterId: string },
+) => {
+  const rows = await getFilteredReportReadings({
+    from: query.from,
+    to: query.to,
+    meterId: query.meterId,
+  });
+  const start = (query.page - 1) * query.perPage;
+  const data = rows.slice(start, start + query.perPage);
+
+  return {
+    data: {
+      data,
+      first: data.length ? 1 : 0,
+      last: Math.max(1, Math.ceil(rows.length / query.perPage)),
+      next: start + query.perPage < rows.length ? query.page + 1 : null,
+      pages: Math.max(1, Math.ceil(rows.length / query.perPage)),
+      prev: query.page > 1 ? query.page - 1 : null,
+      items: rows.length,
+    } as PaginatedResponse<MeterReading>,
+  };
+};
 
 export const getZoneSettings = async () => {
   const zoneId = Number(getActiveZoneId().replace(/\D/g, "")) || undefined;

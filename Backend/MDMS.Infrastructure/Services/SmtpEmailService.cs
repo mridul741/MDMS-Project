@@ -63,17 +63,18 @@ public sealed class SmtpEmailService : IEmailService
     }
 
     public Task SendNotificationEmailAsync(
-        string toEmail,
-        string recipientName,
-        string subject,
-        string body,
-        CancellationToken ct = default) =>
-        SendAsync(
-            toEmail,
-            subject,
-            $"Hello {recipientName},\n\n{body}",
-            "CustomerNotification",
-            ct);
+    string toEmail,
+    string recipientName,
+    string subject,
+    string body,
+    CancellationToken ct = default) =>
+    SendAsync(
+        toEmail,
+        subject,
+        $"Hello {recipientName},\n\n{body}",
+        "CustomerNotification",
+        null,
+        ct);
 
     public Task SendAccountSetupEmailAsync(
         string toEmail,

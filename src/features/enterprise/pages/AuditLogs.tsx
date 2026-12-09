@@ -1,15 +1,20 @@
 import { useEffect, useMemo, useState } from "react";
+import { Download, FileDown } from "lucide-react";
+import { useToast } from "../../../shared/components/useToast";
+import { exportToCsv } from "../../../shared/utils/csvUtils";
+import { exportAuditLogsPdf } from "../../../shared/utils/pdfUtils";
 import {
   ErrorState,
   LoadingState,
   PaginationControls,
 } from "../../../shared/components/SharedComponents";
 import { useEnterprisePage } from "../hooks/useEnterprisePage";
-import { getAuditLogCounts, getAuditLogsPage } from "../services/auditLogService";
+import { getAuditLogCounts, getAuditLogs, getAuditLogsPage } from "../services/auditLogService";
 import type { EnterpriseListQuery } from "../services/listQuery";
 import type { AuditLog } from "../types/auditLog";
 
 function AuditLogs() {
+  const toast = useToast();
   const [query, setQuery] = useState<EnterpriseListQuery>({
     page: 1,
     perPage: 10,
@@ -68,6 +73,65 @@ function AuditLogs() {
       sort,
       order: order === "desc" ? "desc" : "asc",
     }));
+  };
+
+  const getFilteredLogsForExport = async () => {
+    const { data: allLogs } = await getAuditLogs();
+    const search = query.search?.trim().toLowerCase() ?? "";
+    const user = query.filters?.user?.trim().toLowerCase() ?? "";
+    const status = query.filters?.status ?? "All";
+    const timestamp = query.filters?.timestamp ?? "";
+
+    return allLogs.filter((log) => {
+      if (search && ![log.id, log.user, log.action, log.resource]
+        .some((value) => value.toLowerCase().includes(search))) return false;
+      if (user && !log.user.toLowerCase().includes(user)) return false;
+      if (status !== "All" && log.status !== status) return false;
+      if (timestamp && !log.timestamp.slice(0, 10).startsWith(timestamp)) return false;
+      return true;
+    });
+  };
+
+  const handleExportCsv = async () => {
+    try {
+      const filtered = await getFilteredLogsForExport();
+      exportToCsv(
+        "mdms-audit-logs.csv",
+        [
+          { header: "Log ID", accessor: (row) => row.id },
+          { header: "Timestamp", accessor: (row) => row.timestamp },
+          { header: "User", accessor: (row) => row.user },
+          { header: "Action", accessor: (row) => row.action },
+          { header: "Resource", accessor: (row) => row.resource },
+          { header: "Status", accessor: (row) => row.status },
+        ],
+        filtered,
+      );
+      toast.success(`Exported ${filtered.length} audit log(s) to CSV.`);
+    } catch (cause) {
+      console.error("Unable to export audit logs.", cause);
+      toast.error("Failed to export audit logs to CSV.");
+    }
+  };
+
+  const handleExportPdf = async () => {
+    try {
+      const filtered = await getFilteredLogsForExport();
+      exportAuditLogsPdf({
+        rows: filtered.map((row) => ({
+          id: row.id,
+          timestamp: new Date(row.timestamp).toLocaleString("en-IN"),
+          user: row.user,
+          action: row.action,
+          resource: row.resource,
+          status: row.status,
+        })),
+      });
+      toast.success(`Exported ${filtered.length} audit log(s) to PDF.`);
+    } catch (cause) {
+      console.error("Unable to export audit logs.", cause);
+      toast.error("Failed to export audit logs to PDF.");
+    }
   };
 
   if (loading) return <LoadingState label="Loading audit logs..." />;
