@@ -145,7 +145,7 @@ public sealed class UpdateZoneSettingRequestDto
     [Range(1, 100000)]
     public decimal HighConsumptionThreshold { get; set; }
 
-    [Range(0, 10000)]
+    [Range(1, 10000)]
     public decimal LowConsumptionThreshold { get; set; }
 
     [Range(1, 168)]

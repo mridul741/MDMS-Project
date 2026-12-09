@@ -149,9 +149,27 @@ export default function MeterManagement() {
       const numericIds = selectedNumericIds
         .map((id) => Number(id))
         .filter((n) => Number.isFinite(n) && n > 0);
+      if (numericIds.length === 0) {
+        toast.error("No valid meter IDs are selected.");
+        return;
+      }
+
       const res = await bulkDeactivateMeters(numericIds);
-      toast.success(`Deactivated ${res.data.succeededCount} meter(s).`);
-      setSelectedNumericIds([]);
+      const failures = res.data.outcomes.filter((outcome) => !outcome.success);
+      if (failures.length > 0) {
+        const failureSummary = failures
+          .slice(0, 2)
+          .map((outcome) => `${outcome.identifier}: ${outcome.message}`)
+          .join("; ");
+        const remaining = failures.length > 2 ? `; and ${failures.length - 2} more` : "";
+        toast.error(
+          `Deactivated ${res.data.succeededCount} of ${res.data.requestedCount} meter(s). ${failureSummary}${remaining}`,
+        );
+        setSelectedNumericIds(failures.map((outcome) => String(outcome.id)));
+      } else {
+        toast.success(`Deactivated ${res.data.succeededCount} meter(s).`);
+        setSelectedNumericIds([]);
+      }
       setBulkConfirmOpen(false);
       setRefreshTick((t) => t + 1);
     } catch (cause) {

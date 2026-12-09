@@ -163,7 +163,12 @@ public sealed class OperationsService : IOperationsService
                 throw new ArgumentException($"Row {row.RowNumber}: {string.Join("; ", createRes.Errors.Select(e => e.Description))}");
             }
 
-            await _userManager.AddToRoleAsync(appUser, UserRole.Customer.ToString());
+            var roleResult = await _userManager.AddToRoleAsync(appUser, UserRole.Customer.ToString());
+            if (!roleResult.Succeeded)
+            {
+                throw new ArgumentException(
+                    $"Row {row.RowNumber}: {string.Join("; ", roleResult.Errors.Select(e => e.Description))}");
+            }
 
             var customer = new User
             {
@@ -490,6 +495,7 @@ public sealed class OperationsService : IOperationsService
         CurrentUserContext actor,
         CancellationToken ct = default)
     {
+        await using var tx = await _db.Database.BeginTransactionAsync(ct);
         var outcomes = new List<BulkOutcomeItemDto>();
         foreach (var id in request.Ids.Distinct())
         {
@@ -505,24 +511,37 @@ public sealed class OperationsService : IOperationsService
                 continue;
             }
 
-            customer.Status = EntityStatus.Deactivated;
-            customer.Version++;
             if (customer.IdentityUserId.HasValue)
             {
                 var appUser = await _userManager.FindByIdAsync(customer.IdentityUserId.Value.ToString());
-                if (appUser is not null)
+                if (appUser is null)
                 {
-                    appUser.IsActive = false;
-                    await _userManager.UpdateAsync(appUser);
+                    outcomes.Add(new BulkOutcomeItemDto(id, customer.Email, false, "Linked identity account was not found."));
+                    continue;
+                }
+
+                var previousActiveState = appUser.IsActive;
+                appUser.IsActive = false;
+                var updateResult = await _userManager.UpdateAsync(appUser);
+                if (!updateResult.Succeeded)
+                {
+                    appUser.IsActive = previousActiveState;
+                    _db.Entry(appUser).State = EntityState.Unchanged;
+                    var message = string.Join("; ", updateResult.Errors.Select(e => e.Description));
+                    outcomes.Add(new BulkOutcomeItemDto(id, customer.Email, false, message));
+                    continue;
                 }
             }
 
+            customer.Status = EntityStatus.Deactivated;
+            customer.Version++;
             outcomes.Add(new BulkOutcomeItemDto(id, customer.Email, true, "Deactivated."));
         }
 
         var succeeded = outcomes.Count(o => o.Success);
         await AddAuditAsync(actor.DomainUserId, "BULK_DEACTIVATE_CUSTOMERS", $"Customers({succeeded}/{outcomes.Count})", AuditStatus.Success, ct);
         await _db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
 
         return new BulkDeactivateResponseDto(outcomes.Count, succeeded, outcomes.Count - succeeded, outcomes);
     }
@@ -885,52 +904,136 @@ public sealed class OperationsService : IOperationsService
     private static async Task<List<Dictionary<string, string>>> ParseCsvRowsAsync(Stream csvStream, CancellationToken ct)
     {
         using var reader = new StreamReader(csvStream, Encoding.UTF8, leaveOpen: true);
-        var headerLine = await reader.ReadLineAsync(ct);
-        if (string.IsNullOrWhiteSpace(headerLine))
+        var source = await reader.ReadToEndAsync(ct);
+        var records = ParseCsvRecords(source);
+        if (records.Count == 0)
         {
             return new List<Dictionary<string, string>>();
         }
 
-        var headers = SplitCsvLine(headerLine);
+        var headers = records[0].Select(header => header.Trim()).ToList();
         var result = new List<Dictionary<string, string>>();
-        while (await reader.ReadLineAsync(ct) is { } line)
+        foreach (var columns in records.Skip(1))
         {
-            if (string.IsNullOrWhiteSpace(line)) continue;
-            var cols = SplitCsvLine(line);
             var dict = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             for (int i = 0; i < headers.Count; i++)
             {
-                dict[headers[i].Trim()] = i < cols.Count ? cols[i].Trim() : string.Empty;
+                dict[headers[i]] = i < columns.Count ? columns[i] : string.Empty;
             }
             result.Add(dict);
         }
         return result;
     }
 
-    private static List<string> SplitCsvLine(string line)
+    private static List<List<string>> ParseCsvRecords(string source)
     {
-        var values = new List<string>();
+        source = source.TrimStart('\uFEFF');
+        var records = new List<List<string>>();
+        var record = new List<string>();
         var current = new StringBuilder();
-        bool inQuotes = false;
+        var inQuotes = false;
+        var fieldWasQuoted = false;
+        var afterClosingQuote = false;
 
-        foreach (var ch in line)
+        void FinishField()
         {
-            if (ch == '"')
+            record.Add(fieldWasQuoted ? current.ToString() : current.ToString().Trim());
+            current.Clear();
+            fieldWasQuoted = false;
+            afterClosingQuote = false;
+        }
+
+        void FinishRecord()
+        {
+            FinishField();
+            if (record.Any(value => value.Length > 0))
             {
-                inQuotes = !inQuotes;
+                records.Add(record);
             }
-            else if (ch == ',' && !inQuotes)
+            record = new List<string>();
+        }
+
+        for (var index = 0; index < source.Length; index++)
+        {
+            var ch = source[index];
+            if (inQuotes)
             {
-                values.Add(current.ToString());
+                if (ch == '"' && index + 1 < source.Length && source[index + 1] == '"')
+                {
+                    current.Append('"');
+                    index++;
+                }
+                else if (ch == '"')
+                {
+                    inQuotes = false;
+                    afterClosingQuote = true;
+                }
+                else
+                {
+                    current.Append(ch);
+                }
+                continue;
+            }
+
+            if (afterClosingQuote)
+            {
+                if (ch == ',')
+                {
+                    FinishField();
+                }
+                else if (ch is '\r' or '\n')
+                {
+                    FinishRecord();
+                    if (ch == '\r' && index + 1 < source.Length && source[index + 1] == '\n')
+                    {
+                        index++;
+                    }
+                }
+                else if (!char.IsWhiteSpace(ch))
+                {
+                    throw new ArgumentException("CSV contains unexpected characters after a quoted field.");
+                }
+                continue;
+            }
+
+            if (ch == '"' && current.ToString().Trim().Length == 0)
+            {
                 current.Clear();
+                fieldWasQuoted = true;
+                inQuotes = true;
+            }
+            else if (ch == '"')
+            {
+                throw new ArgumentException("CSV contains an unexpected quote in an unquoted field.");
+            }
+            else if (ch == ',')
+            {
+                FinishField();
+            }
+            else if (ch is '\r' or '\n')
+            {
+                FinishRecord();
+                if (ch == '\r' && index + 1 < source.Length && source[index + 1] == '\n')
+                {
+                    index++;
+                }
             }
             else
             {
                 current.Append(ch);
             }
         }
-        values.Add(current.ToString());
-        return values;
+
+        if (inQuotes)
+        {
+            throw new ArgumentException("CSV contains an unclosed quoted field.");
+        }
+        if (current.Length > 0 || record.Count > 0 || afterClosingQuote)
+        {
+            FinishRecord();
+        }
+
+        return records;
     }
 
     private static string SanitizeCsvCell(string? raw)

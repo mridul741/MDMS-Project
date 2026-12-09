@@ -566,7 +566,12 @@ export const updateCustomerStatus = (
   });
 
 export const bulkDeactivateMeters = (ids: number[]) =>
-  API.post<{ requestedCount: number; succeededCount: number; failedCount: number }>(
+  API.post<{
+    requestedCount: number;
+    succeededCount: number;
+    failedCount: number;
+    outcomes: Array<{ id: number; identifier: string; success: boolean; message: string }>;
+  }>(
     "/meters/bulk-deactivate",
     { ids },
   );
