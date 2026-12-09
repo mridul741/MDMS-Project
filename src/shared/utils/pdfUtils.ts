@@ -36,7 +36,21 @@ export function exportBillPdf(params: {
       ["Meter Number", meterNumber],
       ["Billing Period", `${bill.billingStartDate} to ${bill.billingEndDate}`],
       ["Units Consumed", `${bill.unitsConsumed.toFixed(2)} kWh`],
+      ...(bill.chargeBreakdown
+        ? [
+            ["Energy Charge", `INR ${bill.chargeBreakdown.energyCharge.toFixed(2)}`],
+            ["Fixed Charge", `INR ${bill.chargeBreakdown.fixedCharge.toFixed(2)}`],
+            ["Electricity Tax", `INR ${bill.chargeBreakdown.electricityTax.toFixed(2)}`],
+            ["Late Fee", `INR ${bill.chargeBreakdown.lateFee.toFixed(2)}`],
+          ]
+        : []),
       ["Total Amount", `INR ${bill.amount.toLocaleString("en-IN")}`],
+      ...(bill.days && bill.days.length > 0
+        ? [[
+            "Daily cost reconciliation",
+            `${bill.days.length} days; INR ${bill.days.reduce((total, day) => total + day.cost, 0).toFixed(2)} before late fee`,
+          ]]
+        : []),
       ["Due Date", bill.dueDate],
       ["Status", bill.status],
       ["Paid Date", bill.paidDate ?? "Not paid"],

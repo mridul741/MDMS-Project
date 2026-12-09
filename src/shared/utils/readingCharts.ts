@@ -14,6 +14,25 @@ export interface ReadingFilter {
   meterId?: string;
 }
 
+export function getLatestReadingDate(
+  hourlyReadings: readonly HourlyReadingRecord[],
+  dailyReadings: readonly BillDayRecord[],
+  throughDate: string,
+): string | null {
+  let latestDate: string | null = null;
+
+  for (const date of [
+    ...hourlyReadings.map((reading) => reading.timestamp.slice(0, 10)),
+    ...dailyReadings.map((reading) => reading.date.slice(0, 10)),
+  ]) {
+    if (date <= throughDate && (!latestDate || date > latestDate)) {
+      latestDate = date;
+    }
+  }
+
+  return latestDate;
+}
+
 const MONTH_LABELS = [
   "Jan",
   "Feb",

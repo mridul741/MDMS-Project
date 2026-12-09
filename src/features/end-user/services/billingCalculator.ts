@@ -51,7 +51,9 @@ export function calculateBill(
     firstSlabCharge + secondSlabCharge + thirdSlabCharge;
 
   const fixedCharge = TARIFF.fixedCharge;
-  const tax = roundMoney((energyCharge + fixedCharge) * TARIFF.taxRate);
+  const unroundedTax =
+    (energyCharge + fixedCharge) * TARIFF.taxRate;
+  const tax = roundMoney(unroundedTax);
   const lateFee = isLate ? TARIFF.lateFee : 0;
 
   return {
@@ -66,6 +68,8 @@ export function calculateBill(
     fixedCharge,
     tax,
     lateFee,
-    totalAmount: roundMoney(energyCharge + fixedCharge + tax + lateFee),
+    totalAmount: roundMoney(
+      energyCharge + fixedCharge + unroundedTax + lateFee,
+    ),
   };
 }

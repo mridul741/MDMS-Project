@@ -2102,12 +2102,48 @@
   gap: 18px;
 }
 
+.command-analytics-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .command-panel {
   min-width: 0;
   padding: 21px;
   border: 1px solid var(--mdms-border, #e2e8f0);
   border-radius: 13px;
   background: var(--mdms-card, #ffffff);
+}
+
+.monthly-revenue-breakdown {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.monthly-revenue-item {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px;
+  border: 1px solid var(--mdms-border);
+  border-radius: 8px;
+  background: var(--mdms-bg);
+}
+
+.monthly-revenue-item span {
+  overflow: hidden;
+  color: var(--mdms-muted);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.monthly-revenue-item strong {
+  color: var(--mdms-text);
+  font-size: 12px;
+  white-space: nowrap;
 }
 
 .command-panel-heading {
@@ -2852,10 +2888,6 @@
   animation-delay: 0.15s;
 }
 
-.command-analytics-grid > .command-panel:nth-child(2) {
-  animation-delay: 0.25s;
-}
-
 /* Responsive chart layout */
 
 @media (max-width: 1100px) {
@@ -2871,6 +2903,10 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .monthly-revenue-breakdown {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
   .enterprise-chart-container {
     height: 340px;
     min-height: 340px;
@@ -2878,6 +2914,10 @@
 }
 
 @media (max-width: 600px) {
+  .monthly-revenue-breakdown {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .enterprise-chart-container {
     height: 300px;
     min-height: 300px;
@@ -2914,6 +2954,292 @@
   .command-panel,
   .health-fill {
     transition: none;
+  }
+}
+
+/* Keep enterprise activity tables readable without forcing the page wider. */
+.activity-table-wrap {
+  border: 1px solid var(--mdms-border, #e2e8f0);
+  border-radius: 12px;
+}
+
+.activity-panel {
+  container-type: inline-size;
+}
+
+.audit-table-panel {
+  container-type: inline-size;
+}
+
+.activity-table-wrap .enterprise-table {
+  width: 100%;
+  min-width: 850px;
+  table-layout: fixed;
+}
+
+.activity-table-wrap .enterprise-table th,
+.activity-table-wrap .enterprise-table td {
+  padding: 11px 10px;
+  vertical-align: middle;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.activity-table-wrap .enterprise-table th {
+  font-size: 10px;
+  letter-spacing: 0.04em;
+}
+
+.activity-table-wrap .enterprise-table th:nth-child(1) { width: 23%; }
+.activity-table-wrap .enterprise-table th:nth-child(2) { width: 15%; }
+.activity-table-wrap .enterprise-table th:nth-child(3) { width: 17%; }
+.activity-table-wrap .enterprise-table th:nth-child(4) { width: 20%; }
+.activity-table-wrap .enterprise-table th:nth-child(5) { width: 16%; }
+.activity-table-wrap .enterprise-table th:nth-child(6) { width: 9%; }
+
+.activity-table-wrap .enterprise-table td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.activity-log-id,
+.activity-user,
+.activity-time {
+  white-space: nowrap;
+}
+
+.activity-action,
+.activity-resource {
+  white-space: nowrap;
+}
+
+.audit-panel-heading {
+  gap: 20px;
+}
+
+.audit-panel-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.audit-filters {
+  grid-template-columns: minmax(200px, 2fr) repeat(3, minmax(130px, 1fr)) minmax(150px, 1fr) auto;
+}
+
+.audit-table-scroll {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.audit-table {
+  min-width: 1000px;
+  table-layout: fixed;
+}
+
+.audit-table th,
+.audit-table td {
+  padding: 11px 12px;
+  vertical-align: middle;
+  font-size: 12px;
+}
+
+.audit-table th:nth-child(1) { width: 22%; }
+.audit-table th:nth-child(2) { width: 16%; }
+.audit-table th:nth-child(3) { width: 14%; }
+.audit-table th:nth-child(4) { width: 18%; }
+.audit-table th:nth-child(5) { width: 21%; }
+.audit-table th:nth-child(6) { width: 9%; }
+
+.audit-table td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.audit-log-id {
+  font-variant-numeric: tabular-nums;
+}
+
+.audit-table tbody tr:hover {
+  background: #f8fafc;
+}
+
+.reports-chart-date {
+  margin: 7px 0 0;
+  color: #64748b;
+  font-size: 11px;
+}
+
+.reports-series-chart {
+  width: 100%;
+  height: 260px;
+}
+
+.reports-series-empty {
+  display: grid;
+  height: 100%;
+  margin: 0;
+  place-items: center;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.reports-series-error {
+  margin: 7px 0 0;
+  color: #b91c1c;
+  font-size: 11px;
+}
+
+@media (max-width: 850px) {
+  .audit-panel-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .audit-panel-actions {
+    justify-content: flex-start;
+    width: 100%;
+  }
+}
+
+@media (max-width: 600px) {
+  .audit-filters {
+    grid-template-columns: 1fr;
+  }
+}
+
+.enterprise-layout[data-theme="dark"] .enterprise-content :is(
+  .activity-table-wrap,
+  .audit-table-panel
+) {
+  border-color: #334155;
+}
+
+.enterprise-layout[data-theme="dark"] .enterprise-content .audit-table tbody tr:hover {
+  background: #273449;
+}
+
+.enterprise-layout[data-theme="dark"] .enterprise-content .reports-chart-date,
+.enterprise-layout[data-theme="dark"] .enterprise-content .reports-series-empty {
+  color: #cbd5e1;
+}
+
+.enterprise-layout[data-theme="dark"] .enterprise-content .reports-series-error {
+  color: #fca5a5;
+}
+
+.enterprise-layout[data-theme="dark"] .enterprise-content .audit-record-count {
+  color: #bfdbfe;
+  background: #1e3a8a;
+}
+
+@container (max-width: 900px) {
+  .activity-table-wrap {
+    overflow: visible;
+    border: 0;
+  }
+
+  .activity-table-wrap .enterprise-table {
+    display: block;
+    min-width: 0;
+    table-layout: auto;
+  }
+
+  .activity-table-wrap .enterprise-table thead,
+  .audit-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    clip-path: inset(50%);
+  }
+
+  .activity-table-wrap .enterprise-table tbody,
+  .audit-table tbody {
+    display: grid;
+    gap: 10px;
+  }
+
+  .activity-table-wrap .enterprise-table tbody tr,
+  .audit-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 8px;
+    border: 1px solid var(--mdms-border, #e2e8f0);
+    border-radius: 12px;
+    background: var(--mdms-card, #ffffff);
+  }
+
+  .activity-table-wrap .enterprise-table td,
+  .audit-table td {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    padding: 8px;
+    overflow: visible;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    border: 0;
+    text-overflow: clip;
+  }
+
+  .activity-table-wrap .enterprise-table td::before,
+  .audit-table td::before {
+    content: attr(data-label);
+    color: var(--mdms-muted, #64748b);
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .activity-table-wrap .enterprise-table .activity-log-id,
+  .activity-table-wrap .enterprise-table .activity-resource,
+  .audit-table td.audit-log-id,
+  .audit-table td:nth-child(5) {
+    grid-column: 1 / -1;
+  }
+
+  .activity-table-wrap .enterprise-table td[colspan],
+  .audit-table td[colspan] {
+    grid-column: 1 / -1;
+    display: block;
+  }
+
+  .activity-table-wrap .enterprise-table td[colspan]::before,
+  .audit-table td[colspan]::before {
+    display: none;
+  }
+
+  .audit-table-scroll {
+    overflow: visible;
+  }
+
+  .audit-table {
+    display: block;
+    min-width: 0;
+    table-layout: auto;
+  }
+}
+
+@container (max-width: 460px) {
+  .activity-table-wrap .enterprise-table tbody tr,
+  .audit-table tbody tr {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .activity-table-wrap .enterprise-table .activity-log-id,
+  .activity-table-wrap .enterprise-table .activity-resource,
+  .audit-table td.audit-log-id,
+  .audit-table td:nth-child(5) {
+    grid-column: auto;
   }
 }
 /* Enterprise theme toggle */
@@ -3263,6 +3589,143 @@
 
 .enterprise-layout[data-theme="dark"] .enterprise-content .enterprise-chart-container .recharts-tooltip-wrapper {
   color: #172554;
+}
+
+/* Theme the current shared-layout routes; older enterprise dark selectors above
+   target the retired standalone enterprise layout. */
+.mdms-shell.dark .mdms-content :is(
+  .command-dashboard,
+  .enterprise-dashboard,
+  .reports-page,
+  .alerts-page,
+  .audit-page,
+  .settings-page
+) :is(
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6,
+  p,
+  span,
+  strong,
+  label,
+  th,
+  td,
+  small,
+  a,
+  button
+) {
+  color: var(--mdms-text) !important;
+}
+
+.mdms-shell.dark .mdms-content .command-hero :is(
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6,
+  p,
+  span,
+  strong,
+  label,
+  a
+) {
+  color: #f1f5f9 !important;
+}
+
+.mdms-shell.dark .mdms-content :is(
+  .command-kpi,
+  .command-panel,
+  .summary-card,
+  .dashboard-placeholder,
+  .dashboard-date,
+  .zones-table-card,
+  .add-zone-card,
+  .zone-info-card,
+  .zone-resources-card,
+  .users-card,
+  .report-kpi,
+  .report-panel,
+  .report-chart-card,
+  .report-data-card,
+  .alerts-table-panel,
+  .audit-table-panel,
+  .settings-section,
+  .settings-notice,
+  .setting-card,
+  .enterprise-card,
+  .data-card,
+  .zones-table-card,
+  .add-zone-card,
+  .zone-info-card,
+  .zone-resources-card,
+  .users-card,
+  .dashboard-placeholder
+) {
+  background-color: var(--mdms-card) !important;
+  border-color: var(--mdms-border) !important;
+}
+
+.mdms-shell.dark .mdms-content :is(
+  .command-bar-track,
+  .health-track,
+  .audit-filters,
+  .settings-grid > div,
+  .settings-list > div
+) {
+  background-color: var(--mdms-bg);
+  border-color: var(--mdms-border);
+}
+
+.mdms-shell.dark .mdms-content :is(
+  .alert-status.open,
+  .severity-badge.critical,
+  .command-alert-status.open
+) {
+  color: var(--mdms-danger) !important;
+  background-color: var(--mdms-danger-bg);
+}
+
+.mdms-shell.dark .mdms-content :is(
+  .alert-status.acknowledged,
+  .severity-badge.high,
+  .severity-badge.medium,
+  .command-alert-status.acknowledged
+) {
+  color: var(--mdms-warning) !important;
+  background-color: var(--mdms-warning-bg);
+}
+
+.mdms-shell.dark .mdms-content :is(
+  .alert-status.resolved,
+  .audit-status.success,
+  .zone-status.active,
+  .setting-status.enabled,
+  .command-alert-status.resolved,
+  .zone-state.active
+) {
+  color: var(--mdms-success) !important;
+  background-color: var(--mdms-success-bg);
+}
+
+.mdms-shell.dark .mdms-content :is(
+  .enterprise-chart-container .recharts-cartesian-axis-tick-value,
+  .enterprise-chart-container .recharts-label
+) {
+  fill: var(--mdms-muted) !important;
+}
+
+.mdms-shell.dark .mdms-content .enterprise-chart-container .recharts-cartesian-grid line {
+  stroke: var(--mdms-border);
+}
+
+.mdms-shell.dark .mdms-content .recharts-default-tooltip {
+  color: var(--mdms-text) !important;
+  background-color: var(--mdms-card) !important;
+  border-color: var(--mdms-border) !important;
 }
 
 /* Enterprise admin profile dropdown */

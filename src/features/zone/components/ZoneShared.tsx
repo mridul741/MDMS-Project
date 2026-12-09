@@ -17,6 +17,10 @@ import {
   SearchField as SharedSearchField,
   StatusBadge as SharedStatusBadge,
 } from "../../../shared/components/SharedComponents";
+import {
+  preservePaginationScroll,
+  usePaginationScrollRestoration,
+} from "../../../shared/hooks/usePaginationScroll";
 import type { PaginatedResponse } from "../types/zone";
 
 export function PageHeader({
@@ -106,6 +110,8 @@ export function DataTable<T>({
   showPagination?: boolean;
   emptyText?: string;
 }) {
+  usePaginationScrollRestoration(page);
+
   return (
     <>
       <div className="zone-table-scroll">
@@ -142,7 +148,9 @@ export function DataTable<T>({
               className="zone-icon-button"
               aria-label="Previous page"
               disabled={page <= 1 || loading}
-              onClick={() => onPageChange(page - 1)}
+              onClick={() =>
+                preservePaginationScroll(() => onPageChange(page - 1))
+              }
             >
               <ChevronLeft size={17} />
             </button>
@@ -152,7 +160,9 @@ export function DataTable<T>({
               className="zone-icon-button"
               aria-label="Next page"
               disabled={loading || page >= (result?.pages ?? 1)}
-              onClick={() => onPageChange(page + 1)}
+              onClick={() =>
+                preservePaginationScroll(() => onPageChange(page + 1))
+              }
             >
               <ChevronRight size={17} />
             </button>

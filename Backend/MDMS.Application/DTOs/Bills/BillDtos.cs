@@ -28,4 +28,8 @@ public sealed record BillDetailDto(
     DateTime DueDate,
     string Status,
     DateTime? PaidOnDate,
+    decimal EnergyCharge,
+    decimal FixedCharge,
+    decimal ElectricityTax,
+    decimal LateFee,
     IReadOnlyList<BillDayDto> Days);

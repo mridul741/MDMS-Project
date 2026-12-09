@@ -1,5 +1,15 @@
-import { useId, useRef, useState, type Key, type ReactNode } from "react";
+import {
+  useId,
+  useRef,
+  useState,
+  type Key,
+  type ReactNode,
+} from "react";
 import { AlertTriangle, ChevronLeft, ChevronRight, Inbox, Search, X } from "lucide-react";
+import {
+  preservePaginationScroll,
+  usePaginationScrollRestoration,
+} from "../hooks/usePaginationScroll";
 import "./shared-components.css";
 
 export function PageHeading({
@@ -272,6 +282,7 @@ export function PaginationControls({
   onPerPageChange?: (perPage: number) => void;
   itemLabel?: string;
 }) {
+  usePaginationScrollRestoration(page, perPage);
   const pageCount = Math.max(pages, 1);
   const firstItem = total === 0 ? 0 : (page - 1) * perPage + 1;
   const lastItem = Math.min(page * perPage, total);
@@ -283,7 +294,11 @@ export function PaginationControls({
           Rows per page
           <select
             value={perPage}
-            onChange={(event) => onPerPageChange(Number(event.target.value))}
+            onChange={(event) =>
+              preservePaginationScroll(() =>
+                onPerPageChange(Number(event.target.value)),
+              )
+            }
           >
             {[5, 10, 25, 50].map((size) => (
               <option key={size} value={size}>{size}</option>
@@ -299,7 +314,9 @@ export function PaginationControls({
           type="button"
           aria-label="Previous page"
           disabled={page <= 1}
-          onClick={() => onPageChange(page - 1)}
+          onClick={() =>
+            preservePaginationScroll(() => onPageChange(page - 1))
+          }
         >
           <ChevronLeft size={16} />
         </button>
@@ -308,7 +325,9 @@ export function PaginationControls({
           type="button"
           aria-label="Next page"
           disabled={page >= pageCount}
-          onClick={() => onPageChange(page + 1)}
+          onClick={() =>
+            preservePaginationScroll(() => onPageChange(page + 1))
+          }
         >
           <ChevronRight size={16} />
         </button>
@@ -350,6 +369,7 @@ export function DataTable<Row>({
   const firstRow = data.length === 0 ? 0 : (currentPage - 1) * rowsPerPage + 1;
   const lastRow = Math.min(currentPage * rowsPerPage, data.length);
   const visibleRows = data.slice(firstRow - 1, lastRow);
+  usePaginationScrollRestoration(currentPage, rowsPerPage);
 
   return (
     <div className="mdms-data-table">
@@ -390,10 +410,10 @@ export function DataTable<Row>({
           Rows per page
           <select
             value={rowsPerPage}
-            onChange={(event) => {
+            onChange={(event) => preservePaginationScroll(() => {
               setRowsPerPage(Number(event.target.value));
               setPage(1);
-            }}
+            })}
           >
             {availablePageSizes.map((size) => (
               <option key={size} value={size}>{size}</option>
@@ -408,7 +428,9 @@ export function DataTable<Row>({
             type="button"
             aria-label="Previous page"
             disabled={currentPage <= 1}
-            onClick={() => setPage(currentPage - 1)}
+            onClick={() =>
+              preservePaginationScroll(() => setPage(currentPage - 1))
+            }
           >
             <ChevronLeft size={16} />
           </button>
@@ -417,7 +439,9 @@ export function DataTable<Row>({
             type="button"
             aria-label="Next page"
             disabled={currentPage >= pageCount}
-            onClick={() => setPage(currentPage + 1)}
+            onClick={() =>
+              preservePaginationScroll(() => setPage(currentPage + 1))
+            }
           >
             <ChevronRight size={16} />
           </button>

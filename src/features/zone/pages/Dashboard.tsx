@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Activity, ArrowDownRight, ArrowUpRight, Bell, ChevronRight, FileChartColumn, Gauge, MapPin, Plus, Zap } from "lucide-react";
+import { Activity, ArrowDownRight, ArrowUpRight, Bell, ChevronRight, FileChartColumn, Gauge, MapPin, Plus, WalletCards, Zap } from "lucide-react";
 import { Link } from "react-router-dom";
 import { APP_ROUTES } from "../../../shared/routes/routePaths";
 import { DataTable, PageHeader, StatusBadge, UsageChart } from "../components/ZoneShared";
@@ -70,6 +70,16 @@ export default function Dashboard() {
           <div className="zone-stat-top"><span>Pending alerts</span><i className="zone-stat-icon amber"><Bell size={20} /></i></div>
           <strong>{loading ? "—" : stats?.pendingAlerts ?? 0}</strong>
           <div className="zone-stat-foot"><span className="zone-critical-text">{stats?.criticalAlerts ?? 0} critical</span><span className="zone-divider" /><span>{stats?.warningAlerts ?? 0} warning</span><span className="zone-divider" /><span>{stats?.lowAlerts ?? 0} low</span></div>
+        </article>
+        <article className="zone-stat-card">
+          <div className="zone-stat-top"><span>Outstanding bills</span><i className="zone-stat-icon blue"><WalletCards size={20} /></i></div>
+          <strong>{loading ? "—" : `₹${(stats?.outstandingBalance ?? 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}</strong>
+          <div className="zone-stat-foot">
+            <span>{stats?.pendingBillsCount ?? 0} pending</span>
+            <span className="zone-divider" />
+            <span>{stats?.overdueBillsCount ?? 0} overdue</span>
+            <small>Collected ₹{(stats?.totalRevenue ?? 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}</small>
+          </div>
         </article>
       </div>
       <div className="zone-dashboard-grid">

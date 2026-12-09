@@ -1,16 +1,19 @@
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 using System.Text;
 using System.Text.Json;
+using MDMS.Application.DTOs.Bills;
 using MDMS.Application.DTOs.Common;
 using MDMS.Application.DTOs.Notifications;
 using MDMS.Application.DTOs.Operations;
 using MDMS.Application.Interfaces;
 using MDMS.Domain.Entities;
 using MDMS.Domain.Enums;
+using MDMS.Domain.Services;
 using MDMS.Infrastructure.Data;
 using MDMS.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
@@ -21,16 +24,24 @@ public sealed class OperationsService : IOperationsService
 {
     private readonly MdmsDbContext _db;
     private readonly UserManager<ApplicationUser> _userManager;
+    private readonly IEmailService _emailService;
+    private readonly ILogger<OperationsService> _logger;
 
     static OperationsService()
     {
         QuestPDF.Settings.License = LicenseType.Community;
     }
 
-    public OperationsService(MdmsDbContext db, UserManager<ApplicationUser> userManager)
+    public OperationsService(
+        MdmsDbContext db,
+        UserManager<ApplicationUser> userManager,
+        IEmailService emailService,
+        ILogger<OperationsService> logger)
     {
         _db = db;
         _userManager = userManager;
+        _emailService = emailService;
+        _logger = logger;
     }
 
     public async Task<CsvImportPreviewDto> PreviewCustomerImportAsync(
@@ -550,7 +561,7 @@ public sealed class OperationsService : IOperationsService
 
                 page.Header().Column(col =>
                 {
-                    col.Item().Text($"MDMS Electricity Bill — {bill.BillingMonth:MMMM yyyy}").Bold().FontSize(16);
+                    col.Item().Text($"MDMS Electricity Bill â€” {bill.BillingMonth:MMMM yyyy}").Bold().FontSize(16);
                     col.Item().Text($"Generated: {DateTime.UtcNow:yyyy-MM-dd HH:mm} UTC | Zone: {bill.Meter.Zone.Name} | Meter: {bill.Meter.MeterNumber}").FontSize(9).FontColor(Colors.Grey.Darken1);
                 });
 
@@ -558,7 +569,15 @@ public sealed class OperationsService : IOperationsService
                 {
                     col.Spacing(8);
                     col.Item().Text($"Customer: {bill.Customer.Name} ({bill.Customer.Email})");
-                    col.Item().Text($"Due Date: {bill.DueDate:yyyy-MM-dd} | Status: {bill.Status} | Total Amount: INR {bill.TotalAmount:F2}").Bold();
+                    var totalUnits = days.Sum(day => day.ConsumptionKwh);
+                    var isOverdue = bill.Status != BillStatus.Paid &&
+                                    BillingCalculator.IsOverdue(
+                                        bill.DueDate,
+                                        DateTime.UtcNow.Date);
+                    var charges = BillingCalculator.Calculate(totalUnits, isOverdue);
+                    var status = isOverdue ? BillStatus.Overdue : bill.Status;
+                    col.Item().Text($"Due Date: {bill.DueDate:yyyy-MM-dd} | Status: {status} | Total Amount: INR {charges.TotalAmount:F2}").Bold();
+                    col.Item().Text($"Energy: INR {charges.EnergyCharge:F2} | Fixed: INR {charges.FixedCharge:F2} | Tax: INR {charges.ElectricityTax:F2} | Late fee: INR {charges.LateFee:F2}");
 
                     col.Item().Table(table =>
                     {
@@ -923,6 +942,244 @@ public sealed class OperationsService : IOperationsService
         }
         value = value.Replace("\"", "\"\"");
         return $"\"{value}\"";
+    }
+
+    public async Task<GenerateBillsResultDto> GenerateMonthlyBillsAsync(
+        DateTime billingMonth,
+        CurrentUserContext actor,
+        CancellationToken ct = default)
+    {
+        if (actor.Role != "EnterpriseAdmin")
+        {
+            throw new UnauthorizedAccessException(
+                "Only Enterprise Admins can generate monthly bills.");
+        }
+
+        var monthStart = new DateTime(billingMonth.Year, billingMonth.Month, 1);
+        var nextMonth = monthStart.AddMonths(1);
+        var daysInMonth = DateTime.DaysInMonth(monthStart.Year, monthStart.Month);
+
+        var utcStart = DateTime.SpecifyKind(
+            monthStart.AddHours(-5).AddMinutes(-30), DateTimeKind.Utc);
+
+        var utcEnd = DateTime.SpecifyKind(
+            nextMonth.AddDays(1).AddHours(-5).AddMinutes(-30), DateTimeKind.Utc);
+
+        var meters = await _db.Meters
+            .Include(m => m.Owner)
+            .Include(m => m.Readings)
+            .Where(m => m.Status == EntityStatus.Active &&
+                        m.Owner.Status == EntityStatus.Active)
+            .ToListAsync(ct);
+
+        var existingMeterIds = await _db.Bills
+            .Where(b => b.BillingMonth == monthStart)
+            .Select(b => b.MeterId)
+            .ToListAsync(ct);
+
+        var existingSet = existingMeterIds.ToHashSet();
+        var created = 0;
+        var skipped = 0;
+        var messages = new List<string>();
+        var billNotifications = new List<(int UserId, string Name, string Email, string Message)>();
+
+        foreach (var meter in meters)
+        {
+            if (existingSet.Contains(meter.Id))
+            {
+                skipped++;
+                messages.Add($"Meter {meter.MeterNumber}: bill already exists.");
+                continue;
+            }
+
+            var readings = meter.Readings
+                .Where(r => r.ReadingTimestamp >= utcStart.AddDays(-1) &&
+                            r.ReadingTimestamp <= utcEnd)
+                .OrderBy(r => r.ReadingTimestamp)
+                .ToList();
+
+            var dailyReadings = readings
+                .GroupBy(r => r.ReadingTimestamp.AddHours(5).AddMinutes(30).Date)
+                .Select(g => g.OrderBy(r => r.ReadingTimestamp).Last())
+                .OrderBy(r => r.ReadingTimestamp)
+                .ToList();
+
+            var dailyUsage = new List<(DateTime Date, decimal Reading, decimal Units)>();
+
+            for (var i = 1; i < dailyReadings.Count; i++)
+            {
+                var previous = dailyReadings[i - 1];
+                var current = dailyReadings[i];
+
+                var consumptionDate = previous.ReadingTimestamp
+                    .AddHours(5).AddMinutes(30).Date;
+
+                if (consumptionDate < monthStart || consumptionDate >= nextMonth)
+                    continue;
+
+                var units = current.ReadingValue - previous.ReadingValue;
+
+                if (units < 0)
+                {
+                    dailyUsage.Clear();
+                    break;
+                }
+
+                dailyUsage.Add((
+                    consumptionDate,
+                    current.ReadingValue,
+                    decimal.Round(units, 2)));
+            }
+
+            if (dailyUsage.Count != daysInMonth)
+            {
+                skipped++;
+                messages.Add(
+                    $"Meter {meter.MeterNumber}: incomplete reading coverage " +
+                    $"({dailyUsage.Count}/{daysInMonth} days).");
+                continue;
+            }
+
+            var totalUnits = dailyUsage.Sum(d => d.Units);
+
+            if (totalUnits <= 0)
+            {
+                skipped++;
+                messages.Add($"Meter {meter.MeterNumber}: no valid consumption.");
+                continue;
+            }
+
+            var totalAmount = BillingCalculator.Calculate(totalUnits).TotalAmount;
+            var dueDate = nextMonth.AddDays(11);
+            var isOverdue = BillingCalculator.IsOverdue(
+                dueDate,
+                DateTime.UtcNow.Date);
+            var amountDue = totalAmount +
+                            (isOverdue ? BillingCalculator.LateFee : 0m);
+
+            var bill = new Bill
+            {
+                CustomerId = meter.OwnerId,
+                MeterId = meter.Id,
+                BillingMonth = monthStart,
+                TotalAmount = totalAmount,
+                DueDate = dueDate,
+                Status = isOverdue ? BillStatus.Overdue : BillStatus.Pending
+            };
+
+            decimal allocatedCost = 0m;
+
+            for (var i = 0; i < dailyUsage.Count; i++)
+            {
+                var day = dailyUsage[i];
+
+                var cost = i == dailyUsage.Count - 1
+                    ? totalAmount - allocatedCost
+                    : decimal.Round(
+                        totalAmount * day.Units / totalUnits,
+                        2,
+                        MidpointRounding.AwayFromZero);
+
+                allocatedCost += cost;
+
+                bill.BillDays.Add(new BillDay
+                {
+                    Date = day.Date,
+                    Reading = day.Reading,
+                    ConsumptionKwh = day.Units,
+                    Cost = cost
+                });
+            }
+
+            _db.Bills.Add(bill);
+
+            _db.Notifications.Add(new Notification
+            {
+                UserId = meter.OwnerId,
+                Category = NotificationCategory.BillGenerated,
+                Title = "Monthly bill generated",
+                Message = $"Your {monthStart:MMMM yyyy} electricity bill " +
+                          $"of ₹{amountDue:F2} is ready. " +
+                          $"Due date: {bill.DueDate:dd MMM yyyy}.",
+                IsRead = false,
+                Timestamp = DateTime.UtcNow
+            });
+            billNotifications.Add((
+                meter.OwnerId,
+                meter.Owner.Name,
+                meter.Owner.Email,
+                $"Your {monthStart:MMMM yyyy} electricity bill of ₹{amountDue:F2} is ready. Due date: {bill.DueDate:dd MMM yyyy}."));
+
+            created++;
+            existingSet.Add(meter.Id);
+
+            messages.Add(
+                $"Meter {meter.MeterNumber}: bill generated for " +
+                $"{totalUnits:F2} units (₹{totalAmount:F2}).");
+        }
+
+        if (created > 0)
+        {
+            await AddAuditAsync(
+                actor.DomainUserId,
+                "Monthly bills generated",
+                $"{monthStart:MMMM yyyy}: {created} bills created",
+                AuditStatus.Success,
+                ct);
+        }
+
+        await _db.SaveChangesAsync(ct);
+
+        if (billNotifications.Count > 0)
+        {
+            var userIds = billNotifications.Select(item => item.UserId).Distinct().ToList();
+            var emailOptIns = await _db.UserNotificationPreferences
+                .AsNoTracking()
+                .Where(preference =>
+                    userIds.Contains(preference.UserId) && preference.EmailEnabled)
+                .Select(preference => preference.UserId)
+                .ToHashSetAsync(ct);
+            var smsOptIns = await _db.UserNotificationPreferences
+                .AsNoTracking()
+                .Where(preference =>
+                    userIds.Contains(preference.UserId) && preference.SmsEnabled)
+                .Select(preference => preference.UserId)
+                .ToHashSetAsync(ct);
+
+            foreach (var notification in billNotifications)
+            {
+                if (emailOptIns.Contains(notification.UserId))
+                {
+                    try
+                    {
+                        await _emailService.SendNotificationEmailAsync(
+                            notification.Email,
+                            notification.Name,
+                            "Your monthly electricity bill is ready",
+                            notification.Message,
+                            ct);
+                    }
+                    catch (Exception exception)
+                    {
+                        _logger.LogError(
+                            exception,
+                            "Bill email notification failed for customer {CustomerId}.",
+                            notification.UserId);
+                    }
+                }
+
+                if (smsOptIns.Contains(notification.UserId))
+                {
+                    _logger.LogInformation(
+                        "Simulated bill SMS notification for customer {CustomerId}: {Message}",
+                        notification.UserId,
+                        notification.Message);
+                }
+            }
+        }
+
+        return new GenerateBillsResultDto(
+            monthStart, created, skipped, messages);
     }
 
     private async Task AddAuditAsync(int actorDomainUserId, string action, string resource, AuditStatus status, CancellationToken ct)

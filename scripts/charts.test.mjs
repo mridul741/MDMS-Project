@@ -6,6 +6,7 @@ import {
   aggregateUserStatusByYear,
   aggregateWeekDaily,
   aggregateYearMonthly,
+  getLatestReadingDate,
 } from "../src/shared/utils/readingCharts.ts";
 
 const sampleHourly = [
@@ -83,6 +84,18 @@ test("aggregateYearMonthly returns 12 monthly buckets", () => {
   assert.equal(points[0].units, 12);
   assert.equal(points[10].label, "Nov");
   assert.equal(points[10].units, 23.75);
+});
+
+test("getLatestReadingDate uses the newest available date and ignores future records", () => {
+  assert.equal(
+    getLatestReadingDate(sampleHourly, sampleDaily, "2026-11-30"),
+    "2026-11-30",
+  );
+  assert.equal(
+    getLatestReadingDate([], sampleDaily, "2026-01-31"),
+    "2026-01-15",
+  );
+  assert.equal(getLatestReadingDate([], [], "2026-11-30"), null);
 });
 
 test("aggregateUserStatusByYear counts active vs deactivated users by year", () => {

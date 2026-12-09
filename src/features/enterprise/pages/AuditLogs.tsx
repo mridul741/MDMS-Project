@@ -116,6 +116,15 @@ function AuditLogs() {
             <h3>Activity History</h3>
             <p>Review and filter recorded system activities.</p>
           </div>
+          <div className="audit-panel-actions">
+            <span className="audit-record-count">{result?.items ?? 0} matching records</span>
+            <button type="button" className="cancel-button" onClick={() => void handleExportCsv()}>
+              <Download size={14} style={{ verticalAlign: "middle", marginRight: 4 }} /> Export CSV
+            </button>
+            <button type="button" className="submit-zone-button" onClick={() => void handleExportPdf()}>
+              <FileDown size={14} style={{ verticalAlign: "middle", marginRight: 4 }} /> Export PDF
+            </button>
+          </div>
           <span className="audit-record-count">{result?.items ?? 0} matching records</span>
         </div>
 
@@ -191,7 +200,7 @@ function AuditLogs() {
           </button>
         </div>
 
-        <div className="table-container">
+        <div className="audit-table-scroll">
           <table className="enterprise-table audit-table">
             <thead>
               <tr>
@@ -206,12 +215,12 @@ function AuditLogs() {
             <tbody>
               {logs.map((log) => (
                 <tr key={log.id}>
-                  <td className="audit-log-id">{log.id}</td>
-                  <td>{formatDate(log.timestamp)}</td>
-                  <td>{log.user}</td>
-                  <td><span className="audit-action">{log.action}</span></td>
-                  <td>{log.resource}</td>
-                  <td>
+                  <td className="audit-log-id" data-label="Log ID" title={log.id}>{log.id}</td>
+                  <td data-label="Timestamp" title={formatDate(log.timestamp)}>{formatDate(log.timestamp)}</td>
+                  <td data-label="User" title={log.user}>{log.user}</td>
+                  <td data-label="Action" title={log.action}><span className="audit-action">{log.action}</span></td>
+                  <td data-label="Resource" title={log.resource}>{log.resource}</td>
+                  <td data-label="Status">
                     <span className={`audit-status ${log.status === "Success" ? "success" : "failed"}`}>
                       {log.status}
                     </span>

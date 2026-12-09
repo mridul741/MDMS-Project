@@ -323,7 +323,7 @@
   max-width: 1600px;
   flex: 1;
   margin: 0 auto;
-  padding: 29px 30px 32px;
+  padding: 12px 30px 32px;
 }
 
 .mdms-footer {
@@ -827,7 +827,7 @@
   }
 
   .mdms-content {
-    padding: 22px 14px 27px;
+    padding: 12px 14px 27px;
   }
 
   .mdms-footer {
@@ -1059,6 +1059,45 @@
   border-color: var(--mdms-border);
 }
 
+.mdms-shell.dark {
+  --text: var(--mdms-muted);
+  --text-h: var(--mdms-text);
+  --bg: var(--mdms-card);
+  --border: var(--mdms-border);
+  --code-bg: var(--mdms-bg);
+  --accent: var(--mdms-primary);
+  --accent-bg: var(--mdms-primary-soft);
+  --accent-border: color-mix(in srgb, var(--mdms-primary) 55%, transparent);
+  --social-bg: var(--mdms-bg);
+  --shadow:
+    rgba(0, 0, 0, 0.28) 0 10px 15px -3px,
+    rgba(0, 0, 0, 0.18) 0 4px 6px -2px;
+}
+
+.mdms-content > :is(
+  .bills-page,
+  .bill-details-page,
+  .meter-data-page,
+  .user-alerts-page,
+  .profile-page,
+  .reports-page,
+  .alerts-page,
+  .audit-page,
+  .settings-page
+) {
+  padding-top: 12px;
+}
+
+.mdms-shell.dark .mdms-content :is(
+  .enterprise-table,
+  .zones-table,
+  .users-table,
+  .meters-table,
+  .alerts-table,
+  .audit-table,
+  .report-table
+) {
+  color: var(--mdms-text);
 .mdms-shell.dark .mdms-main input::placeholder,
 .mdms-shell.dark .mdms-main textarea::placeholder {
   color: var(--mdms-muted);

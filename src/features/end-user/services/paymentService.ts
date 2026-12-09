@@ -4,8 +4,9 @@ import API from "../../../services/http";
 import type {
   PaymentRecord,
 } from "../../../shared/contracts/data";
+import { createPaymentProcessor } from "./paymentFlow";
 
-export type PaymentMethod = PaymentRecord["paymentMethod"];
+const processPaymentWithApi = createPaymentProcessor(API);
 
 export async function getCustomerPayments(
   customerId: string,
@@ -21,14 +22,6 @@ export async function getCustomerPayments(
 export async function processPayment(
   billId: string,
   customerId: string,
-  paymentMethod: PaymentMethod,
-  api: AxiosInstance = API,
 ): Promise<PaymentRecord> {
-  const response = await api.post<PaymentRecord>("/payments", {
-    billId,
-    customerId,
-    paymentMethod,
-  });
-
-  return response.data;
+  return processPaymentWithApi(billId, customerId);
 }

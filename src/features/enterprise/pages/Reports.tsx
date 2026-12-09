@@ -16,6 +16,7 @@ import {
   aggregateMonthWeekly,
   aggregateWeekDaily,
   aggregateYearMonthly,
+  getLatestReadingDate,
   type ChartPoint,
   type ChartRange,
 } from "../../../shared/utils/readingCharts";
@@ -36,23 +37,47 @@ function Reports() {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [seriesError, setSeriesError] = useState("");
   const [chartRange, setChartRange] = useState<ChartRange>("Day");
   const [hourlyReadings, setHourlyReadings] = useState<HourlyReadingRecord[]>([]);
   const [billDays, setBillDays] = useState<BillDayRecord[]>([]);
 
   useEffect(() => {
     let active = true;
-    Promise.all([
-      API.get<HourlyReadingRecord[]>("/hourlyReadings")
-        .then((res) => res.data)
-        .catch(() => [] as HourlyReadingRecord[]),
-      API.get<BillDayRecord[]>("/billDays")
-        .then((res) => res.data)
-        .catch(() => [] as BillDayRecord[]),
-    ]).then(([hourly, daily]) => {
+    Promise.allSettled([
+      API.get<HourlyReadingRecord[]>("/hourlyReadings").then((res) => res.data),
+      API.get<BillDayRecord[]>("/billDays").then((res) => res.data),
+    ]).then(([hourlyResult, dailyResult]) => {
       if (!active) return;
-      setHourlyReadings(Array.isArray(hourly) ? hourly : []);
-      setBillDays(Array.isArray(daily) ? daily : []);
+
+      const failures: string[] = [];
+      if (hourlyResult.status === "fulfilled") {
+        if (Array.isArray(hourlyResult.value)) {
+          setHourlyReadings(hourlyResult.value);
+        } else {
+          console.error("Hourly readings response was not an array.");
+          failures.push("hourly readings");
+        }
+      } else {
+        console.error(hourlyResult.reason);
+        failures.push("hourly readings");
+      }
+
+      if (dailyResult.status === "fulfilled") {
+        if (Array.isArray(dailyResult.value)) {
+          setBillDays(dailyResult.value);
+        } else {
+          console.error("Daily billing records response was not an array.");
+          failures.push("daily billing records");
+        }
+      } else {
+        console.error(dailyResult.reason);
+        failures.push("daily billing records");
+      }
+
+      if (failures.length > 0) {
+        setSeriesError(`Unable to load ${failures.join(" and ")}.`);
+      }
     });
     return () => {
       active = false;
@@ -61,16 +86,54 @@ function Reports() {
 
   const calculatedSeries = useMemo<ChartPoint[]>(() => {
     const todayStr = new Date().toISOString().slice(0, 10);
+    const latestHourlyDate = getLatestReadingDate(hourlyReadings, [], todayStr);
+    const latestDailyDate = getLatestReadingDate([], billDays, todayStr);
+    const latestAvailableDate =
+      getLatestReadingDate(hourlyReadings, billDays, todayStr) ?? todayStr;
+
     if (chartRange === "Day") {
-      return aggregateDayHourly(hourlyReadings, todayStr);
+      if (latestHourlyDate) {
+        return aggregateDayHourly(hourlyReadings, latestHourlyDate);
+      }
+
+      if (latestDailyDate) {
+        return [{
+          key: latestDailyDate,
+          label: "Daily total",
+          units: billDays
+            .filter((record) => record.date.startsWith(latestDailyDate))
+            .reduce((total, record) => total + record.units, 0),
+        }];
+      }
+
+      return [];
     }
     if (chartRange === "Week") {
-      return aggregateWeekDaily(hourlyReadings, billDays, todayStr);
+      return aggregateWeekDaily(hourlyReadings, billDays, latestAvailableDate);
     }
     if (chartRange === "Month") {
-      return aggregateMonthWeekly(hourlyReadings, billDays, todayStr.slice(0, 7));
+      return aggregateMonthWeekly(
+        hourlyReadings,
+        billDays,
+        latestAvailableDate.slice(0, 7),
+      );
     }
-    return aggregateYearMonthly(hourlyReadings, billDays, todayStr.slice(0, 4));
+    return aggregateYearMonthly(
+      hourlyReadings,
+      billDays,
+      latestAvailableDate.slice(0, 4),
+    );
+  }, [chartRange, hourlyReadings, billDays]);
+  const chartThroughDate = useMemo(() => {
+    const todayStr = new Date().toISOString().slice(0, 10);
+    if (chartRange === "Day") {
+      return (
+        getLatestReadingDate(hourlyReadings, [], todayStr) ??
+        getLatestReadingDate([], billDays, todayStr)
+      );
+    }
+
+    return getLatestReadingDate(hourlyReadings, billDays, todayStr);
   }, [chartRange, hourlyReadings, billDays]);
 
   useEffect(() => {
@@ -194,6 +257,16 @@ function Reports() {
             <p className="muted" style={{ margin: "0.25rem 0 0" }}>
               Aggregated from hourly readings and daily billing records.
             </p>
+            <p className="reports-chart-date">
+              {chartThroughDate
+                ? `Latest available data: ${chartThroughDate}`
+                : "No reading data is available yet."}
+            </p>
+            {seriesError && (
+              <p className="reports-series-error" role="alert">
+                {seriesError}
+              </p>
+            )}
           </div>
           <div style={{ display: "flex", gap: "0.5rem" }}>
             {(["Day", "Week", "Month", "Year"] as ChartRange[]).map((range) => (
@@ -208,16 +281,22 @@ function Reports() {
             ))}
           </div>
         </div>
-        <div style={{ width: "100%", height: 260 }}>
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={calculatedSeries}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="label" />
-              <YAxis />
-              <Tooltip />
-              <Bar dataKey="units" name="kWh" fill="#2563eb" radius={[4, 4, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
+        <div className="reports-series-chart">
+          {calculatedSeries.some((point) => point.units !== 0) ? (
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={calculatedSeries}>
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis dataKey="label" />
+                <YAxis />
+                <Tooltip />
+                <Bar dataKey="units" name="kWh" fill="#2563eb" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          ) : (
+            <p className="reports-series-empty">
+              No consumption data is available for this period.
+            </p>
+          )}
         </div>
       </section>
 

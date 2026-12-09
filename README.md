@@ -55,6 +55,21 @@ Browser clients never hold SMTP credentials. The .NET Backend handles password-r
 - View previewed outgoing emails at **`/dev/mailbox`** (`src/features/auth/pages/DevMailbox.tsx`).
 - Password reset tokens are generated and validated server-side via ASP.NET Core Identity (`POST /api/auth/forgot-password`, `POST /api/auth/reset-password`).
 
+## Billing & Payments
+
+- Bills use the shared slab tariff: Rs 3.50 for the first 100 units, Rs 4.80 for units 101–200, Rs 6.00 above 200, Rs 50 fixed charge, and 5% electricity tax. Totals are rounded to two decimals.
+- Bills are due on the 12th of the following month. The backend marks unpaid bills overdue and adds a flat Rs 25 fee; payment-due reminders are issued within three days of the due date.
+- Bill payments use Razorpay Checkout in Test mode. The server calculates the amount, creates the Razorpay order, verifies the checkout signature, and confirms the captured payment with Razorpay before marking a bill paid. UPI, cards, and net banking are available; failed attempts are recorded and can be retried.
+- In Development, the seeder adds clearly labeled `Demo (seeded)` payment-history entries to cover each month in the 12-month enterprise revenue chart. If a month has no existing paid demo bill, one bill for that month is marked paid for sample data. These records are simulated and do not represent real charges.
+- Configure Razorpay Test Mode credentials locally with .NET User Secrets (never commit or share the Key Secret):
+  ```powershell
+  dotnet user-secrets set "Razorpay:KeyId" "rzp_test_YOUR_KEY_ID" --project Backend\MDMS.API
+  dotnet user-secrets set "Razorpay:KeySecret" "YOUR_TEST_KEY_SECRET" --project Backend\MDMS.API
+  ```
+  Use the matching test Key ID in Checkout; the Key Secret remains backend-only. API request examples are in `Backend\MDMS.API\payments.http`.
+- Email bill/payment reminders follow the customer's saved email preference. SMS is simulated and logged only for customers who opted in. In-app notifications remain available regardless of channel preferences.
+- Customer bill details and downloadable bill PDFs show the charge breakdown and daily reading/consumption/cost reconciliation. Successful payments offer an immediate PDF receipt, which is also available in payment history.
+
 ---
 
 ## Demo Login Credentials
@@ -84,3 +99,6 @@ All seeded PostgreSQL Identity accounts use the password: **`Mdms@1234`**
 | `npm run lint` | Run ESLint across the frontend |
 | `npm run test:auth` | Run unit tests for directory authentication & session logic |
 | `npm run test:charts` | Run unit tests for pure Day/Week/Month/Year chart aggregators |
+| `npm run test:billing` | Test tariff boundaries, bill generation, due dates, late fees, and duplicate generation |
+| `npm run test:payment` | Test Razorpay order/checkout/verification, failure recording, retry, and duplicate prevention |
+| `npm run test:phase3` | Run all Person 1 billing and payment tests |

@@ -9,7 +9,11 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { ErrorState, LoadingState } from "../../../shared/components/SharedComponents";
+import {
+  ErrorState,
+  LoadingState,
+  PaginationControls,
+} from "../../../shared/components/SharedComponents";
 import type {
   BillDayRecord,
   HourlyReadingRecord,
@@ -37,6 +41,8 @@ function MeterData() {
   const [dailyReadings, setDailyReadings] = useState<BillDayRecord[]>([]);
   const [hourlyReadings, setHourlyReadings] = useState<HourlyReadingRecord[]>([]);
   const [selectedMeterId, setSelectedMeterId] = useState("All");
+  const [readingsPage, setReadingsPage] = useState(1);
+  const [readingsPerPage, setReadingsPerPage] = useState(10);
   const [range, setRange] = useState<ChartRange>("Day");
   const [referenceDate, setReferenceDate] = useState("2026-12-01");
   const [startDate, setStartDate] = useState("2026-11-01");
@@ -133,6 +139,14 @@ function MeterData() {
     [dailyReadings, endDate, selectedMeterId, startDate],
   );
 
+  const readingsPages = Math.max(
+    1,
+    Math.ceil(filteredReadings.length / readingsPerPage),
+  );
+  const visibleReadings = [...filteredReadings]
+    .reverse()
+    .slice((readingsPage - 1) * readingsPerPage, readingsPage * readingsPerPage);
+
   const totalConsumption = filteredReadings.reduce(
     (total, item) => total + item.units,
     0,
@@ -158,7 +172,10 @@ function MeterData() {
             <select
               id="meter-select"
               value={selectedMeterId}
-              onChange={(e) => setSelectedMeterId(e.target.value)}
+              onChange={(e) => {
+                setSelectedMeterId(e.target.value);
+                setReadingsPage(1);
+              }}
             >
               <option value="All">All Meters</option>
               {meters.map((meter) => (
@@ -187,7 +204,10 @@ function MeterData() {
             type="date"
             value={startDate}
             max={endDate || undefined}
-            onChange={(e) => setStartDate(e.target.value)}
+            onChange={(e) => {
+              setStartDate(e.target.value);
+              setReadingsPage(1);
+            }}
           />
         </div>
 
@@ -198,7 +218,10 @@ function MeterData() {
             type="date"
             value={endDate}
             min={startDate || undefined}
-            onChange={(e) => setEndDate(e.target.value)}
+            onChange={(e) => {
+              setEndDate(e.target.value);
+              setReadingsPage(1);
+            }}
           />
         </div>
       </section>
@@ -289,7 +312,7 @@ function MeterData() {
             </thead>
             <tbody>
               {filteredReadings.length > 0 ? (
-                [...filteredReadings].reverse().slice(0, 50).map((item) => (
+                visibleReadings.map((item) => (
                   <tr key={item.id}>
                     <td>{item.date}</td>
                     <td>{meterNumberById.get(item.meterId) ?? item.meterId}</td>
@@ -304,6 +327,18 @@ function MeterData() {
             </tbody>
           </table>
         </div>
+        <PaginationControls
+          page={readingsPage}
+          pages={readingsPages}
+          total={filteredReadings.length}
+          perPage={readingsPerPage}
+          onPageChange={setReadingsPage}
+          onPerPageChange={(size) => {
+            setReadingsPerPage(size);
+            setReadingsPage(1);
+          }}
+          itemLabel="daily readings"
+        />
       </section>
     </div>
   );

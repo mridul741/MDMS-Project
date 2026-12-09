@@ -122,6 +122,10 @@ public sealed class MdmsDbContext : IdentityDbContext<ApplicationUser, IdentityR
             entity.Property(e => e.TotalAmount).HasPrecision(18, 2);
             entity.Property(e => e.Status).HasConversion<string>().HasMaxLength(20);
 
+            // Prevent duplicate bills for the same meter and billing month.
+            entity.HasIndex(e => new { e.MeterId, e.BillingMonth })
+                .IsUnique();
+
             entity.HasOne(e => e.Customer)
                 .WithMany(u => u.Bills)
                 .HasForeignKey(e => e.CustomerId)
