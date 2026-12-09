@@ -51,6 +51,7 @@ public sealed class MetersController : ControllerBase
         [FromQuery] string? sortDir = null,
         [FromQuery(Name = "_page")] int? jsonPage = null,
         [FromQuery(Name = "_per_page")] int jsonPerPage = 10,
+        [FromQuery(Name = "_sort")] string? jsonSort = null,
         [FromQuery(Name = "_where")] string? where = null,
         CancellationToken cancellationToken = default)
     {
@@ -103,19 +104,47 @@ public sealed class MetersController : ControllerBase
             query = query.Where(m =>
                 m.MeterNumber.ToLower().Contains(term) ||
                 m.Id.ToString().Contains(term) ||
-                m.OwnerId.ToString().Contains(term));
+                m.OwnerId.ToString().Contains(term) ||
+                m.Owner.Name.ToLower().Contains(term) ||
+                m.Owner.Email.ToLower().Contains(term));
         }
 
+        var sortDescending = jsonSort?.StartsWith("-", StringComparison.Ordinal) == true;
+        var sortField = jsonSort?.TrimStart('-').ToLowerInvariant();
+        query = (sortField, sortDescending) switch
+        {
+            ("meternumber", false) => query.OrderBy(m => m.MeterNumber),
+            ("meternumber", true) => query.OrderByDescending(m => m.MeterNumber),
+            ("enduserid", false) or ("ownerid", false) => query.OrderBy(m => m.OwnerId),
+            ("enduserid", true) or ("ownerid", true) => query.OrderByDescending(m => m.OwnerId),
+            ("zoneid", false) => query.OrderBy(m => m.ZoneId),
+            ("zoneid", true) => query.OrderByDescending(m => m.ZoneId),
+            ("status", false) => query.OrderBy(m => m.Status),
+            ("status", true) => query.OrderByDescending(m => m.Status),
+            ("type", false) or ("tariffcategory", false) => query.OrderBy(m => m.TariffCategory),
+            ("type", true) or ("tariffcategory", true) => query.OrderByDescending(m => m.TariffCategory),
+            ("lastreading", false) => query.OrderBy(m => m.LastReading),
+            ("lastreading", true) => query.OrderByDescending(m => m.LastReading),
+            ("id", true) => query.OrderByDescending(m => m.Id),
+            _ => query.OrderBy(m => m.Id)
+        };
+
         var meters = await query
-            .OrderBy(m => m.Id)
             .Select(m => new
             {
                 id = m.Id.ToString(),
                 meterNumber = m.MeterNumber,
                 endUserId = m.OwnerId.ToString(),
+                ownerName = m.Owner.Name,
                 zoneId = m.ZoneId.ToString(),
                 type = m.TariffCategory,
-                status = m.Status == EntityStatus.Active ? "Active" : "Inactive"
+                status = m.Status == EntityStatus.Active ? "Active" : "Inactive",
+                address = m.Address,
+                installedDate = m.InstalledDate,
+                lastReading = m.LastReading,
+                lastReadingAt = _db.MeterReadings
+                    .Where(reading => reading.MeterId == m.Id)
+                    .Max(reading => (DateTime?)reading.ReadingTimestamp)
             })
             .ToListAsync(cancellationToken);
 

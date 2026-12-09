@@ -1,7 +1,3 @@
-import { ZONE_IDS } from "../../../shared/contracts/data";
-
-export const ZONE_ID = ZONE_IDS.MANGALORE;
-
 export type RecordStatus = "Active" | "Deactivated";
 export type AlertSeverity = "Critical" | "Warning" | "Low";
 export type AlertStatus = "Pending" | "Resolved";
@@ -14,6 +10,7 @@ export interface ZoneUser {
   phone: string;
   role: "Zone Admin" | "Customer";
   zoneId: string;
+  zoneName?: string;
   status: RecordStatus;
   address: string;
   meterCount: number;

@@ -21,7 +21,7 @@ type CustomerFormMode = "add" | ZoneUser | null;
 
 export default function UserManagement() {
   const toast = useToast();
-  const { query, setPage, setSearch, setFilter } = useUrlListQuery({
+  const { query, setPage, setSearch, setFilter, setSort, setPerPage } = useUrlListQuery({
     defaultSort: "id",
     defaultOrder: "asc",
     defaultPerPage: 10,
@@ -33,7 +33,7 @@ export default function UserManagement() {
   const [refreshTick, setRefreshTick] = useState(0);
   const [rows, setRows] = useState<ZoneUser[]>([]);
   const [result, setResult] = useState<PaginatedResponse<ZoneUser> | null>(null);
-  const queryKey = JSON.stringify([page, search, status, refreshTick]);
+  const queryKey = JSON.stringify([page, query.perPage, search, status, query.sort, query.order, refreshTick]);
   const [loadState, setLoadState] = useState<{ key: string; error?: string } | null>(null);
   const loading = loadState?.key !== queryKey;
   const error = loadState?.key === queryKey ? loadState.error ?? "" : "";
@@ -48,7 +48,14 @@ export default function UserManagement() {
 
   useEffect(() => {
     let active = true;
-    getUsers({ page, perPage: 10, search, status })
+    getUsers({
+      page,
+      perPage: query.perPage,
+      search,
+      status,
+      sort: query.sort,
+      order: query.order,
+    })
       .then(({ data }) => {
         if (!active) return;
         setRows(data.data);
@@ -60,7 +67,7 @@ export default function UserManagement() {
         if (active) setLoadState({ key: queryKey, error: "Unable to load customers. Confirm the backend API is running." });
       });
     return () => { active = false; };
-  }, [page, queryKey, search, status]);
+  }, [page, query.perPage, query.sort, query.order, queryKey, search, status]);
 
   const viewCustomer = (customer: ZoneUser) => {
     setSelected(customer);
@@ -120,6 +127,30 @@ export default function UserManagement() {
             <select className="zone-select" aria-label="Filter customer status" value={status} onChange={(event) => setFilter("status", event.target.value)}>
               <option value="All">All statuses</option><option>Active</option><option>Deactivated</option>
             </select>
+            <select
+              className="zone-select"
+              aria-label="Sort customers"
+              value={`${query.sort}|${query.order}`}
+              onChange={(event) => {
+                const [sort, order] = event.target.value.split("|");
+                setSort(sort, order === "desc" ? "desc" : "asc");
+              }}
+            >
+              <option value="id|asc">Customer ID (A–Z)</option>
+              <option value="id|desc">Customer ID (Z–A)</option>
+              <option value="name|asc">Name (A–Z)</option>
+              <option value="name|desc">Name (Z–A)</option>
+              <option value="email|asc">Email (A–Z)</option>
+              <option value="email|desc">Email (Z–A)</option>
+            </select>
+            <select
+              className="zone-select"
+              aria-label="Rows per page"
+              value={query.perPage}
+              onChange={(event) => setPerPage(Number(event.target.value))}
+            >
+              {[5, 10, 25, 50].map((size) => <option key={size} value={size}>{size} per page</option>)}
+            </select>
           </div>
         </div>
         <DataTable
@@ -127,6 +158,7 @@ export default function UserManagement() {
           rowKey={(customer) => customer.id}
           result={result}
           page={page}
+          pageSize={query.perPage}
           onPageChange={setPage}
           loading={loading}
           columns={[
@@ -157,7 +189,7 @@ export default function UserManagement() {
             <dl className="zone-detail-grid zone-customer-details">
               <div><dt>Customer ID</dt><dd>{selected.id}</dd></div><div><dt>Full name</dt><dd>{selected.name}</dd></div>
               <div><dt>Email</dt><dd>{selected.email}</dd></div><div><dt>Phone</dt><dd>{selected.phone || "—"}</dd></div>
-              <div className="zone-form-wide"><dt>Address</dt><dd>{selected.address}</dd></div><div><dt>Account status</dt><dd><StatusBadge value={selected.status} /></dd></div>
+              <div className="zone-form-wide"><dt>Assigned zone</dt><dd>{selected.zoneName || selected.zoneId}</dd></div><div><dt>Account status</dt><dd><StatusBadge value={selected.status} /></dd></div>
             </dl>
             <div className="zone-modal-subheading"><h3>Owned meters</h3><span>{ownedMeters.length}</span></div>
             <div className="zone-owned-meters">

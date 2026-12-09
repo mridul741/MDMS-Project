@@ -8,45 +8,62 @@ export interface ParsedCsvResult {
   rows: Record<string, string>[];
 }
 
-function splitCsvLine(line: string): string[] {
-  const cells: string[] = [];
-  let current = "";
-  let inQuotes = false;
+export function parseCsv(text: string): ParsedCsvResult {
+  const source = text.replace(/^\uFEFF/, "");
+  const records: string[][] = [];
+  let record: string[] = [];
+  let value = "";
+  let quoted = false;
+  let valueWasQuoted = false;
 
-  for (let i = 0; i < line.length; i += 1) {
-    const ch = line[i];
-    if (ch === '"') {
-      if (inQuotes && line[i + 1] === '"') {
-        current += '"';
-        i += 1;
+  const finishValue = () => {
+    record.push(valueWasQuoted ? value : value.trim());
+    value = "";
+    valueWasQuoted = false;
+  };
+  const finishRecord = () => {
+    finishValue();
+    if (record.some((cell) => cell.length > 0)) records.push(record);
+    record = [];
+  };
+
+  for (let index = 0; index < source.length; index += 1) {
+    const character = source[index];
+    if (quoted) {
+      if (character === '"' && source[index + 1] === '"') {
+        value += '"';
+        index += 1;
+      } else if (character === '"') {
+        quoted = false;
       } else {
-        inQuotes = !inQuotes;
+        value += character;
       }
-    } else if (ch === "," && !inQuotes) {
-      cells.push(current.trim());
-      current = "";
+      continue;
+    }
+
+    if (character === '"' && value.trim().length === 0) {
+      value = "";
+      valueWasQuoted = true;
+      quoted = true;
+    } else if (character === ",") {
+      finishValue();
+    } else if (character === "\r" || character === "\n") {
+      finishRecord();
+      if (character === "\r" && source[index + 1] === "\n") index += 1;
     } else {
-      current += ch;
+      value += character;
     }
   }
-  cells.push(current.trim());
-  return cells;
-}
 
-export function parseCsv(text: string): ParsedCsvResult {
-  const lines = text
-    .replace(/^\uFEFF/, "")
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0);
+  if (quoted) throw new SyntaxError("CSV contains an unclosed quoted field.");
+  if (value.length > 0 || record.length > 0) finishRecord();
 
-  if (lines.length === 0) {
+  if (records.length === 0) {
     return { headers: [], rows: [] };
   }
 
-  const headers = splitCsvLine(lines[0]);
-  const rows = lines.slice(1).map((line) => {
-    const values = splitCsvLine(line);
+  const headers = records[0].map((header) => header.trim());
+  const rows = records.slice(1).map((values) => {
     const record: Record<string, string> = {};
     headers.forEach((header, idx) => {
       record[header] = values[idx] ?? "";

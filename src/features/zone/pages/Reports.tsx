@@ -5,7 +5,7 @@ import { exportToCsv } from "../../../shared/utils/csvUtils";
 import { exportZoneReportPdf } from "../../../shared/utils/pdfUtils";
 import { getStoredUser } from "../../auth/services/authLogic";
 import { DataTable, PageHeader, UsageChart } from "../components/ZoneShared";
-import { getFilteredReportReadings, getMeters, getReportReadings } from "../services/zoneService";
+import { getFilteredReportReadings, getMeters } from "../services/zoneService";
 import type { MeterReading, PaginatedResponse, ZoneMeter } from "../types/zone";
 
 export default function Reports() {
@@ -15,15 +15,16 @@ export default function Reports() {
   const [meterId, setMeterId] = useState("All");
   const [page, setPage] = useState(1);
   const [meters, setMeters] = useState<ZoneMeter[]>([]);
-  const [readings, setReadings] = useState<MeterReading[]>([]);
-  const [result, setResult] = useState<PaginatedResponse<MeterReading> | null>(null);
+  const [readingState, setReadingState] = useState<{ key: string; rows: MeterReading[] } | null>(null);
   const [meterLoadError, setMeterLoadError] = useState("");
   const validRange = Boolean(from && to && from <= to);
-  const queryKey = JSON.stringify([page, from, to, meterId]);
+  const queryKey = JSON.stringify([from, to, meterId]);
   const [loadState, setLoadState] = useState<{ key: string; error?: string } | null>(null);
   const loading = validRange && loadState?.key !== queryKey;
   const error = loadState?.key === queryKey ? loadState.error ?? "" : "";
   const [generated, setGenerated] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const pageSize = 10;
 
   useEffect(() => {
     let active = true;
@@ -39,11 +40,10 @@ export default function Reports() {
   useEffect(() => {
     if (!validRange) return;
     let active = true;
-    getReportReadings({ page, perPage: 10, from, to, meterId })
-      .then(({ data }) => {
+    getFilteredReportReadings({ from, to, meterId })
+      .then((rows) => {
         if (!active) return;
-        setReadings(data.data);
-        setResult(data);
+        setReadingState({ key: queryKey, rows });
         setLoadState({ key: queryKey });
       })
       .catch((cause: unknown) => {
@@ -51,48 +51,73 @@ export default function Reports() {
         if (active) setLoadState({ key: queryKey, error: "Unable to load report readings. Confirm the backend API is running." });
       })
     return () => { active = false; };
-  }, [from, to, meterId, page, queryKey, validRange]);
+  }, [from, to, meterId, queryKey, validRange]);
 
-  const visibleReadings = validRange ? readings : [];
-  const visibleResult = validRange ? result : null;
+  const allReadings = readingState?.key === queryKey ? readingState.rows : [];
+  const pageCount = Math.max(1, Math.ceil(allReadings.length / pageSize));
+  const pageStart = (page - 1) * pageSize;
+  const visibleReadings = validRange ? allReadings.slice(pageStart, pageStart + pageSize) : [];
+  const visibleResult: PaginatedResponse<MeterReading> | null = validRange
+    ? {
+        data: visibleReadings,
+        first: allReadings.length ? 1 : 0,
+        last: pageCount,
+        next: page < pageCount ? page + 1 : null,
+        pages: pageCount,
+        prev: page > 1 ? page - 1 : null,
+        items: allReadings.length,
+      }
+    : null;
   const pageConsumption = visibleReadings.reduce((total, reading) => total + reading.consumption, 0);
 
   const handleExportCsv = async () => {
-    if (!validRange) return;
-    const rows = await getFilteredReportReadings({ from, to, meterId });
-    const source = rows.length > 0 ? rows : visibleReadings;
-    exportToCsv(
-      `zone-report-${from}-to-${to}.csv`,
-      [
-        { header: "Meter ID", accessor: (r) => r.meterId },
-        { header: "Date", accessor: (r) => r.date },
-        { header: "Reading (kWh)", accessor: (r) => r.reading },
-        { header: "Consumption (kWh)", accessor: (r) => r.consumption },
-      ],
-      source,
-    );
-    toast.success(`Exported ${source.length} report row(s) to CSV.`);
+    if (!validRange || exporting) return;
+    setExporting(true);
+    try {
+      exportToCsv(
+        `zone-report-${from}-to-${to}.csv`,
+        [
+          { header: "Meter ID", accessor: (r) => r.meterId },
+          { header: "Date", accessor: (r) => r.date },
+          { header: "Reading (kWh)", accessor: (r) => r.reading },
+          { header: "Consumption (kWh)", accessor: (r) => r.consumption },
+        ],
+        allReadings,
+      );
+      toast.success(`Exported ${allReadings.length} report row(s) to CSV.`);
+    } catch (cause) {
+      console.error("Unable to export zone report CSV.", cause);
+      toast.error("Failed to export the zone report to CSV.");
+    } finally {
+      setExporting(false);
+    }
   };
 
   const handleExportPdf = async () => {
-    if (!validRange) return;
-    const rows = await getFilteredReportReadings({ from, to, meterId });
-    const source = rows.length > 0 ? rows : visibleReadings;
-    const totalKwh = source.reduce((sum, r) => sum + r.consumption, 0);
-    exportZoneReportPdf({
-      zoneName: getStoredUser()?.zoneName ?? "Assigned Zone",
-      from,
-      to,
-      meterLabel: meterId === "All" ? "All meters" : meterId,
-      totalKwh,
-      rows: source.map((r) => ({
-        timestamp: r.date,
-        meterId: r.meterId,
-        usage: r.consumption,
-        status: r.note || "Recorded",
-      })),
-    });
-    toast.success("Zone report PDF downloaded.");
+    if (!validRange || exporting) return;
+    setExporting(true);
+    try {
+      const totalKwh = allReadings.reduce((sum, row) => sum + row.consumption, 0);
+      exportZoneReportPdf({
+        zoneName: getStoredUser()?.zoneName ?? "Assigned Zone",
+        from,
+        to,
+        meterLabel: meterId === "All" ? "All meters" : meterId,
+        totalKwh,
+        rows: allReadings.map((row) => ({
+          timestamp: row.date,
+          meterId: row.meterId,
+          usage: row.consumption,
+          status: row.note || "Recorded",
+        })),
+      });
+      toast.success("Zone report PDF downloaded.");
+    } catch (cause) {
+      console.error("Unable to export zone report PDF.", cause);
+      toast.error("Failed to export the zone report to PDF.");
+    } finally {
+      setExporting(false);
+    }
   };
 
   return (
@@ -105,8 +130,8 @@ export default function Reports() {
         <label>To date<input type="date" value={to} min={from || undefined} onChange={(event) => { setTo(event.target.value); setPage(1); setGenerated(false); }} /></label>
         <label>Meter<select className="zone-select" value={meterId} onChange={(event) => { setMeterId(event.target.value); setPage(1); setGenerated(false); }}><option value="All">All meters</option>{meters.map((meter) => <option key={meter.id} value={meter.id}>{meter.id} · {meter.ownerName}</option>)}</select></label>
         <button type="button" className="zone-button" disabled={!validRange} onClick={() => setGenerated(true)}><FileChartColumn size={17} /> Generate report</button>
-        <button type="button" className="zone-button zone-button-outline" disabled={!validRange} onClick={() => void handleExportCsv()}><Download size={16} /> Export CSV</button>
-        <button type="button" className="zone-button zone-button-outline" disabled={!validRange} onClick={() => void handleExportPdf()}><FileDown size={16} /> Download PDF</button>
+        <button type="button" className="zone-button zone-button-outline" disabled={!validRange || exporting} onClick={() => void handleExportCsv()}><Download size={16} /> {exporting ? "Exporting..." : "Export CSV"}</button>
+        <button type="button" className="zone-button zone-button-outline" disabled={!validRange || exporting} onClick={() => void handleExportPdf()}><FileDown size={16} /> {exporting ? "Exporting..." : "Download PDF"}</button>
       </section>
       {!validRange && <p className="zone-field-error">Choose a valid date range. The end date must be on or after the start date.</p>}
       {generated && <div className="zone-inline-message"><CheckCircle2 size={17} /> Report generated for {from} to {to}. Use Export CSV or Download PDF to save locally.</div>}
@@ -119,7 +144,7 @@ export default function Reports() {
         title="Energy consumption trend"
         subtitle={`your assigned zone · ${meterId === "All" ? "All meters" : meterId} · ${from} to ${to}`}
         comparison={false}
-        data={[...visibleReadings].reverse().map((reading) => ({
+        data={allReadings.map((reading) => ({
           label: new Date(`${reading.date}T00:00:00`).toLocaleDateString("en-GB", { day: "2-digit", month: "short" }),
           value: reading.consumption,
         }))}
@@ -131,6 +156,7 @@ export default function Reports() {
           rowKey={(reading) => reading.id}
           result={visibleResult}
           page={page}
+          pageSize={pageSize}
           onPageChange={setPage}
           loading={loading}
           columns={[

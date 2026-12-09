@@ -64,7 +64,7 @@ export default function Dashboard() {
         <article className="zone-stat-card">
           <div className="zone-stat-top"><span>Average usage</span><i className="zone-stat-icon teal"><Zap size={20} /></i></div>
           <strong>{loading ? "—" : stats?.averageUsage ?? 0}<small> kWh</small></strong>
-          <div className="zone-stat-foot"><span className="zone-trend-down"><ArrowDownRight size={14} /> {stats ? Math.abs(Math.round(((stats.averageUsage - stats.previousAverageUsage) / stats.previousAverageUsage) * 100)) : 0}%</span><span>vs. last month</span><small>previous {stats?.previousAverageUsage ?? 0} kWh</small></div>
+          <div className="zone-stat-foot"><span className="zone-trend-down"><ArrowDownRight size={14} /> {stats?.previousAverageUsage ? Math.abs(Math.round(((stats.averageUsage - stats.previousAverageUsage) / stats.previousAverageUsage) * 100)) : 0}%</span><span>vs. overall average</span><small>overall {stats?.previousAverageUsage ?? 0} kWh</small></div>
         </article>
         <article className="zone-stat-card">
           <div className="zone-stat-top"><span>Pending alerts</span><i className="zone-stat-icon amber"><Bell size={20} /></i></div>

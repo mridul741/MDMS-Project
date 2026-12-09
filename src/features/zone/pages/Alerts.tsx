@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
 import { Bell, CheckCircle2 } from "lucide-react";
 import { useUrlListQuery } from "../../../shared/hooks/useUrlListQuery";
-import { DataTable, Modal, PageHeader, StatusBadge } from "../components/ZoneShared";
+import { DataTable, Modal, PageHeader, SearchField, StatusBadge } from "../components/ZoneShared";
 import { getAlerts, getZoneStats } from "../services/zoneService";
 import type { PaginatedResponse, ZoneAlert, ZoneStats } from "../types/zone";
 
 const ALERT_FILTER_KEYS = ["severity", "status"] as const;
 
 export default function Alerts() {
-  const { query, setPage, setFilter } = useUrlListQuery({
+  const { query, setPage, setSearch, setFilter, setSort, setPerPage } = useUrlListQuery({
     defaultSort: "timestamp",
     defaultOrder: "desc",
     defaultPerPage: 10,
@@ -16,19 +16,28 @@ export default function Alerts() {
   });
   const severity = query.filters?.severity ?? "All";
   const status = query.filters?.status ?? "All";
+  const search = query.search ?? "";
   const page = query.page;
   const [alerts, setAlerts] = useState<ZoneAlert[]>([]);
   const [result, setResult] = useState<PaginatedResponse<ZoneAlert> | null>(null);
   const [stats, setStats] = useState<ZoneStats | null>(null);
   const [selected, setSelected] = useState<ZoneAlert | null>(null);
-  const queryKey = JSON.stringify([page, severity, status]);
+  const queryKey = JSON.stringify([page, query.perPage, search, severity, status, query.sort, query.order]);
   const [loadState, setLoadState] = useState<{ key: string; error?: string } | null>(null);
   const loading = loadState?.key !== queryKey;
   const error = loadState?.key === queryKey ? loadState.error ?? "" : "";
 
   useEffect(() => {
     let active = true;
-    getAlerts({ page, perPage: 10, status, severity })
+    getAlerts({
+      page,
+      perPage: query.perPage,
+      search,
+      status,
+      severity,
+      sort: query.sort,
+      order: query.order,
+    })
       .then(({ data }) => {
         if (!active) return;
         setAlerts(data.data);
@@ -40,7 +49,7 @@ export default function Alerts() {
         if (active) setLoadState({ key: queryKey, error: "Unable to load alerts. Confirm the backend API is running." });
       })
     return () => { active = false; };
-  }, [page, queryKey, severity, status]);
+  }, [page, query.perPage, queryKey, search, severity, status, query.sort, query.order]);
 
   useEffect(() => {
     let active = true;
@@ -64,8 +73,31 @@ export default function Alerts() {
         <div className="zone-table-toolbar">
           <div><h2>Zone alerts <span className="zone-count-badge">{result?.items ?? "—"}</span></h2><p>Recent meter events in your assigned zone</p></div>
           <div className="zone-table-filters">
+            <SearchField value={search} onChange={setSearch} placeholder="Search alert, meter..." />
             <select className="zone-select" aria-label="Filter alert severity" value={severity} onChange={(event) => setFilter("severity", event.target.value)}><option value="All">All severities</option><option>Critical</option><option>Warning</option><option>Low</option></select>
             <select className="zone-select" aria-label="Filter alert status" value={status} onChange={(event) => setFilter("status", event.target.value)}><option value="All">All statuses</option><option>Pending</option><option>Resolved</option></select>
+            <select
+              className="zone-select"
+              aria-label="Sort alerts"
+              value={`${query.sort}|${query.order}`}
+              onChange={(event) => {
+                const [sort, order] = event.target.value.split("|");
+                setSort(sort, order === "desc" ? "desc" : "asc");
+              }}
+            >
+              <option value="timestamp|desc">Newest first</option>
+              <option value="timestamp|asc">Oldest first</option>
+              <option value="severity|asc">Severity (critical first)</option>
+              <option value="severity|desc">Severity (low first)</option>
+            </select>
+            <select
+              className="zone-select"
+              aria-label="Rows per page"
+              value={query.perPage}
+              onChange={(event) => setPerPage(Number(event.target.value))}
+            >
+              {[5, 10, 25, 50].map((size) => <option key={size} value={size}>{size} per page</option>)}
+            </select>
           </div>
         </div>
         <DataTable
@@ -73,6 +105,7 @@ export default function Alerts() {
           rowKey={(alert) => alert.id}
           result={result}
           page={page}
+          pageSize={query.perPage}
           onPageChange={setPage}
           loading={loading}
           columns={[
