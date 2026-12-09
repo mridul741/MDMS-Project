@@ -35,6 +35,19 @@ public sealed class SmtpEmailService : IEmailService
         return SendAsync(toEmail, subject, body, "PasswordReset", ct);
     }
 
+    public Task SendNotificationEmailAsync(
+        string toEmail,
+        string recipientName,
+        string subject,
+        string body,
+        CancellationToken ct = default) =>
+        SendAsync(
+            toEmail,
+            subject,
+            $"Hello {recipientName},\n\n{body}",
+            "CustomerNotification",
+            ct);
+
     public Task SendAccountSetupEmailAsync(
         string toEmail,
         string recipientName,

@@ -94,6 +94,12 @@ export interface ZoneStats {
   resolvedAlerts: number;
   customerCount: number;
   connectivity: number;
+  totalRevenue: number;
+  pendingBillsCount: number;
+  pendingAmount: number;
+  overdueBillsCount: number;
+  overdueAmount: number;
+  outstandingBalance: number;
 }
 
 export interface PaginatedResponse<T> {

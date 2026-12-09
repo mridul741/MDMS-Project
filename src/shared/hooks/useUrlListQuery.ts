@@ -22,6 +22,11 @@ export function useUrlListQuery({
   const query = useMemo<ListQuery>(() => {
     const rawPage = Number(searchParams.get("page") ?? "1");
     const page = Number.isFinite(rawPage) && rawPage >= 1 ? Math.floor(rawPage) : 1;
+    const rawPerPage = Number(searchParams.get("perPage") ?? defaultPerPage);
+    const perPage =
+      Number.isFinite(rawPerPage) && rawPerPage >= 1
+        ? Math.floor(rawPerPage)
+        : defaultPerPage;
     const search = searchParams.get("search") ?? "";
     const sort = searchParams.get("sort") ?? defaultSort;
     const orderParam = searchParams.get("order");
@@ -35,7 +40,7 @@ export function useUrlListQuery({
 
     return {
       page,
-      perPage: defaultPerPage,
+      perPage,
       search,
       filters,
       ...(filterOperators ? { filterOperators } : {}),
@@ -51,6 +56,9 @@ export function useUrlListQuery({
 
       const params = new URLSearchParams();
       if (next.page > 1) params.set("page", String(next.page));
+      if (next.perPage !== defaultPerPage) {
+        params.set("perPage", String(next.perPage));
+      }
       if (next.search?.trim()) params.set("search", next.search.trim());
       if (next.sort && next.sort !== defaultSort) params.set("sort", next.sort);
       if (next.order && next.order !== defaultOrder) params.set("order", next.order);
@@ -64,7 +72,7 @@ export function useUrlListQuery({
 
       setSearchParams(params, { replace: true });
     },
-    [defaultOrder, defaultSort, filterKeys, query, setSearchParams],
+    [defaultOrder, defaultPerPage, defaultSort, filterKeys, query, setSearchParams],
   );
 
   const setPage = useCallback(
@@ -93,6 +101,12 @@ export function useUrlListQuery({
     [updateQuery],
   );
 
+  const setPerPage = useCallback(
+    (perPage: number) =>
+      updateQuery({ page: 1, perPage: Math.max(1, Math.floor(perPage)) }),
+    [updateQuery],
+  );
+
   return {
     query,
     updateQuery,
@@ -100,5 +114,6 @@ export function useUrlListQuery({
     setSearch,
     setFilter,
     setSort,
+    setPerPage,
   };
 }

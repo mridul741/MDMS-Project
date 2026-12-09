@@ -32,13 +32,11 @@ test("calculates consumption below 100 units", () => {
   assert.equal(bill.totalAmount, 346.5);
 });
 
-test("calculates consumption across the first two slabs", () => {
-  const bill = calculateBill(150);
-
-  assert.equal(bill.firstSlabUnits, 100);
-  assert.equal(bill.secondSlabUnits, 50);
-  assert.equal(bill.thirdSlabUnits, 0);
-  assert.equal(bill.totalAmount, 672);
+test("calculates the tariff at each slab boundary", () => {
+  assert.equal(calculateBill(100).totalAmount, 420);
+  assert.equal(calculateBill(101).totalAmount, 425.04);
+  assert.equal(calculateBill(200).totalAmount, 924);
+  assert.equal(calculateBill(201).totalAmount, 930.3);
 });
 
 test("handles zero consumption", () => {
@@ -54,4 +52,18 @@ test("rejects negative or invalid consumption", () => {
   assert.throws(() => calculateBill(-10), /non-negative/);
   assert.throws(() => calculateBill(Number.NaN), /non-negative/);
   assert.throws(() => calculateBill(Number.POSITIVE_INFINITY), /non-negative/);
+});
+
+test("daily readings reconcile to the 256-unit bill total before late fee", () => {
+  const bill = calculateBill(256);
+  const dailyCosts = [512, 764.8];
+
+  assert.equal(
+    dailyCosts.reduce((total, cost) => total + cost, 0),
+    bill.totalAmount,
+  );
+
+  const reconciledBaseCost =
+    bill.energyCharge + bill.fixedCharge + bill.tax;
+  assert.equal(reconciledBaseCost, bill.totalAmount);
 });

@@ -11,6 +11,11 @@ public sealed record ZoneDashboardDto(
     decimal CurrentMonthAvgUsageKwh,
     decimal OverallAvgUsageKwh,
     int PendingAlertsCount,
+    decimal TotalRevenue,
+    int PendingBillsCount,
+    decimal PendingAmount,
+    int OverdueBillsCount,
+    decimal OverdueAmount,
     IReadOnlyList<ChartPointDto> WeekSeries,
     IReadOnlyList<ChartPointDto> MonthSeries);
 

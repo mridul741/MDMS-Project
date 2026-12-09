@@ -7,6 +7,7 @@ using MDMS.Application.DTOs.Settings;
 using MDMS.Application.Interfaces;
 using MDMS.Domain.Entities;
 using MDMS.Domain.Enums;
+using MDMS.Domain.Services;
 using MDMS.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -54,9 +55,24 @@ public sealed class EndUserReadService : IEndUserReadService
 
         var latestBill = bills.FirstOrDefault();
         var lastPaidBill = bills.FirstOrDefault(b => b.Status == BillStatus.Paid);
+        var lastSuccessfulPayment = await _db.Payments
+            .AsNoTracking()
+            .Where(p =>
+                p.CustomerId == customer.Id &&
+                p.Status == PaymentStatus.Success)
+            .OrderByDescending(p => p.PaidAt)
+            .Select(p => new { p.Amount, p.PaidAt })
+            .FirstOrDefaultAsync(ct);
+        var today = DateTime.UtcNow.Date;
+        var latestBillOverdue = latestBill is not null &&
+                                latestBill.Status != BillStatus.Paid &&
+                                BillingCalculator.IsOverdue(latestBill.DueDate, today);
         var outstandingBalance = bills
-            .Where(b => b.Status is BillStatus.Pending or BillStatus.Overdue)
-            .Sum(b => b.TotalAmount);
+            .Where(b => b.Status != BillStatus.Paid)
+            .Sum(b => b.TotalAmount +
+                      (BillingCalculator.IsOverdue(b.DueDate, today)
+                          ? BillingCalculator.LateFee
+                          : 0m));
 
         var lastSyncedUtc = readings.LastOrDefault()?.ReadingTimestamp ?? DateTime.UtcNow;
 
@@ -76,11 +92,14 @@ public sealed class EndUserReadService : IEndUserReadService
             SourceMeterId: primaryMeter.Id,
             SourceMeterNumber: primaryMeter.MeterNumber,
             CurrentConsumptionKwh: Math.Round(currentConsumptionKwh, 2),
-            CurrentMonthBillAmount: latestBill?.TotalAmount ?? 0m,
+            CurrentMonthBillAmount: latestBill is null
+                ? 0m
+                : latestBill.TotalAmount +
+                  (latestBillOverdue ? BillingCalculator.LateFee : 0m),
             CurrentMonthDueDate: latestBill?.DueDate,
             OutstandingBalance: Math.Round(outstandingBalance, 2),
-            LastPaymentAmount: lastPaidBill?.TotalAmount,
-            LastPaymentDate: lastPaidBill?.PaidOnDate,
+            LastPaymentAmount: lastSuccessfulPayment?.Amount ?? lastPaidBill?.TotalAmount,
+            LastPaymentDate: lastSuccessfulPayment?.PaidAt ?? lastPaidBill?.PaidOnDate,
             DaySeries: daySeries,
             WeekSeries: weekSeries,
             MonthSeries: monthSeries,
@@ -111,10 +130,21 @@ public sealed class EndUserReadService : IEndUserReadService
             .Include(b => b.Meter)
             .Where(b => b.CustomerId == customer.Id);
 
-        if (!string.IsNullOrWhiteSpace(status) &&
-            Enum.TryParse<BillStatus>(status.Trim(), ignoreCase: true, out var parsedStatus))
+        var today = DateTime.UtcNow.Date;
+        if (string.Equals(status, BillStatus.Overdue.ToString(), StringComparison.OrdinalIgnoreCase))
         {
-            query = query.Where(b => b.Status == parsedStatus);
+            query = query.Where(b =>
+                b.Status == BillStatus.Overdue ||
+                (b.Status != BillStatus.Paid && b.DueDate.Date < today));
+        }
+        else if (string.Equals(status, BillStatus.Pending.ToString(), StringComparison.OrdinalIgnoreCase))
+        {
+            query = query.Where(b =>
+                b.Status == BillStatus.Pending && b.DueDate.Date >= today);
+        }
+        else if (string.Equals(status, BillStatus.Paid.ToString(), StringComparison.OrdinalIgnoreCase))
+        {
+            query = query.Where(b => b.Status == BillStatus.Paid);
         }
 
         if (!string.IsNullOrWhiteSpace(search))
@@ -135,19 +165,36 @@ public sealed class EndUserReadService : IEndUserReadService
 
         var totalCount = await query.CountAsync(ct);
 
-        var items = await query
+        var billRows = await query
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
-            .Select(b => new BillSummaryDto(
+            .Select(b => new
+            {
                 b.Id,
                 b.MeterId,
-                b.Meter.MeterNumber,
+                MeterNumber = b.Meter.MeterNumber,
                 b.BillingMonth,
                 b.TotalAmount,
                 b.DueDate,
-                b.Status.ToString(),
-                b.PaidOnDate))
+                b.Status,
+                b.PaidOnDate
+            })
             .ToListAsync(ct);
+
+        var items = billRows.Select(b =>
+        {
+            var overdue = b.Status != BillStatus.Paid &&
+                          BillingCalculator.IsOverdue(b.DueDate, today);
+            return new BillSummaryDto(
+                b.Id,
+                b.MeterId,
+                b.MeterNumber,
+                b.BillingMonth,
+                b.TotalAmount + (overdue ? BillingCalculator.LateFee : 0m),
+                b.DueDate,
+                overdue ? BillStatus.Overdue.ToString() : b.Status.ToString(),
+                b.PaidOnDate);
+        }).ToList();
 
         return new PagedResultDto<BillSummaryDto>(items, totalCount, page, pageSize);
     }
@@ -172,6 +219,11 @@ public sealed class EndUserReadService : IEndUserReadService
             .Select(d => new BillDayDto(d.Date, d.Reading, d.ConsumptionKwh, d.Cost))
             .ToList();
 
+        var unitsConsumed = days.Sum(d => d.ConsumptionKwh);
+        var overdue = bill.Status != BillStatus.Paid &&
+                      BillingCalculator.IsOverdue(bill.DueDate, DateTime.UtcNow.Date);
+        var breakdown = BillingCalculator.Calculate(unitsConsumed, overdue);
+
         return new BillDetailDto(
             bill.Id,
             bill.CustomerId,
@@ -180,10 +232,14 @@ public sealed class EndUserReadService : IEndUserReadService
             bill.MeterId,
             bill.Meter.MeterNumber,
             bill.BillingMonth,
-            bill.TotalAmount,
+            breakdown.TotalAmount,
             bill.DueDate,
-            bill.Status.ToString(),
+            overdue ? BillStatus.Overdue.ToString() : bill.Status.ToString(),
             bill.PaidOnDate,
+            breakdown.EnergyCharge,
+            breakdown.FixedCharge,
+            breakdown.ElectricityTax,
+            breakdown.LateFee,
             days);
     }
 

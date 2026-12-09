@@ -78,6 +78,59 @@
   padding: 24px;
 }
 
+.bill-charges-card {
+  margin-top: 24px;
+}
+
+.bill-charge-list {
+  display: grid;
+  gap: 12px;
+  max-width: 560px;
+}
+
+.bill-charge-list > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.bill-charge-total {
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+  font-size: 16px;
+}
+
+.bill-days-table-wrap {
+  margin-top: 28px;
+  overflow-x: auto;
+}
+
+.bill-days-table-wrap h3 {
+  margin-bottom: 12px;
+}
+
+.bill-days-table {
+  width: 100%;
+  min-width: 540px;
+  border-collapse: collapse;
+}
+
+.bill-days-table th,
+.bill-days-table td {
+  border-bottom: 1px solid var(--border);
+  padding: 10px 8px;
+  text-align: right;
+}
+
+.bill-days-table th:first-child,
+.bill-days-table td:first-child {
+  text-align: left;
+}
+
+.bill-days-total {
+  font-weight: 700;
+}
+
 .bill-info-card h2 {
   font-size: 18px;
   margin: 0 0 24px;
@@ -194,19 +247,33 @@
   margin-bottom: 0;
 }
 
+.bill-payment-success button {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border: 1px solid #166534;
+  border-radius: 8px;
+  color: #ffffff;
+  background: #166534;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+}
+
 /* Responsive layout */
 @media (max-width: 600px) {
   .bill-details-page {
-    padding: 20px;
+    padding: 16px;
   }
 
   .bill-info-grid {
     grid-template-columns: 1fr;
+    gap: 16px;
   }
 
   .bill-details-header {
     align-items: flex-start;
     gap: 12px;
+    flex-wrap: wrap;
   }
 
   .bill-details-actions {
@@ -218,6 +285,40 @@
     width: 100%;
     max-width: none;
   }
+
+  .bill-charge-list > div {
+    align-items: flex-start;
+  }
+
+  .bill-payment-card {
+    padding: 16px;
+  }
+
+  .bill-summary,
+  .bill-info-card,
+  .bill-payment-success {
+    padding: 16px;
+  }
+}
+
+@media (max-width: 420px) {
+  .bill-details-header h1,
+  .bills-header h1 {
+    font-size: 24px;
+  }
+
+  .bill-summary h2 {
+    font-size: 28px;
+  }
+}
+
+.bill-back-button:focus-visible,
+.bill-details-actions button:focus-visible,
+.bill-details-page button:focus-visible,
+.bill-payment-card select:focus-visible,
+.bill-payment-card input:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
 }
 
 /* Print layout */

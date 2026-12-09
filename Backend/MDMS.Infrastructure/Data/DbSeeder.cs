@@ -14,6 +14,8 @@ public static class DbSeeder
 {
     public static async Task SeedAsync(MdmsDbContext db, CancellationToken cancellationToken = default)
     {
+        await SeedHistoricalDemoPaymentsAsync(db, cancellationToken);
+
         if (await db.Zones.AnyAsync(cancellationToken))
         {
             await BackfillZoneCoordinatesAsync(db, cancellationToken);
@@ -344,6 +346,7 @@ public static class DbSeeder
         }
         db.Bills.AddRange(bills);
         await db.SaveChangesAsync(cancellationToken);
+        await SeedHistoricalDemoPaymentsAsync(db, cancellationToken);
 
         // 8. Alerts (24 alerts across all zones)
         var alertTemplates = new[]
@@ -538,6 +541,106 @@ public static class DbSeeder
         }
 
         await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private static async Task SeedHistoricalDemoPaymentsAsync(
+        MdmsDbContext db,
+        CancellationToken cancellationToken)
+    {
+        var nowUtc = DateTime.UtcNow;
+        var currentMonth = new DateTime(
+            nowUtc.Year,
+            nowUtc.Month,
+            1,
+            0,
+            0,
+            0,
+            DateTimeKind.Utc);
+        var firstMonth = currentMonth.AddMonths(-11);
+        var endMonth = currentMonth.AddMonths(1);
+        var bills = await db.Bills
+            .Where(bill =>
+                bill.BillingMonth >= firstMonth &&
+                bill.BillingMonth < endMonth)
+            .OrderBy(bill => bill.Id)
+            .ToListAsync(cancellationToken);
+        var existingPayments = await db.Payments
+            .AsNoTracking()
+            .Select(payment => new
+            {
+                payment.BillId,
+                payment.Status,
+                payment.PaidAt
+            })
+            .ToListAsync(cancellationToken);
+        var billIdsWithPayments = existingPayments
+            .Select(payment => payment.BillId)
+            .ToHashSet();
+        var successfulBillIds = existingPayments
+            .Where(payment => payment.Status == PaymentStatus.Success)
+            .Select(payment => payment.BillId)
+            .ToHashSet();
+        var monthsWithRevenue = existingPayments
+            .Where(payment =>
+                payment.Status == PaymentStatus.Success &&
+                payment.PaidAt >= firstMonth &&
+                payment.PaidAt < endMonth)
+            .Select(payment => payment.PaidAt.Year * 100 + payment.PaidAt.Month)
+            .ToHashSet();
+
+        foreach (var bill in bills.Where(bill =>
+                     bill.Status == BillStatus.Paid &&
+                     !successfulBillIds.Contains(bill.Id)))
+        {
+            AddDemoPayment(bill);
+        }
+
+        for (var offset = 0; offset < 12; offset++)
+        {
+            var month = firstMonth.AddMonths(offset);
+            var monthKey = month.Year * 100 + month.Month;
+            if (monthsWithRevenue.Contains(monthKey))
+            {
+                continue;
+            }
+
+            var unpaidBill = bills.FirstOrDefault(bill =>
+                bill.BillingMonth.Year == month.Year &&
+                bill.BillingMonth.Month == month.Month &&
+                !billIdsWithPayments.Contains(bill.Id));
+
+            if (unpaidBill is null)
+            {
+                continue;
+            }
+
+            unpaidBill.Status = BillStatus.Paid;
+            AddDemoPayment(unpaidBill);
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+
+        void AddDemoPayment(Bill bill)
+        {
+            var paidAt = DateTime.SpecifyKind(
+                bill.BillingMonth.AddDays(5),
+                DateTimeKind.Utc);
+            bill.PaidOnDate = paidAt;
+
+            db.Payments.Add(new Payment
+            {
+                BillId = bill.Id,
+                CustomerId = bill.CustomerId,
+                Amount = bill.TotalAmount,
+                PaymentMethod = "Demo (seeded)",
+                TransactionId = $"MDMS-DEMO-{bill.Id:D6}",
+                Status = PaymentStatus.Success,
+                PaidAt = paidAt
+            });
+            billIdsWithPayments.Add(bill.Id);
+            successfulBillIds.Add(bill.Id);
+            monthsWithRevenue.Add(paidAt.Year * 100 + paidAt.Month);
+        }
     }
 
     private static int zIndex(List<Zone> zones, Zone zone) => zones.IndexOf(zone);

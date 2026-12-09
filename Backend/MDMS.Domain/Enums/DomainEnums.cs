@@ -44,7 +44,8 @@ public enum NotificationCategory
     PaymentDueSoon = 2,
     PaymentReceived = 3,
     HighConsumption = 4,
-    Maintenance = 5
+    Maintenance = 5,
+    PaymentFailed = 6
 }
 
 public enum AuditStatus

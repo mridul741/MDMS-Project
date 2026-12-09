@@ -1,158 +1,192 @@
-
 import assert from "node:assert/strict";
-import { test } from "node:test";
-import { processPayment } from "../src/features/end-user/services/paymentService.ts";
+import { afterEach, test } from "node:test";
+import { createPaymentProcessor } from "../src/features/end-user/services/paymentFlow.ts";
 
-function createMockApi(initialBill, initialPayments = []) {
-  let bill = { ...initialBill };
-  const payments = [...initialPayments];
-
-  const api = {
-    get: async (url) => {
-      if (url.startsWith("/bills/")) {
-        return { data: bill };
-      }
-
-      if (url === "/payments") {
-        return { data: payments };
-      }
-
-      throw new Error(`Unexpected GET: ${url}`);
-    },
-
-    post: async (_url, data) => {
-      const payment = {
-        ...data,
-        id: `PAY${payments.length + 1}`,
-      };
-
-      payments.push(payment);
-      return { data: payment };
-    },
-
-    patch: async (_url, data) => {
-      bill = { ...bill, ...data };
-      return { data: bill };
-    },
-
-    delete: async (url) => {
-      const id = url.split("/").pop();
-      const index = payments.findIndex((payment) => payment.id === id);
-
-      if (index >= 0) payments.splice(index, 1);
-
-      return { data: {} };
-    },
-  };
-
-  return {
-    api,
-    getBill: () => bill,
-    getPayments: () => payments,
-  };
-}
-
-const pendingBill = {
-  id: "BILLTEST01",
-  customerId: "EU001",
-  meterId: "M001",
-  zoneId: "Z001",
-  billingPeriod: "2026-11",
-  billingStartDate: "2026-11-01",
-  billingEndDate: "2026-11-30",
-  unitsConsumed: 100,
+const payment = {
+  id: "42",
+  billId: "7",
+  customerId: "3",
   amount: 417.38,
-  dueDate: "2026-12-12",
-  paidDate: null,
-  status: "Pending",
+  paymentMethod: "UPI",
+  transactionId: "pay_test_42",
+  status: "Success",
+  paidAt: "2026-12-08T04:00:00.000Z",
 };
 
-test("successful payment creates a record and marks bill as paid", async () => {
-  const mock = createMockApi(pendingBill);
+const order = {
+  keyId: "rzp_test_public",
+  orderId: "order_test_7",
+  billId: "7",
+  amount: 41738,
+  currency: "INR",
+};
 
-  const payment = await processPayment(
-    pendingBill.id,
-    pendingBill.customerId,
-    "UPI",
-    mock.api,
-  );
+let originalWindow;
 
-  assert.equal(payment.status, "Success");
-  assert.equal(payment.amount, pendingBill.amount);
-  assert.equal(payment.paymentMethod, "UPI");
-  assert.equal(mock.getPayments().length, 1);
-  assert.equal(mock.getBill().status, "Paid");
-  assert.ok(mock.getBill().paidDate);
+afterEach(() => {
+  if (originalWindow === undefined) {
+    delete globalThis.window;
+  } else {
+    globalThis.window = originalWindow;
+    originalWindow = undefined;
+  }
 });
 
-test("rejects payment for an already paid bill", async () => {
-  const mock = createMockApi({
-    ...pendingBill,
-    status: "Paid",
-    paidDate: "2026-12-08",
+function installCheckout(openAction) {
+  originalWindow = globalThis.window;
+  let checkoutOptions;
+  let failureHandler;
+
+  class MockRazorpay {
+    constructor(options) {
+      checkoutOptions = options;
+    }
+
+    on(event, handler) {
+      assert.equal(event, "payment.failed");
+      failureHandler = handler;
+    }
+
+    open() {
+      openAction({
+        options: checkoutOptions,
+        fail: failureHandler,
+      });
+    }
+  }
+
+  globalThis.window = { Razorpay: MockRazorpay };
+}
+
+function successfulCheckout({ options }) {
+  options.handler({
+    razorpay_order_id: order.orderId,
+    razorpay_payment_id: payment.transactionId,
+    razorpay_signature: "verified-signature",
+  });
+}
+
+test("creates a server order and verifies Razorpay Checkout success", async () => {
+  installCheckout(successfulCheckout);
+  const requests = [];
+  const processPayment = createPaymentProcessor({
+    post: async (url, body) => {
+      requests.push({ url, body });
+      return {
+        data: url === "/payments/orders" ? order : payment,
+      };
+    },
   });
 
+  const result = await processPayment("7", "3");
+
+  assert.deepEqual(requests, [
+    { url: "/payments/orders", body: { billId: 7 } },
+    {
+      url: "/payments/verify",
+      body: {
+        billId: 7,
+        razorpayOrderId: order.orderId,
+        razorpayPaymentId: payment.transactionId,
+        razorpaySignature: "verified-signature",
+      },
+    },
+  ]);
+  assert.equal(result.status, "Success");
+});
+
+test("restricts checkout to UPI, card and net banking", async () => {
+  installCheckout(({ options }) => {
+    assert.deepEqual(options.method, {
+      upi: true,
+      card: true,
+      netbanking: true,
+    });
+    options.handler({
+      razorpay_order_id: order.orderId,
+      razorpay_payment_id: payment.transactionId,
+      razorpay_signature: "verified-signature",
+    });
+  });
+  const processPayment = createPaymentProcessor({
+    post: async (url) => ({
+      data: url === "/payments/orders" ? order : payment,
+    }),
+  });
+
+  await processPayment("7", "3");
+});
+
+test("records failed Razorpay attempts and permits retry", async () => {
+  let attempt = 0;
+  installCheckout(({ options, fail }) => {
+    attempt++;
+    if (attempt === 1) {
+      fail({
+        error: {
+          description: "Payment declined.",
+          metadata: {
+            order_id: order.orderId,
+            payment_id: "pay_test_failed",
+          },
+        },
+      });
+      return;
+    }
+
+    successfulCheckout({ options });
+  });
+
+  const requests = [];
+  const processPayment = createPaymentProcessor({
+    post: async (url, body) => {
+      requests.push({ url, body });
+      if (url === "/payments/orders") return { data: order };
+      if (url === "/payments/failures") {
+        return { data: { ...payment, status: "Failed" } };
+      }
+      return { data: payment };
+    },
+  });
+
+  await assert.rejects(processPayment("7", "3"), /Payment declined/);
+  assert.equal((await processPayment("7", "3")).status, "Success");
+  assert.ok(requests.some(({ url, body }) =>
+    url === "/payments/failures" &&
+    body.razorpayPaymentId === "pay_test_failed"));
+});
+
+test("blocks concurrent and duplicate payments for a paid bill", async () => {
+  installCheckout(successfulCheckout);
+  let releaseOrder;
+  let markOrderRequestStarted;
+  const orderRequestStarted = new Promise((resolve) => {
+    markOrderRequestStarted = resolve;
+  });
+
+  const processPayment = createPaymentProcessor({
+    post: async (url) => {
+      if (url === "/payments/orders" && !releaseOrder) {
+        markOrderRequestStarted();
+        await new Promise((resolve) => {
+          releaseOrder = resolve;
+        });
+      }
+      return { data: url === "/payments/orders" ? order : payment };
+    },
+  });
+
+  const firstAttempt = processPayment("7", "3");
+  await orderRequestStarted;
   await assert.rejects(
-    processPayment(pendingBill.id, pendingBill.customerId, "UPI", mock.api),
+    processPayment("7", "3"),
+    /already in progress/,
+  );
+  releaseOrder();
+  await firstAttempt;
+
+  await assert.rejects(
+    processPayment("7", "3"),
     /already been paid/,
   );
-
-  assert.equal(mock.getPayments().length, 0);
-});
-
-test("rejects payment when bill belongs to another customer", async () => {
-  const mock = createMockApi(pendingBill);
-
-  await assert.rejects(
-    processPayment(pendingBill.id, "EU999", "Card", mock.api),
-    /Bill not found for this customer/,
-  );
-
-  assert.equal(mock.getPayments().length, 0);
-});
-
-test("rejects payment when a successful payment already exists", async () => {
-  const existingPayment = {
-    id: "PAY001",
-    billId: pendingBill.id,
-    customerId: pendingBill.customerId,
-    amount: pendingBill.amount,
-    paymentMethod: "UPI",
-    transactionId: "MDMS-EXISTING",
-    status: "Success",
-    paidAt: "2026-12-08T04:00:00.000Z",
-  };
-
-  const mock = createMockApi(pendingBill, [existingPayment]);
-
-  await assert.rejects(
-    processPayment(pendingBill.id, pendingBill.customerId, "UPI", mock.api),
-    /successful payment already exists/,
-  );
-
-  assert.equal(mock.getPayments().length, 1);
-});
-
-test("rolls back payment record when bill update fails", async () => {
-  const mock = createMockApi(pendingBill);
-
-  const failingApi = {
-    ...mock.api,
-    patch: async () => {
-      throw new Error("Bill update failed");
-    },
-  };
-
-  await assert.rejects(
-    processPayment(
-      pendingBill.id,
-      pendingBill.customerId,
-      "Net Banking",
-      failingApi,
-    ),
-    /payment record was rolled back/,
-  );
-
-  assert.equal(mock.getPayments().length, 0);
-  assert.equal(mock.getBill().status, "Pending");
 });

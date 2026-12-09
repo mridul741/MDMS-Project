@@ -11,6 +11,9 @@
     "server": "json-server db.json --port 3000",
     "test:auth": "node --test scripts/auth-service.test.mjs",
     "test:charts": "node --test scripts/charts.test.mjs",
+    "test:billing": "node --test scripts/billing.test.mjs scripts/billing-generation.test.mjs",
+    "test:payment": "node --test scripts/payment-service.test.mjs",
+    "test:phase3": "node --test scripts/billing.test.mjs scripts/billing-generation.test.mjs scripts/payment-service.test.mjs",
     "seed:zone": "node scripts/seed-zone-data.mjs",
     "seed:phase2": "node scripts/seed-phase2-data.mjs",
     "validate:data": "node scripts/validate-phase1-data.mjs"

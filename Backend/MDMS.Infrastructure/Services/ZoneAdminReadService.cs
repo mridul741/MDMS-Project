@@ -4,6 +4,7 @@ using MDMS.Application.DTOs.Zone;
 using MDMS.Application.Interfaces;
 using MDMS.Domain.Entities;
 using MDMS.Domain.Enums;
+using MDMS.Domain.Services;
 using MDMS.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -41,6 +42,26 @@ public sealed class ZoneAdminReadService : IZoneAdminReadService
             .Where(b => b.Meter.ZoneId == zone.Id)
             .ToListAsync(ct);
 
+        var today = DateTime.UtcNow.Date;
+        var unpaidBills = zoneBills
+            .Where(b => b.Status != BillStatus.Paid)
+            .ToList();
+        var pendingBills = unpaidBills
+            .Where(b => b.DueDate.Date >= today)
+            .ToList();
+        var overdueBills = unpaidBills
+            .Where(b => b.DueDate.Date < today)
+            .ToList();
+        var totalRevenue = await _db.Payments
+            .AsNoTracking()
+            .Where(p =>
+                p.Bill.Meter.ZoneId == zone.Id &&
+                p.Status == PaymentStatus.Success)
+            .SumAsync(p => (decimal?)p.Amount, ct) ?? 0m;
+        var pendingAmount = pendingBills.Sum(b => b.TotalAmount);
+        var overdueAmount = overdueBills.Sum(b => b.TotalAmount) +
+                            overdueBills.Count * BillingCalculator.LateFee;
+
         var latestMonth = zoneBills.MaxBy(b => b.BillingMonth)?.BillingMonth;
         var currentMonthAvgUsage = latestMonth.HasValue
             ? Math.Round(zoneBills.Where(b => b.BillingMonth == latestMonth.Value).Average(b => b.TotalAmount / 7.25m), 2)
@@ -69,6 +90,11 @@ public sealed class ZoneAdminReadService : IZoneAdminReadService
             currentMonthAvgUsage,
             overallAvgUsage,
             pendingAlertsCount,
+            totalRevenue,
+            pendingBills.Count,
+            pendingAmount,
+            overdueBills.Count,
+            overdueAmount,
             weekSeries,
             monthSeries);
     }

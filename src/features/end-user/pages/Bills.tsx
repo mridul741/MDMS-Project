@@ -19,7 +19,7 @@ const BILL_FILTER_KEYS = ["status"] as const;
 function Bills() {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const { query, setPage, setSearch, setFilter, setSort } = useUrlListQuery({
+  const { query, setPage, setSearch, setFilter, setSort, setPerPage } = useUrlListQuery({
     defaultSort: "billingPeriod",
     defaultOrder: "desc",
     defaultPerPage: 10,
@@ -164,6 +164,7 @@ function Bills() {
                 total={result.items}
                 perPage={query.perPage}
                 onPageChange={setPage}
+                onPerPageChange={setPerPage}
                 itemLabel="bills"
               />
             </div>

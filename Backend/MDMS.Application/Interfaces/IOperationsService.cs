@@ -1,6 +1,6 @@
 using MDMS.Application.DTOs.Notifications;
 using MDMS.Application.DTOs.Operations;
-
+using MDMS.Application.DTOs.Bills;
 namespace MDMS.Application.Interfaces;
 
 public interface IOperationsService
@@ -26,4 +26,8 @@ public interface IOperationsService
     Task<NotificationsFeedDto> GetNotificationFeedAsync(int userId, bool unreadOnly, CancellationToken ct = default);
     Task MarkNotificationReadAsync(int notificationId, int userId, CancellationToken ct = default);
     Task<int> MarkAllNotificationsReadAsync(int userId, CancellationToken ct = default);
+    Task<GenerateBillsResultDto> GenerateMonthlyBillsAsync(
+    DateTime billingMonth,
+    CurrentUserContext actor,
+    CancellationToken ct = default);
 }

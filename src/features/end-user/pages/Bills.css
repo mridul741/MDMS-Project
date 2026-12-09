@@ -118,4 +118,15 @@
     align-items: flex-start;
     flex-direction: column;
   }
+
+  .bills-header > div,
+  .bills-header select {
+    width: 100%;
+  }
+}
+
+.bill-action:focus-visible,
+.bills-header select:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
 }

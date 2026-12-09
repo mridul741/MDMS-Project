@@ -16,6 +16,7 @@ import type {
   BillRecord,
   HourlyReadingRecord,
   MeterRecord,
+  PaymentRecord,
   ZoneRecord,
 } from "../../../shared/contracts/data";
 import { APP_ROUTES } from "../../../shared/routes/routePaths";
@@ -34,6 +35,7 @@ import {
   getCustomerMeters,
   getZoneById,
 } from "../services/endUserPortalService";
+import { getCustomerPayments } from "../services/paymentService";
 
 function formatCurrency(amount: number): string {
   return `₹${amount.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
@@ -46,6 +48,7 @@ function Dashboard() {
   const navigate = useNavigate();
   const [meters, setMeters] = useState<MeterRecord[]>([]);
   const [bills, setBills] = useState<BillRecord[]>([]);
+  const [payments, setPayments] = useState<PaymentRecord[]>([]);
   const [dailyReadings, setDailyReadings] = useState<BillDayRecord[]>([]);
   const [hourlyReadings, setHourlyReadings] = useState<HourlyReadingRecord[]>([]);
   const [zone, setZone] = useState<ZoneRecord | null>(null);
@@ -62,14 +65,16 @@ function Dashboard() {
     Promise.all([
       getCustomerMeters(user.id),
       getCustomerBills(user.id),
+      getCustomerPayments(user.id),
       getCustomerDailyReadings(user.id),
       getCustomerHourlyReadings(user.id),
       user.zoneId ? getZoneById(user.zoneId) : Promise.resolve(null),
     ])
-      .then(([metersRes, billsRes, dailyRes, hourlyRes, zoneRes]) => {
+      .then(([metersRes, billsRes, paymentsRes, dailyRes, hourlyRes, zoneRes]) => {
         if (!active) return;
         setMeters(metersRes.data);
         setBills(billsRes.data);
+        setPayments(paymentsRes);
         setDailyReadings(dailyRes.data);
         setHourlyReadings(hourlyRes.data);
         setZone(zoneRes ? zoneRes.data : null);
@@ -95,7 +100,9 @@ function Dashboard() {
       b.billingPeriod.localeCompare(a.billingPeriod),
     );
     const latestBill = sortedBills[0] ?? null;
-    const lastPaidBill = sortedBills.find((b) => b.status === "Paid") ?? null;
+    const lastPayment = [...payments]
+      .filter((payment) => payment.status === "Success")
+      .sort((a, b) => b.paidAt.localeCompare(a.paidAt))[0] ?? null;
     const unpaidBills = sortedBills.filter((b) => b.status !== "Paid");
     const outstandingBalance = unpaidBills.reduce((sum, b) => sum + b.amount, 0);
 
@@ -112,13 +119,13 @@ function Dashboard() {
 
     return {
       latestBill,
-      lastPaidBill,
+      lastPayment,
       outstandingBalance,
       unpaidCount: unpaidBills.length,
       monthUnits,
       latestPeriod,
     };
-  }, [bills, dailyReadings]);
+  }, [bills, dailyReadings, payments]);
 
   const anchorDate = useMemo(() => {
     const hourlyLatest = hourlyReadings.length
@@ -190,9 +197,9 @@ function Dashboard() {
     },
     {
       label: "Last Payment",
-      value: summary.lastPaidBill ? formatCurrency(summary.lastPaidBill.amount) : "—",
-      detail: summary.lastPaidBill?.paidDate
-        ? `Paid on ${summary.lastPaidBill.paidDate}`
+      value: summary.lastPayment ? formatCurrency(summary.lastPayment.amount) : "—",
+      detail: summary.lastPayment?.paidAt
+        ? `Paid on ${summary.lastPayment.paidAt.slice(0, 10)}`
         : "No recent payment",
       icon: "✓",
     },

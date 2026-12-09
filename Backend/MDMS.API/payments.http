@@ -1,0 +1,35 @@
+@baseUrl = http://localhost:5010
+@token = REPLACE_WITH_CUSTOMER_ACCESS_TOKEN
+@billId = 1
+
+### Create a Razorpay Test Mode order for the authenticated customer's bill
+POST {{baseUrl}}/api/payments/orders
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "billId": {{billId}}
+}
+
+### Verify a successful payment using values returned by Razorpay Checkout
+POST {{baseUrl}}/api/payments/verify
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "billId": {{billId}},
+  "razorpayOrderId": "order_REPLACE_WITH_CHECKOUT_ORDER_ID",
+  "razorpayPaymentId": "pay_REPLACE_WITH_CHECKOUT_PAYMENT_ID",
+  "razorpaySignature": "REPLACE_WITH_CHECKOUT_SIGNATURE"
+}
+
+### Record a failed payment attempt after Razorpay reports payment.failed
+POST {{baseUrl}}/api/payments/failures
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "billId": {{billId}},
+  "razorpayOrderId": "order_REPLACE_WITH_CHECKOUT_ORDER_ID",
+  "razorpayPaymentId": "pay_REPLACE_WITH_FAILED_PAYMENT_ID"
+}

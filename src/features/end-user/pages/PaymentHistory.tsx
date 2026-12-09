@@ -4,6 +4,7 @@ import { useAuth } from "../../auth/context/useAuth";
 import {
   LoadingState,
   ErrorState,
+  PaginationControls,
 } from "../../../shared/components/SharedComponents";
 import type { PaymentRecord } from "../../../shared/contracts/data";
 import { exportPaymentReceiptPdf } from "../../../shared/utils/pdfUtils";
@@ -14,6 +15,8 @@ function PaymentHistory() {
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [page, setPage] = useState(1);
+  const [perPage, setPerPage] = useState(10);
 
   useEffect(() => {
     if (!user) return;
@@ -22,7 +25,10 @@ function PaymentHistory() {
 
     getCustomerPayments(user.id)
       .then((data) => {
-        if (active) setPayments(data);
+        if (active) {
+          setPayments(data);
+          setPage(1);
+        }
       })
       .catch((cause: unknown) => {
         console.error("Unable to load payment history.", cause);
@@ -48,6 +54,9 @@ function PaymentHistory() {
       customerEmail: user.email,
     });
   };
+
+  const pages = Math.max(1, Math.ceil(payments.length / perPage));
+  const visiblePayments = payments.slice((page - 1) * perPage, page * perPage);
 
   if (loading) {
     return <LoadingState label="Loading payment history..." />;
@@ -95,7 +104,7 @@ function PaymentHistory() {
               </thead>
 
               <tbody>
-                {payments.map((payment) => (
+                {visiblePayments.map((payment) => (
                   <tr key={payment.id}>
                     <td>{payment.transactionId}</td>
                     <td>{payment.billId}</td>
@@ -134,6 +143,18 @@ function PaymentHistory() {
               </tbody>
             </table>
           </div>
+          <PaginationControls
+            page={page}
+            pages={pages}
+            total={payments.length}
+            perPage={perPage}
+            onPageChange={setPage}
+            onPerPageChange={(size) => {
+              setPerPage(size);
+              setPage(1);
+            }}
+            itemLabel="payments"
+          />
         </div>
       )}
     </div>

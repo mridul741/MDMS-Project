@@ -158,7 +158,8 @@ namespace MDMS.Infrastructure.Migrations
 
                     b.HasIndex("CustomerId");
 
-                    b.HasIndex("MeterId");
+                    b.HasIndex("MeterId", "BillingMonth")
+                        .IsUnique();
 
                     b.ToTable("Bills");
                 });

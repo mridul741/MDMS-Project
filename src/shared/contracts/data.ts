@@ -54,6 +54,20 @@ export interface BillRecord {
   dueDate: string;
   paidDate: string | null;
   status: "Paid" | "Pending" | "Overdue";
+  chargeBreakdown?: {
+    energyCharge: number;
+    fixedCharge: number;
+    electricityTax: number;
+    lateFee: number;
+    baseAmount: number;
+    totalAmount: number;
+  };
+  days?: Array<{
+    date: string;
+    reading: number;
+    units: number;
+    cost: number;
+  }>;
 }
 
 export interface BillDayRecord {
@@ -78,7 +92,7 @@ export interface PaymentRecord {
   billId: EntityId;
   customerId: EntityId;
   amount: number;
-  paymentMethod: "UPI" | "Card" | "Net Banking";
+  paymentMethod: "UPI" | "Card" | "Net Banking" | "Demo (seeded)";
   transactionId: string;
   status: "Success" | "Failed";
   paidAt: string;

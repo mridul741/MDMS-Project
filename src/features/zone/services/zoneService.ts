@@ -35,7 +35,14 @@ export const getZoneStats = () =>
     API.get<Array<{ id: string; zoneId: string; severity: string; status: string }>>("/alerts", {
       params: { zoneId: getActiveZoneId() },
     }),
-  ]).then(([zoneResponse, meterResponse, userResponse, alertResponse]) => {
+    API.get<{
+      totalRevenue: number;
+      pendingBillsCount: number;
+      pendingAmount: number;
+      overdueBillsCount: number;
+      overdueAmount: number;
+    }>("/dashboard/zone"),
+  ]).then(([zoneResponse, meterResponse, userResponse, alertResponse, dashboardResponse]) => {
     const zone = zoneResponse.data[0];
     const meters = meterResponse.data;
     const activeMeters = meters.filter((meter) => meter.status === "Active").length;
@@ -57,6 +64,14 @@ export const getZoneStats = () =>
       lowAlerts: openAlerts.filter((alert) => alert.severity === "Low").length,
       resolvedAlerts: alerts.filter((alert) => alert.status === "Resolved").length,
       customerCount: userResponse.data.length,
+      totalRevenue: dashboardResponse.data.totalRevenue,
+      pendingBillsCount: dashboardResponse.data.pendingBillsCount,
+      pendingAmount: dashboardResponse.data.pendingAmount,
+      overdueBillsCount: dashboardResponse.data.overdueBillsCount,
+      overdueAmount: dashboardResponse.data.overdueAmount,
+      outstandingBalance:
+        dashboardResponse.data.pendingAmount +
+        dashboardResponse.data.overdueAmount,
       connectivity: meters.length
         ? Number(((activeMeters / meters.length) * 100).toFixed(1))
         : 0,

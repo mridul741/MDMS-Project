@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using MDMS.API.Middleware;
+using MDMS.API.Services;
 using MDMS.Application.Settings;
 using MDMS.Infrastructure;
 using MDMS.Infrastructure.Data;
@@ -16,6 +17,11 @@ var builder = WebApplication.CreateBuilder(args);
 // Bind & validate JwtSettings and SmtpSettings from User Secrets / environment variables
 builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection(JwtSettings.SectionName));
 builder.Services.Configure<SmtpSettings>(builder.Configuration.GetSection(SmtpSettings.SectionName));
+builder.Services.Configure<RazorpayOptions>(builder.Configuration.GetSection(RazorpayOptions.SectionName));
+builder.Services.AddHttpClient<IRazorpayGateway, RazorpayGateway>(client =>
+{
+    client.BaseAddress = new Uri("https://api.razorpay.com/v1/");
+});
 
 var jwtSettings = builder.Configuration.GetSection(JwtSettings.SectionName).Get<JwtSettings>() ?? new JwtSettings();
 if (string.IsNullOrWhiteSpace(jwtSettings.Issuer) ||
@@ -32,6 +38,7 @@ builder.Services.AddProblemDetails();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddHostedService<BillingLifecycleWorker>();
 
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
