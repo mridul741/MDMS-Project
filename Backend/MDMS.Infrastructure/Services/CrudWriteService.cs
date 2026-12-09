@@ -235,6 +235,11 @@ public sealed class CrudWriteService : ICrudWriteService
             u => u.Id == request.OwnerId && u.Role == UserRole.Customer, ct)
             ?? throw new ArgumentException("OwnerId must reference an existing Customer.");
 
+        if (owner.ZoneId != zone.Id)
+        {
+            throw new ArgumentException("Customer and Meter must belong to the same zone.");
+        }
+
         meter.OwnerId = owner.Id;
         meter.ZoneId = zone.Id;
         meter.Address = request.Address.Trim();
@@ -311,7 +316,11 @@ public sealed class CrudWriteService : ICrudWriteService
             throw new ArgumentException(string.Join("; ", createResult.Errors.Select(e => e.Description)));
         }
 
-        await _userManager.AddToRoleAsync(appUser, UserRole.Customer.ToString());
+        var roleResult = await _userManager.AddToRoleAsync(appUser, UserRole.Customer.ToString());
+        if (!roleResult.Succeeded)
+        {
+            throw new ArgumentException(string.Join("; ", roleResult.Errors.Select(e => e.Description)));
+        }
 
         var customer = new User
         {
@@ -505,6 +514,11 @@ public sealed class CrudWriteService : ICrudWriteService
         CurrentUserContext actor,
         CancellationToken ct = default)
     {
+        if (request.LowConsumptionThreshold >= request.HighConsumptionThreshold)
+        {
+            throw new ArgumentException("Low consumption threshold must be less than the high consumption threshold.");
+        }
+
         int targetZoneId;
         if (actor.Role == "ZoneAdmin")
         {
@@ -582,10 +596,16 @@ public sealed class CrudWriteService : ICrudWriteService
         }
 
         var appUser = await _userManager.FindByIdAsync(identityUserId.Value.ToString());
-        if (appUser is not null)
+        if (appUser is null)
         {
-            appUser.IsActive = isActive;
-            await _userManager.UpdateAsync(appUser);
+            throw new InvalidOperationException("The linked identity account was not found.");
+        }
+
+        appUser.IsActive = isActive;
+        var result = await _userManager.UpdateAsync(appUser);
+        if (!result.Succeeded)
+        {
+            throw new InvalidOperationException(string.Join("; ", result.Errors.Select(e => e.Description)));
         }
     }
 
