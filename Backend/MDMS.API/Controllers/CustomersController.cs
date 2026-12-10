@@ -1,3 +1,5 @@
+using MDMS.Domain.Services;
+using MDMS.API.Services;
 using MDMS.Application.DTOs.Crud;
 using MDMS.Application.DTOs.Operations;
 using MDMS.Application.Interfaces;
@@ -73,6 +75,7 @@ public sealed class CustomersController : ControllerBase
         return Ok(result);
     }
 
+    [AuditOnFailure(AuditActions.Create, "Customer")]
     [HttpPost]
     public async Task<IActionResult> CreateCustomer(
         [FromBody] CreateCustomerRequestDto request,
@@ -83,6 +86,7 @@ public sealed class CustomersController : ControllerBase
         return CreatedAtAction(nameof(GetCustomerById), new { id = created.Id }, created);
     }
 
+    [AuditOnFailure(AuditActions.Update, "Customer")]
     [HttpPut("{id:int}")]
     public async Task<IActionResult> UpdateCustomer(
         int id,
@@ -94,6 +98,7 @@ public sealed class CustomersController : ControllerBase
         return Ok(updated);
     }
 
+    [AuditOnFailure(AuditOnFailureAttribute.StatusChange, "Customer")]
     [HttpPatch("{id:int}/status")]
     public async Task<IActionResult> UpdateCustomerStatus(
         int id,
@@ -105,6 +110,7 @@ public sealed class CustomersController : ControllerBase
         return Ok(result);
     }
 
+    [AuditOnFailure(AuditActions.Deactivate, "Customers")]
     [HttpPost("bulk-deactivate")]
     public async Task<IActionResult> BulkDeactivateCustomers(
         [FromBody] BulkDeactivateRequestDto request,

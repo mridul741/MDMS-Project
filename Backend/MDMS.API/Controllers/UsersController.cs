@@ -1,3 +1,5 @@
+using MDMS.Domain.Services;
+using MDMS.API.Services;
 using MDMS.Application.DTOs.Crud;
 using MDMS.Application.Interfaces;
 using Microsoft.AspNetCore.Authorization;
@@ -39,6 +41,7 @@ public sealed class UsersController : ControllerBase
         return Ok(result);
     }
 
+    [AuditOnFailure(AuditActions.Update, "User")]
     [HttpPut("{id:int}")]
     public async Task<IActionResult> UpdateUser(
         int id,
@@ -50,6 +53,7 @@ public sealed class UsersController : ControllerBase
         return Ok(updated);
     }
 
+    [AuditOnFailure(AuditOnFailureAttribute.StatusChange, "User")]
     [HttpPatch("{id:int}/status")]
     public async Task<IActionResult> UpdateUserStatus(
         int id,

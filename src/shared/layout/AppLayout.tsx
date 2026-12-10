@@ -140,7 +140,7 @@ export default function AppLayout({ role }: { role: WorkspaceRole }) {
   };
 
   const handleLogout = () => {
-    logout();
+    void logout("manual"); // server records the LOGOUT audit event
     navigate(APP_ROUTES.auth.login, { replace: true });
   };
 

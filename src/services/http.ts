@@ -29,4 +29,20 @@ API.interceptors.request.use((config) => {
   return config;
 });
 
+/** Fired when the API rejects the stored token (expired or revoked session). */
+export const SESSION_EXPIRED_EVENT = "mdms:session-expired";
+
+API.interceptors.response.use(
+  (response) => response,
+  (error: unknown) => {
+    const response = (error as { response?: { status?: number }; config?: { url?: string } }) ?? {};
+    const url = String((error as { config?: { url?: string } })?.config?.url ?? "");
+    // Sign-in and /auth/me handle their own 401s; anything else means the session is gone.
+    if (response.response?.status === 401 && getAuthToken() && !url.includes("/auth/")) {
+      window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT));
+    }
+    return Promise.reject(error);
+  },
+);
+
 export default API;

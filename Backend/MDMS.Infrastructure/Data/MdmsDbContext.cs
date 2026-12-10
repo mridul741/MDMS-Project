@@ -45,23 +45,37 @@ public sealed class MdmsDbContext : IdentityDbContext<ApplicationUser, IdentityR
             Domain.Services.AuditNormalizer.Normalize(log);
         }
 
-        var missingRole = added
-            .Where(l => string.IsNullOrEmpty(l.ActorRole) && l.UserId.HasValue)
+        var missingActor = added
+            .Where(l => l.UserId.HasValue && (string.IsNullOrEmpty(l.ActorRole) || string.IsNullOrEmpty(l.UserName)))
             .ToList();
-        if (missingRole.Count == 0 || !lookupRoles)
+        if (missingActor.Count == 0 || !lookupRoles)
         {
+            foreach (var log in missingActor.Where(l => string.IsNullOrEmpty(l.UserName)))
+            {
+                log.UserName = $"User {log.UserId}";
+            }
+
             return;
         }
 
-        var ids = missingRole.Select(l => l.UserId!.Value).Distinct().ToList();
-        var roles = await Set<User>()
+        var ids = missingActor.Select(l => l.UserId!.Value).Distinct().ToList();
+        var actors = await Set<User>()
             .AsNoTracking()
             .Where(u => ids.Contains(u.Id))
-            .Select(u => new { u.Id, u.Role })
-            .ToDictionaryAsync(u => u.Id, u => u.Role.ToString(), ct);
-        foreach (var log in missingRole)
+            .Select(u => new { u.Id, u.Name, u.Role })
+            .ToDictionaryAsync(u => u.Id, ct);
+        foreach (var log in missingActor)
         {
-            log.ActorRole = roles.GetValueOrDefault(log.UserId!.Value, "Unknown");
+            var actor = actors.GetValueOrDefault(log.UserId!.Value);
+            if (string.IsNullOrEmpty(log.ActorRole))
+            {
+                log.ActorRole = actor?.Role.ToString() ?? "Unknown";
+            }
+
+            if (string.IsNullOrEmpty(log.UserName))
+            {
+                log.UserName = actor?.Name ?? $"User {log.UserId}";
+            }
         }
     }
 

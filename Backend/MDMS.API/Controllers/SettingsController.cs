@@ -1,3 +1,5 @@
+using MDMS.Domain.Services;
+using MDMS.API.Services;
 using MDMS.Application.DTOs.Crud;
 using MDMS.Application.Interfaces;
 using Microsoft.AspNetCore.Authorization;
@@ -42,6 +44,7 @@ public sealed class SettingsController : ControllerBase
     }
 
     /// <summary>Updates the signed-in user's notification preferences; omitted fields are unchanged.</summary>
+    [AuditOnFailure(AuditActions.Update, "NotificationPreferences")]
     [HttpPut("notifications")]
     public async Task<IActionResult> UpdateNotificationPreferences(
         [FromBody] Application.DTOs.Settings.UpdateNotificationPreferencesRequestDto request,
@@ -61,6 +64,7 @@ public sealed class SettingsController : ControllerBase
             : Ok(result);
     }
 
+    [AuditOnFailure(AuditActions.Update, "Profile")]
     [HttpPut("profile")]
     public async Task<IActionResult> UpdateProfile(
         [FromBody] UpdateProfileRequestDto request,
@@ -95,6 +99,7 @@ public sealed class SettingsController : ControllerBase
     }
 
     [Authorize(Policy = "ZoneAdminOrEnterprise")]
+    [AuditOnFailure(AuditActions.Update, "ZoneSetting")]
     [HttpPut("zone")]
     public async Task<IActionResult> UpdateZoneSettings(
         [FromBody] UpdateZoneSettingRequestDto request,
@@ -117,6 +122,7 @@ public sealed class SettingsController : ControllerBase
     }
 
     [Authorize(Policy = "EnterpriseOnly")]
+    [AuditOnFailure(AuditActions.Update, "EnterpriseSettings")]
     [HttpPut("enterprise")]
     public async Task<IActionResult> UpdateEnterpriseSettings(
         [FromBody] UpdateEnterpriseSettingRequestDto request,

@@ -1,3 +1,5 @@
+using MDMS.Domain.Services;
+using MDMS.API.Services;
 using MDMS.Application.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -11,11 +13,13 @@ public sealed class ReportsController : ControllerBase
 {
     private readonly IOperationsService _operations;
     private readonly ICurrentUserService _currentUser;
+    private readonly IAuditLogger _audit;
 
-    public ReportsController(IOperationsService operations, ICurrentUserService currentUser)
+    public ReportsController(IOperationsService operations, ICurrentUserService currentUser, IAuditLogger audit)
     {
         _operations = operations;
         _currentUser = currentUser;
+        _audit = audit;
     }
 
     [Authorize(Policy = "ZoneAdminOrEnterprise")]
@@ -34,6 +38,7 @@ public sealed class ReportsController : ControllerBase
     }
 
     [Authorize(Policy = "EnterpriseOnly")]
+    [AuditOnFailure(AuditActions.Export, "AuditLogs")]
     [HttpGet("audit-logs")]
     public async Task<IActionResult> ExportAuditLogsReport(
         [FromQuery] string format = "pdf",
@@ -47,6 +52,15 @@ public sealed class ReportsController : ControllerBase
         var file = format.Trim().Equals("csv", StringComparison.OrdinalIgnoreCase)
             ? await _operations.ExportAuditLogsCsvAsync(user, status, fromDate, toDate, actor, ct)
             : await _operations.GenerateAuditLogsPdfAsync(user, status, fromDate, toDate, actor, ct);
+
+        var formatName = format.Trim().Equals("csv", StringComparison.OrdinalIgnoreCase) ? "csv" : "pdf";
+        await _audit.LogAsync(new AuditEntry(
+            AuditActions.Export, "AuditLogs", null, $"Exported audit logs report to {formatName.ToUpperInvariant()} ({file.FileName})",
+            ActorId: actor.DomainUserId, ActorRole: actor.Role,
+            Metadata: new Dictionary<string, object?>
+            {
+                ["format"] = formatName, ["user"] = user, ["status"] = status, ["fromDate"] = fromDate, ["toDate"] = toDate
+            }), ct);
 
         return File(file.Content, file.ContentType, file.FileName);
     }

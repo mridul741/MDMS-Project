@@ -100,7 +100,8 @@ public sealed record AuditEntry(
             LogCode = NewLogCode(),
             Timestamp = Timestamp ?? nowUtc,
             UserId = ActorId,
-            UserName = Clip(string.IsNullOrWhiteSpace(ActorName) ? (ActorId is null ? "system" : $"User {ActorId}") : ActorName.Trim(), 150),
+            // Empty for a known actor without a name: filled from Users when saved.
+            UserName = Clip(string.IsNullOrWhiteSpace(ActorName) ? (ActorId is null ? "system" : string.Empty) : ActorName.Trim(), 150),
             ActorRole = Clip(ActorRole ?? (ActorId is null ? AuditRoles.System : string.Empty), 30),
             Action = Action,
             ResourceType = resourceType,
@@ -145,6 +146,8 @@ public static class AuditNormalizer
             ["UPDATE_ENTERPRISE_SETTINGS"] = (AuditActions.Update, "EnterpriseSettings"),
             ["Payment Successful"] = (AuditActions.PaymentRecorded, "Payment"),
             ["Payment Failed"] = (AuditActions.PaymentRecorded, "Payment"),
+            // Billing (Person 1) writes this with free text as the resource, e.g. "December 2026: 5 bills created".
+            ["Monthly bills generated"] = (AuditActions.BillGenerated, "Bill"),
         };
 
     private static readonly string[] GenericVerbs =
@@ -179,11 +182,16 @@ public static class AuditNormalizer
         var (action, fallbackType) = MapAction(originalAction);
 
         log.Action = action;
-        log.ResourceType = AuditEntry.Clip(parsedType ?? fallbackType ?? "Unknown", 60);
+        // A "Type/Id" resource names its own type; otherwise (free text or a bare word) the
+        // mapped type is more reliable than the first word of the text.
+        var resourceType = parsedId is null && fallbackType is not null
+            ? fallbackType
+            : parsedType ?? fallbackType ?? "Unknown";
+        log.ResourceType = AuditEntry.Clip(resourceType, 60);
         log.ResourceId = parsedId is null ? null : AuditEntry.Clip(parsedId, 100);
         if (string.IsNullOrWhiteSpace(log.Description))
         {
-            var detail = string.IsNullOrWhiteSpace(rest) ? log.Resource : rest;
+            var detail = parsedId is null || string.IsNullOrWhiteSpace(rest) ? log.Resource : rest;
             log.Description = AuditEntry.Clip($"{Humanize(originalAction)}: {detail}".Trim(' ', ':'), 500);
         }
     }

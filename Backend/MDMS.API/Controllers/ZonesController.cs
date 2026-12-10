@@ -1,3 +1,5 @@
+using MDMS.Domain.Services;
+using MDMS.API.Services;
 using MDMS.Application.DTOs.Crud;
 using MDMS.Application.Interfaces;
 using MDMS.Domain.Enums;
@@ -130,6 +132,7 @@ public sealed class ZonesController : ControllerBase
     }
 
     [Authorize(Policy = "EnterpriseOnly")]
+    [AuditOnFailure(AuditActions.Create, "Zone")]
     [HttpPost]
     public async Task<IActionResult> CreateZone(
         [FromBody] CreateZoneRequestDto request,
@@ -141,6 +144,7 @@ public sealed class ZonesController : ControllerBase
     }
 
     [Authorize(Policy = "EnterpriseOnly")]
+    [AuditOnFailure(AuditActions.Update, "Zone")]
     [HttpPut("{id:int}")]
     public async Task<IActionResult> UpdateZone(
         int id,
@@ -153,6 +157,7 @@ public sealed class ZonesController : ControllerBase
     }
 
     [Authorize(Policy = "EnterpriseOnly")]
+    [AuditOnFailure(AuditOnFailureAttribute.StatusChange, "Zone")]
     [HttpPatch("{id:int}/status")]
     public async Task<IActionResult> UpdateZoneStatus(
         int id,

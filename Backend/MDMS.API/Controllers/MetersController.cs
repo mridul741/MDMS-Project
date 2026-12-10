@@ -1,3 +1,5 @@
+using MDMS.Domain.Services;
+using MDMS.API.Services;
 using MDMS.Application.DTOs.Crud;
 using MDMS.Application.DTOs.Operations;
 using MDMS.Application.Interfaces;
@@ -173,6 +175,7 @@ public sealed class MetersController : ControllerBase
     }
 
     [Authorize(Policy = "ZoneAdminOrEnterprise")]
+    [AuditOnFailure(AuditActions.Create, "Meter")]
     [HttpPost]
     public async Task<IActionResult> CreateMeter(
         [FromBody] CreateMeterRequestDto request,
@@ -184,6 +187,7 @@ public sealed class MetersController : ControllerBase
     }
 
     [Authorize(Policy = "ZoneAdminOrEnterprise")]
+    [AuditOnFailure(AuditActions.Update, "Meter")]
     [HttpPut("{id:int}")]
     public async Task<IActionResult> UpdateMeter(
         int id,
@@ -196,6 +200,7 @@ public sealed class MetersController : ControllerBase
     }
 
     [Authorize(Policy = "ZoneAdminOrEnterprise")]
+    [AuditOnFailure(AuditOnFailureAttribute.StatusChange, "Meter")]
     [HttpPatch("{id:int}/status")]
     public async Task<IActionResult> UpdateMeterStatus(
         int id,
@@ -208,6 +213,7 @@ public sealed class MetersController : ControllerBase
     }
 
     [Authorize(Policy = "ZoneAdminOrEnterprise")]
+    [AuditOnFailure(AuditActions.Deactivate, "Meters")]
     [HttpPost("bulk-deactivate")]
     public async Task<IActionResult> BulkDeactivateMeters(
         [FromBody] BulkDeactivateRequestDto request,

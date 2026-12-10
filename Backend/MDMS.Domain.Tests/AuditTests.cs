@@ -97,6 +97,19 @@ public sealed class AuditTests
     }
 
     [Fact]
+    public void Billing_free_text_rows_become_bill_generated()
+    {
+        var log = new AuditLog { Action = "Monthly bills generated", Resource = "December 2026: 5 bills created", UserId = 1 };
+
+        AuditNormalizer.Normalize(log);
+
+        Assert.Equal(AuditActions.BillGenerated, log.Action);
+        Assert.Equal("Bill", log.ResourceType);
+        Assert.Null(log.ResourceId);
+        Assert.Equal("Monthly bills generated: December 2026: 5 bills created", log.Description);
+    }
+
+    [Fact]
     public void Normalized_description_keeps_the_detail()
     {
         var log = new AuditLog { Action = "RESOLVE_ALERT", Resource = "Alert/25 HIGH_CONSUMPTION MTR-1004 Acknowledged→Resolved" };

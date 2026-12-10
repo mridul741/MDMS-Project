@@ -18,6 +18,7 @@ import {
   updateMeterStatus,
 } from "../services/zoneService";
 import type { PaginatedResponse, ZoneMeter, ZoneUser } from "../types/zone";
+import { logAudit } from "../../../shared/audit/logAudit";
 
 type FormMode = "add" | ZoneMeter | null;
 type MeterFormValues = {
@@ -198,9 +199,22 @@ export default function MeterManagement() {
         filtered,
       );
       toast.success(`Exported ${filtered.length} meter(s) to CSV.`);
+      void logAudit({
+        action: "EXPORT",
+        resourceType: "Meters",
+        description: `Exported ${filtered.length} zone meters to CSV`,
+        metadata: { format: "csv", rows: filtered.length, search, status },
+      });
     } catch (cause) {
       console.error("Export failed.", cause);
       toast.error("Failed to export meters CSV.");
+      void logAudit({
+        action: "EXPORT",
+        resourceType: "Meters",
+        description: "Zone meters CSV export failed",
+        result: "FAILURE",
+        metadata: { format: "csv", search, status },
+      });
     } finally {
       setExporting(false);
     }

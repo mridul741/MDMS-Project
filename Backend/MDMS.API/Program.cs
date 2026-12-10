@@ -58,7 +58,13 @@ builder.Services
             ValidateLifetime = true,
             ClockSkew = TimeSpan.FromMinutes(1)
         };
+        // Audit LOGOUT (session-expired) the first time an expired token is used.
+        options.Events = new JwtBearerEvents
+        {
+            OnAuthenticationFailed = SessionExpiryAudit.OnAuthenticationFailedAsync
+        };
     });
+builder.Services.AddMemoryCache();
 
 builder.Services.AddAuthorization(options =>
 {

@@ -5,6 +5,7 @@ using MDMS.Application.DTOs.Zone;
 using MDMS.Application.Interfaces;
 using MDMS.Domain.Entities;
 using MDMS.Domain.Enums;
+using MDMS.Domain.Services;
 using MDMS.Infrastructure.Data;
 using MDMS.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
@@ -567,6 +568,8 @@ public sealed class CrudWriteService : ICrudWriteService
 
         EnsureConcurrency(setting.Version, request.ExpectedVersion);
 
+        var before = SnapshotEnterpriseSettings(setting);
+
         setting.DataRetentionDays = request.DataRetentionDays;
         setting.AutoLogoutMinutes = request.AutoLogoutMinutes;
         setting.AuditLogRetentionDays = request.AuditLogRetentionDays;
@@ -588,7 +591,21 @@ public sealed class CrudWriteService : ICrudWriteService
         setting.DefaultSmsNotifications = request.DefaultSmsNotifications;
         setting.Version++;
 
-        await AddAuditAsync(actor.DomainUserId, "UPDATE_ENTERPRISE_SETTINGS", "EnterpriseSettings", AuditStatus.Success, ct);
+        // Audit exactly which settings changed (field: { from, to }).
+        var after = SnapshotEnterpriseSettings(setting);
+        var changes = after
+            .Where(pair => !Equals(before[pair.Key], pair.Value))
+            .ToDictionary(pair => pair.Key, pair => (object?)new { from = before[pair.Key], to = pair.Value });
+        _db.AuditLogs.Add(new AuditEntry(
+            AuditActions.Update,
+            "EnterpriseSettings",
+            setting.Id.ToString(),
+            changes.Count == 0
+                ? "Saved enterprise settings (no changes)"
+                : $"Changed enterprise settings: {string.Join(", ", changes.Keys)}",
+            ActorId: actor.DomainUserId,
+            ActorRole: actor.Role,
+            Metadata: new Dictionary<string, object?> { ["changes"] = changes }).ToEntity(DateTime.UtcNow));
         await _db.SaveChangesAsync(ct);
 
         return new EnterpriseSettingDto(
@@ -596,6 +613,19 @@ public sealed class CrudWriteService : ICrudWriteService
             setting.TimeZone, setting.DefaultLanguage, setting.Currency,
             setting.DefaultEmailNotifications, setting.DefaultSmsNotifications, setting.DateFormat);
     }
+
+    private static Dictionary<string, object?> SnapshotEnterpriseSettings(EnterpriseSetting s) => new()
+    {
+        ["dataRetentionDays"] = s.DataRetentionDays,
+        ["autoLogoutMinutes"] = s.AutoLogoutMinutes,
+        ["auditLogRetentionDays"] = s.AuditLogRetentionDays,
+        ["timeZone"] = s.TimeZone,
+        ["defaultLanguage"] = s.DefaultLanguage,
+        ["currency"] = s.Currency,
+        ["dateFormat"] = s.DateFormat,
+        ["defaultEmailNotifications"] = s.DefaultEmailNotifications,
+        ["defaultSmsNotifications"] = s.DefaultSmsNotifications
+    };
 
     private async Task SyncIdentityActiveStateAsync(int? identityUserId, bool isActive)
     {

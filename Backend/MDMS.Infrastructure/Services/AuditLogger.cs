@@ -43,6 +43,10 @@ public sealed class AuditLogger : IAuditLogger
                     if (string.IsNullOrEmpty(entry.ActorName)) log.UserName = actor.Name;
                     if (string.IsNullOrEmpty(entry.ActorRole)) log.ActorRole = actor.Role.ToString();
                 }
+                else if (string.IsNullOrEmpty(log.UserName))
+                {
+                    log.UserName = $"User {actorId}";
+                }
             }
 
             db.AuditLogs.Add(log);

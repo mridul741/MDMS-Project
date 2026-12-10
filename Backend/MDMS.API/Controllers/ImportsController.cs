@@ -1,3 +1,5 @@
+using MDMS.Domain.Services;
+using MDMS.API.Services;
 using MDMS.Application.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -30,6 +32,7 @@ public sealed class ImportsController : ControllerBase
         return Ok(result);
     }
 
+    [AuditOnFailure(AuditActions.Import, "Customers")]
     [HttpPost("customers/commit")]
     public async Task<IActionResult> CommitCustomers([FromQuery] int importJobId, CancellationToken ct)
     {
@@ -50,6 +53,7 @@ public sealed class ImportsController : ControllerBase
         return Ok(result);
     }
 
+    [AuditOnFailure(AuditActions.Import, "Meters")]
     [HttpPost("meters/commit")]
     public async Task<IActionResult> CommitMeters([FromQuery] int importJobId, CancellationToken ct)
     {

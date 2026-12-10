@@ -5,21 +5,16 @@ import { Link } from "react-router-dom";
 import API from "../../../services/http";
 import { usePolling } from "../../../shared/hooks/usePolling";
 import { APP_ROUTES } from "../../../shared/routes/routePaths";
+import { ZoneLeafletMap } from "./ZoneLeafletMap";
+import {
+  DEFAULT_CENTER,
+  TONE_COLORS,
+  alertLabel,
+  alertTone,
+  type ZoneMapMarker,
+} from "./zoneMapModel";
 
-export interface ZoneMapMarker {
-  zoneId: string;
-  name: string;
-  status: string;
-  latitude: number;
-  longitude: number;
-  customerCount: number;
-  monthlyConsumption: number;
-  /** Unresolved critical alerts. */
-  criticalAlerts: number;
-  /** Alerts waiting for action (status Open). */
-  openAlerts: number;
-  acknowledgedAlerts: number;
-}
+export type { ZoneMapMarker } from "./zoneMapModel";
 
 /** Shape returned by GET /api/zones/map (ZoneMapMarkerDto). */
 interface ApiZoneMarker {
@@ -35,15 +30,7 @@ interface ApiZoneMarker {
   acknowledgedAlertCount?: number;
 }
 
-type AlertTone = "critical" | "open" | "clear";
-
-const DEFAULT_CENTER = { lat: 13.1, lng: 74.8 };
 const MAP_POLL_INTERVAL_MS = 30_000;
-const TONE_COLORS: Record<AlertTone, string> = {
-  critical: "#dc2626",
-  open: "#d97706",
-  clear: "#16a34a",
-};
 
 const toMarker = (zone: ApiZoneMarker): ZoneMapMarker => ({
   zoneId: String(zone.id),
@@ -60,19 +47,6 @@ const toMarker = (zone: ApiZoneMarker): ZoneMapMarker => ({
 
 const loadMarkers = async ({ signal }: { signal: AbortSignal }) =>
   (await API.get<ApiZoneMarker[]>("/zones/map", { signal })).data.map(toMarker);
-
-function alertTone(marker: ZoneMapMarker): AlertTone {
-  if (marker.criticalAlerts > 0) return "critical";
-  if (marker.openAlerts > 0) return "open";
-  return "clear";
-}
-
-function alertLabel(marker: ZoneMapMarker): string {
-  if (marker.criticalAlerts > 0) {
-    return `${marker.criticalAlerts} critical · ${marker.openAlerts} open`;
-  }
-  return marker.openAlerts > 0 ? `${marker.openAlerts} open alerts` : "No open alerts";
-}
 
 function AlertBadge({ marker }: { marker: ZoneMapMarker }) {
   const tone = alertTone(marker);
@@ -198,42 +172,24 @@ export function ZoneMap() {
 
       {loading ? (
         <div className="page-loading">Loading zone map data...</div>
-      ) : apiKey ? (
+      ) : (
         <>
-          <ZoneMapView apiKey={apiKey} markers={markers} />
+          {/* Google Maps when a key is configured; otherwise OpenStreetMap (no key needed). */}
+          {apiKey ? <ZoneMapView apiKey={apiKey} markers={markers} /> : <ZoneLeafletMap markers={markers} />}
           <div className="zone-map-badges">
             {markers.map((marker) => (
-              <Link key={marker.zoneId} to={APP_ROUTES.enterprise.zoneDetails(marker.zoneId)} className="zone-map-badge-link">
+              <Link
+                key={marker.zoneId}
+                to={APP_ROUTES.enterprise.zoneDetails(marker.zoneId)}
+                className={`zone-map-badge-link zone-map-card-${alertTone(marker)}`}
+                title={`${marker.customerCount} users · ${marker.monthlyConsumption.toLocaleString()} kWh this month`}
+              >
                 <strong>{marker.name}</strong>
                 <AlertBadge marker={marker} />
               </Link>
             ))}
           </div>
         </>
-      ) : (
-        <div>
-          <p className="zone-inline-message" style={{ marginBottom: 12 }}>
-            Set <code>VITE_GOOGLE_MAPS_API_KEY</code> in <code>.env</code> to render interactive Google Maps. Showing live API marker metrics below:
-          </p>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 12 }}>
-            {markers.map((m) => (
-              <div
-                key={m.zoneId}
-                className={`zone-map-card zone-map-card-${alertTone(m)}`}
-              >
-                <strong>{m.name}</strong> <small>({m.status})</small>
-                <div style={{ margin: "6px 0" }}><AlertBadge marker={m} /></div>
-                <div style={{ fontSize: 12 }}>
-                  <div>Coordinates: {m.latitude.toFixed(4)}, {m.longitude.toFixed(4)}</div>
-                  <div>Users: <strong>{m.customerCount}</strong></div>
-                  <div>This month: <strong>{m.monthlyConsumption.toLocaleString()} kWh</strong></div>
-                  <div>Open alerts: <strong>{m.openAlerts}</strong> · acknowledged <strong>{m.acknowledgedAlerts}</strong></div>
-                  <div>Critical (unresolved): <strong>{m.criticalAlerts}</strong></div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
       )}
     </section>
   );

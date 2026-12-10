@@ -7,6 +7,7 @@ import { getStoredUser } from "../../auth/services/authLogic";
 import { DataTable, PageHeader, UsageChart } from "../components/ZoneShared";
 import { getFilteredReportReadings, getMeters } from "../services/zoneService";
 import type { MeterReading, PaginatedResponse, ZoneMeter } from "../types/zone";
+import { logAudit } from "../../../shared/audit/logAudit";
 
 export default function Reports() {
   const toast = useToast();
@@ -85,9 +86,24 @@ export default function Reports() {
         allReadings,
       );
       toast.success(`Exported ${allReadings.length} report row(s) to CSV.`);
+      void logAudit({
+        action: "EXPORT",
+        resourceType: "ZoneReport",
+        resourceId: `${from}..${to}`,
+        description: `Exported zone consumption report (${from} to ${to}) to CSV, ${allReadings.length} rows`,
+        metadata: { format: "csv", rows: allReadings.length, from, to, meter: meterId },
+      });
     } catch (cause) {
       console.error("Unable to export zone report CSV.", cause);
       toast.error("Failed to export the zone report to CSV.");
+      void logAudit({
+        action: "EXPORT",
+        resourceType: "ZoneReport",
+        resourceId: `${from}..${to}`,
+        description: "Zone consumption report CSV export failed",
+        result: "FAILURE",
+        metadata: { format: "csv", from, to, meter: meterId },
+      });
     } finally {
       setExporting(false);
     }
@@ -112,9 +128,24 @@ export default function Reports() {
         })),
       });
       toast.success("Zone report PDF downloaded.");
+      void logAudit({
+        action: "EXPORT",
+        resourceType: "ZoneReport",
+        resourceId: `${from}..${to}`,
+        description: `Exported zone consumption report (${from} to ${to}) to PDF, ${allReadings.length} rows`,
+        metadata: { format: "pdf", rows: allReadings.length, from, to, meter: meterId, totalKwh },
+      });
     } catch (cause) {
       console.error("Unable to export zone report PDF.", cause);
       toast.error("Failed to export the zone report to PDF.");
+      void logAudit({
+        action: "EXPORT",
+        resourceType: "ZoneReport",
+        resourceId: `${from}..${to}`,
+        description: "Zone consumption report PDF export failed",
+        result: "FAILURE",
+        metadata: { format: "pdf", from, to, meter: meterId },
+      });
     } finally {
       setExporting(false);
     }

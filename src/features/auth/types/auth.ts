@@ -24,5 +24,6 @@ export type AuthResult =
 export interface AuthContextValue {
   user: AuthUser | null;
   login: (email: string, password: string) => Promise<AuthResult>;
-  logout: () => void;
+  /** Signs out (server + local). Reason defaults to "manual". */
+  logout: (reason?: "manual" | "idle-timeout") => Promise<void>;
 }

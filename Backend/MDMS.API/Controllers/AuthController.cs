@@ -104,25 +104,40 @@ public sealed class AuthController : ControllerBase
         });
     }
 
+    /// <summary>Optional body for logout: why the session ended.</summary>
+    public sealed class LogoutRequestDto
+    {
+        /// <summary>"manual" (default) or "idle-timeout".</summary>
+        public string? Reason { get; set; }
+    }
+
     [Authorize]
     [HttpPost("logout")]
-    public async Task<IActionResult> Logout(CancellationToken ct)
+    public async Task<IActionResult> Logout([FromBody] LogoutRequestDto? request, CancellationToken ct)
     {
+        var reason = request?.Reason?.Trim().ToLowerInvariant() switch
+        {
+            "idle-timeout" => "idle-timeout",
+            _ => "manual"
+        };
         var identityUserId = _currentUserService.IdentityUserId
             ?? throw new UnauthorizedAccessException("Authenticated user not found.");
 
+        // Resolve the actor before the session is revoked.
+        var current = await _currentUserService.GetCurrentUserAsync(ct);
+
         await _authService.LogoutAsync(identityUserId, ct);
 
-        var current = await _currentUserService.GetCurrentUserAsync(ct);
         if (current is not null)
         {
             await _audit.LogAsync(new AuditEntry(
                 AuditActions.Logout,
                 "Session",
                 null,
-                "Signed out",
+                reason == "idle-timeout" ? "Signed out automatically after inactivity" : "Signed out",
                 ActorId: current.DomainUserId,
-                ActorRole: current.Role), ct);
+                ActorRole: current.Role,
+                Metadata: new Dictionary<string, object?> { ["reason"] = reason }), ct);
         }
 
         return Ok(new AuthMessageResponseDto("Logged out successfully."));

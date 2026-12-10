@@ -1,3 +1,5 @@
+using MDMS.Domain.Services;
+using MDMS.API.Services;
 using MDMS.Application.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -11,13 +13,16 @@ public sealed class ExportsController : ControllerBase
 {
     private readonly IOperationsService _operations;
     private readonly ICurrentUserService _currentUser;
+    private readonly IAuditLogger _audit;
 
-    public ExportsController(IOperationsService operations, ICurrentUserService currentUser)
+    public ExportsController(IOperationsService operations, ICurrentUserService currentUser, IAuditLogger audit)
     {
         _operations = operations;
         _currentUser = currentUser;
+        _audit = audit;
     }
 
+    [AuditOnFailure(AuditActions.Export, "Meters")]
     [HttpGet("meters")]
     public async Task<IActionResult> ExportMeters(
         [FromQuery] int? zoneId = null,
@@ -30,6 +35,7 @@ public sealed class ExportsController : ControllerBase
         return File(file.Content, file.ContentType, file.FileName);
     }
 
+    [AuditOnFailure(AuditActions.Export, "Customers")]
     [HttpGet("customers")]
     public async Task<IActionResult> ExportCustomers(
         [FromQuery] int? zoneId = null,
@@ -43,6 +49,7 @@ public sealed class ExportsController : ControllerBase
     }
 
     [Authorize(Policy = "EnterpriseOnly")]
+    [AuditOnFailure(AuditActions.Export, "AuditLogs")]
     [HttpGet("audit-logs")]
     public async Task<IActionResult> ExportAuditLogs(
         [FromQuery] string? user = null,
@@ -53,6 +60,13 @@ public sealed class ExportsController : ControllerBase
     {
         var actor = await RequireActiveActorAsync(ct);
         var file = await _operations.ExportAuditLogsCsvAsync(user, status, fromDate, toDate, actor, ct);
+        await _audit.LogAsync(new AuditEntry(
+            AuditActions.Export, "AuditLogs", null, $"Exported audit logs to CSV ({file.FileName})",
+            ActorId: actor.DomainUserId, ActorRole: actor.Role,
+            Metadata: new Dictionary<string, object?>
+            {
+                ["format"] = "csv", ["user"] = user, ["status"] = status, ["fromDate"] = fromDate, ["toDate"] = toDate
+            }), ct);
         return File(file.Content, file.ContentType, file.FileName);
     }
 

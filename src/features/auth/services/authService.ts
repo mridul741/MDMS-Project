@@ -41,6 +41,20 @@ export function clearStoredUser(): void {
   clearAuthToken();
 }
 
+/**
+ * Ends the session on the server (which records the LOGOUT audit event with the reason), then
+ * clears it locally. The local sign-out always happens, even if the server call fails or is slow.
+ */
+export async function signOut(reason: "manual" | "idle-timeout" = "manual"): Promise<void> {
+  try {
+    await API.post("/auth/logout", { reason }, { timeout: 4000 });
+  } catch {
+    // Expired/revoked tokens are audited by the server when they are first rejected.
+  } finally {
+    clearStoredUser();
+  }
+}
+
 export function getAccountCollectionPath(role: AuthRole): string {
   if (role === "end-user") return "/customers";
   if (role === "zone") return "/users";

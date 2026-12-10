@@ -1,8 +1,9 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { ArrowRight, Check, Eye, EyeOff, Lock, Mail, Zap } from "lucide-react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { APP_ROUTES, ROLE_DESTINATIONS } from "../../../shared/routes/routePaths";
 import { useAuth } from "../context/useAuth";
+import { LOGOUT_REASON_KEY, logoutReasonMessage } from "../services/sessionTimeout";
 import "./auth.css";
 
 interface LoginLocationState {
@@ -21,6 +22,23 @@ export default function Login() {
   const location = useLocation();
   const navigate = useNavigate();
   const state = location.state as LoginLocationState | null;
+  // Why the previous session ended (auto sign-out notice), shown once.
+  const [signedOutNotice] = useState(() => {
+    try {
+      const raw = sessionStorage.getItem(LOGOUT_REASON_KEY);
+      const parsed = raw ? (JSON.parse(raw) as { reason?: string; minutes?: number }) : null;
+      return logoutReasonMessage(parsed?.reason ?? null, parsed?.minutes);
+    } catch {
+      return null;
+    }
+  });
+  useEffect(() => {
+    try {
+      sessionStorage.removeItem(LOGOUT_REASON_KEY);
+    } catch {
+      // ignore
+    }
+  }, []);
 
   if (user) {
     return <Navigate to={ROLE_DESTINATIONS[user.role]} replace />;
@@ -137,6 +155,11 @@ export default function Login() {
           {state?.message && (
             <p className="mdms-auth-success" role="status">
               {state.message}
+            </p>
+          )}
+          {!state?.message && signedOutNotice && (
+            <p className="mdms-auth-success" role="status">
+              {signedOutNotice}
             </p>
           )}
 
