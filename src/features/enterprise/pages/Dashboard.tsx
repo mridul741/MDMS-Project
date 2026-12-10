@@ -8,11 +8,20 @@ import type {
   HourlyReadingRecord,
 } from "../../../shared/contracts/data";
 import { APP_ROUTES } from "../../../shared/routes/routePaths";
+import { LiveSyncIndicator } from "../../../shared/components/LiveSyncIndicator";
+import { usePolling } from "../../../shared/hooks/usePolling";
+import {
+  fetchLiveReadings,
+  type LiveReadings,
+} from "../../../shared/services/liveReadingsService";
+import type { PollContext } from "../../../shared/utils/poller";
 import {
   aggregateDayHourly,
   aggregateMonthWeekly,
   aggregateWeekDaily,
   aggregateYearMonthly,
+  getLatestReadingDate,
+  todayUtcDate,
   type ChartRange,
 } from "../../../shared/utils/readingCharts";
 import { ZoneMap } from "../components/ZoneMap";
@@ -32,8 +41,10 @@ import { getZones } from "../services/zoneService";
 import { getAllMeters } from "../services/meterService";
 import { getAllEndUsers } from "../services/userService";
 import { getZoneConsumption } from "../services/reportService";
-import { getAlerts } from "../services/alertService";
-import { getAuditLogs } from "../services/auditLogService";
+import { getAlertSummary, getRecentAlerts } from "../services/alertService";
+import { getAuditLogPage } from "../services/auditLogService";
+import { useEnterpriseLocale } from "../../../shared/hooks/useEnterpriseLocale";
+import { formatDateTime } from "../../../shared/utils/dateTimeFormat";
 
 import type { Zone } from "../types/zone";
 import type { Meter } from "../types/meter";
@@ -42,65 +53,91 @@ import type { ZoneConsumption } from "../types/zoneConsumption";
 import type { Alert } from "../types/alert";
 import type { AuditLog } from "../types/auditLog";
 
+/** Consumption totals and alerts: refreshed less often than live readings. */
+const SUMMARY_POLL_INTERVAL_MS = 30_000;
+const NO_CONSUMPTION: ZoneConsumption[] = [];
+const NO_ALERTS: Alert[] = [];
+const NO_HOURLY_READINGS: HourlyReadingRecord[] = [];
+
+const loadLiveSummary = async () => {
+  // Counts come from the summary endpoint; only the 5 newest alerts are fetched for the list.
+  const [consumptionRes, alertCounts, recentRes] = await Promise.all([
+    getZoneConsumption(),
+    getAlertSummary(),
+    getRecentAlerts(5),
+  ]);
+  return {
+    consumption: consumptionRes.data,
+    alertCounts,
+    alerts: recentRes,
+  };
+};
+
+/** Hourly kWh per zone for yesterday + today (4 zones × ≤48 points). */
+const loadLiveReadings = (context: PollContext<LiveReadings>) =>
+  fetchLiveReadings({ groupBy: "zone" }, context);
+
 function Dashboard() {
   const [zones, setZones] = useState<Zone[]>([]);
   const [meters, setMeters] = useState<Meter[]>([]);
   const [consumers, setConsumers] = useState<EndUser[]>([]);
-  const [consumption, setConsumption] = useState<ZoneConsumption[]>([]);
-  const [alerts, setAlerts] = useState<Alert[]>([]);
   const [logs, setLogs] = useState<AuditLog[]>([]);
-  const [hourlyReadings, setHourlyReadings] = useState<HourlyReadingRecord[]>([]);
   const [billDays, setBillDays] = useState<BillDayRecord[]>([]);
   const [trendRange, setTrendRange] = useState<ChartRange>("Week");
+  const display = useEnterpriseLocale();
 
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [initialLoading, setInitialLoading] = useState(true);
+  const [initialError, setInitialError] = useState("");
+
+  const summary = usePolling(loadLiveSummary, { intervalMs: SUMMARY_POLL_INTERVAL_MS });
+  const live = usePolling(loadLiveReadings);
+  const consumption = summary.data?.consumption ?? NO_CONSUMPTION;
+  const alerts = summary.data?.alerts ?? NO_ALERTS;
+  const hourlyReadings = live.data?.hourly ?? NO_HOURLY_READINGS;
+
+  const loading =
+    initialLoading || (summary.data === undefined && summary.error === null);
+  const error =
+    initialError ||
+    (summary.data === undefined && summary.error
+      ? "Unable to load dashboard data. Confirm the backend API is running."
+      : "");
 
   useEffect(() => {
+    let active = true;
     const loadDashboard = async () => {
       try {
-        const [
-          zoneRes,
-          meterRes,
-          consumerRes,
-          consumptionRes,
-          alertRes,
-          logRes,
-          hourlyRes,
-          dailyRes,
-        ] = await Promise.all([
+        const [zoneRes, meterRes, consumerRes, logRes, dailyRes] = await Promise.all([
           getZones(),
           getAllMeters(),
           getAllEndUsers(),
-          getZoneConsumption(),
-          getAlerts(),
-          getAuditLogs(),
-          API.get<HourlyReadingRecord[]>("/hourlyReadings").catch(() => ({
-            data: [] as HourlyReadingRecord[],
-          })),
+          getAuditLogPage({ page: 1, limit: 5 }),
           API.get<BillDayRecord[]>("/billDays").catch(() => ({
             data: [] as BillDayRecord[],
           })),
         ]);
+        if (!active) return;
 
         setZones(zoneRes.data);
         setMeters(meterRes.data);
         setConsumers(consumerRes.data);
-        setConsumption(consumptionRes.data);
-        setAlerts(alertRes.data);
-        setLogs(logRes.data);
-        setHourlyReadings(hourlyRes.data);
+        setLogs(logRes.data); // newest 5, already sorted by the server
         setBillDays(dailyRes.data);
       } catch {
-        setError(
-          "Unable to load dashboard data. Confirm the backend API is running."
-        );
+        if (active) {
+          setInitialError(
+            "Unable to load dashboard data. Confirm the backend API is running."
+          );
+        }
       } finally {
-        setLoading(false);
+        if (active) setInitialLoading(false);
       }
     };
 
     loadDashboard();
+    return () => {
+      active = false;
+    };
   }, []);
 
   // Dashboard calculations
@@ -115,15 +152,10 @@ function Dashboard() {
     (consumer) => consumer.status === "Active"
   ).length;
 
-  const openAlerts = alerts.filter(
-    (alert) => alert.status === "Open"
-  );
-
-  const criticalAlerts = alerts.filter(
-    (alert) =>
-      alert.severity === "Critical" &&
-      alert.status !== "Resolved"
-  );
+  const alertCounts = summary.data?.alertCounts;
+  const openAlertCount = alertCounts?.open ?? 0;
+  const acknowledgedAlertCount = alertCounts?.acknowledged ?? 0;
+  const criticalAlertCount = alertCounts?.critical ?? 0;
 
   const monthlyTotal = consumption.reduce(
     (sum, item) => sum + Number(item.monthly || 0),
@@ -154,23 +186,11 @@ function Dashboard() {
 
   // Recent alerts
 
-  const recentAlerts = [...alerts]
-    .sort(
-      (a, b) =>
-        new Date(b.timestamp).getTime() -
-        new Date(a.timestamp).getTime()
-    )
-    .slice(0, 5);
+  const recentAlerts = alerts;
 
   // Recent audit logs
 
-  const recentLogs = [...logs]
-    .sort(
-      (a, b) =>
-        new Date(b.timestamp).getTime() -
-        new Date(a.timestamp).getTime()
-    )
-    .slice(0, 5);
+  const recentLogs = logs;
 
   // Zone consumption chart data
 
@@ -222,6 +242,13 @@ function Dashboard() {
               year: "numeric",
             })}
           </strong>
+
+          <LiveSyncIndicator
+            className="command-live-sync"
+            lastSyncedAt={live.lastSuccessAt}
+            error={live.error}
+            latestReadingAt={live.data?.status.latestReadingAt}
+          />
         </div>
       </section>
 
@@ -273,10 +300,10 @@ function Dashboard() {
             <span className="command-kpi-label">OPEN ALERTS</span>
           </div>
 
-          <strong>{openAlerts.length}</strong>
+          <strong>{openAlertCount}</strong>
 
           <span className="command-kpi-caption">
-            {criticalAlerts.length} unresolved critical alerts
+            {criticalAlertCount} unresolved critical · {acknowledgedAlertCount} acknowledged
           </span>
         </Link>
       </section>
@@ -591,37 +618,35 @@ function Dashboard() {
 
             <thead>
               <tr>
-                <th>LOG ID</th>
-                <th>USER</th>
+                <th>WHO</th>
                 <th>ACTION</th>
                 <th>RESOURCE</th>
-                <th>TIME</th>
-                <th>STATUS</th>
+                <th>WHEN</th>
+                <th>RESULT</th>
               </tr>
             </thead>
 
             <tbody>
-              {recentLogs.map((log) => (
-                <tr key={log.id}>
-                  <td className="activity-log-id" data-label="Log ID" title={log.id}>{log.id}</td>
-                  <td className="activity-user" data-label="User" title={log.user}>{log.user}</td>
-                  <td className="activity-action" data-label="Action" title={log.action}>{log.action}</td>
-                  <td className="activity-resource" data-label="Resource" title={log.resource}>{log.resource}</td>
-                  <td className="activity-time" data-label="Time">{formatDate(log.timestamp)}</td>
-
-                  <td data-label="Status">
-                    <span
-                      className={`audit-status ${log.status.toLowerCase()}`}
-                    >
-                      {log.status}
-                    </span>
-                  </td>
-                </tr>
-              ))}
+              {recentLogs.map((log) => {
+                const resource = log.resourceId ? `${log.resourceType} ${log.resourceId}` : log.resourceType;
+                return (
+                  <tr key={log.id}>
+                    <td className="activity-user" data-label="Who" title={`${log.actorName} (${log.actorRole})`}>{log.actorName}</td>
+                    <td className="activity-action" data-label="Action" title={log.description}>{log.action}</td>
+                    <td className="activity-resource" data-label="Resource" title={resource}>{resource}</td>
+                    <td className="activity-time" data-label="When">{formatDateTime(log.timestamp, display)}</td>
+                    <td data-label="Result">
+                      <span className={`audit-status ${log.result === "SUCCESS" ? "success" : "failed"}`}>
+                        {log.result === "SUCCESS" ? "Success" : "Failure"}
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
 
               {recentLogs.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="command-empty">
+                  <td colSpan={5} className="command-empty">
                     No activity records available.
                   </td>
                 </tr>
@@ -676,10 +701,9 @@ function Dashboard() {
           <ResponsiveContainer width="100%" height="100%">
             <BarChart
               data={(() => {
+                const today = todayUtcDate();
                 const latest =
-                  hourlyReadings[hourlyReadings.length - 1]?.timestamp.slice(0, 10) ??
-                  billDays[billDays.length - 1]?.date ??
-                  new Date().toISOString().slice(0, 10);
+                  getLatestReadingDate(hourlyReadings, billDays, today) ?? today;
 
                 if (trendRange === "Day") {
                   return aggregateDayHourly(hourlyReadings, latest);

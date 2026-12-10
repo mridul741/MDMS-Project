@@ -179,3 +179,108 @@
     flex-direction: column;
   }
 }
+
+/* ---- Meter alerts (components/MeterAlertsPanel.tsx) ---- */
+.meter-alerts-panel {
+  margin-bottom: 28px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+}
+
+.meter-alerts-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.meter-alerts-heading h2 {
+  margin: 0 0 4px;
+  font-size: 18px;
+}
+
+.meter-alerts-heading p {
+  margin: 0;
+  color: var(--text);
+  font-size: 13px;
+}
+
+.meter-alerts-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.meter-alerts-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+  font-size: 13px;
+}
+
+.meter-alerts-empty {
+  margin: 0;
+  color: var(--text);
+  font-size: 14px;
+}
+
+.meter-alerts-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 10px;
+}
+
+.meter-alert {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-left: 4px solid #d97706;
+  border-radius: 10px;
+}
+
+.meter-alert-critical {
+  border-left-color: #dc2626;
+}
+
+.meter-alert-low {
+  border-left-color: #2563eb;
+}
+
+.meter-alert-resolved {
+  border-left-color: #16a34a;
+  opacity: 0.8;
+}
+
+.meter-alert-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.meter-alert p {
+  margin: 6px 0;
+  color: var(--text);
+  font-size: 14px;
+}
+
+.meter-alert-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  color: var(--text);
+  font-size: 12px;
+}
+
+@media (max-width: 640px) {
+  .meter-alerts-panel {
+    padding: 14px;
+  }
+}

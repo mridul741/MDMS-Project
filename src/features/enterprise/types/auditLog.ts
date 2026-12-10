@@ -1,10 +1,2 @@
-export type AuditLogStatus = "Success" | "Failed";
-
-export interface AuditLog {
-  id: string;
-  timestamp: string;
-  user: string;
-  action: string;
-  resource: string;
-  status: AuditLogStatus;
-}
+/** The shared audit-log structure (see src/shared/audit/auditCore.ts). */
+export type { AuditLog, AuditResult, AuditAction } from "../../../shared/audit/auditCore";

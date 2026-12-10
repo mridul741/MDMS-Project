@@ -98,10 +98,13 @@ export function DataTable<T>({
   pageSize = 10,
   showPagination = true,
   emptyText = "No records match your filters.",
+  rowClassName,
 }: {
   rows: T[];
   columns: { label: string; render: (row: T) => ReactNode }[];
   rowKey: (row: T) => string;
+  /** Optional class per row (e.g. to highlight critical alerts). */
+  rowClassName?: (row: T) => string | undefined;
   result: PaginatedResponse<T> | null;
   page: number;
   onPageChange: (page: number) => void;
@@ -121,7 +124,7 @@ export function DataTable<T>({
           </thead>
           <tbody>
             {rows.map((row) => (
-              <tr key={rowKey(row)}>
+              <tr key={rowKey(row)} className={rowClassName?.(row)}>
                 {columns.map((column) => <td key={column.label}>{column.render(row)}</td>)}
               </tr>
             ))}

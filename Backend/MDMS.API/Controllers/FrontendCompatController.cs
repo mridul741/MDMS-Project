@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
+using MDMS.API.Services;
+using MDMS.Application.DTOs.Readings;
 using MDMS.Application.Interfaces;
 using MDMS.Domain.Enums;
 using MDMS.Infrastructure.Data;
@@ -20,17 +22,20 @@ public sealed class FrontendCompatController : ControllerBase
     private readonly MdmsDbContext _db;
     private readonly ICurrentUserService _currentUser;
     private readonly IDevMailboxService _devMailbox;
+    private readonly IReadingQueryService _readingQueryService;
 
     public sealed record CreateMailDto(string To, string Subject, string Body, string? Link, string? Type);
 
     public FrontendCompatController(
         MdmsDbContext db,
         ICurrentUserService currentUser,
-        IDevMailboxService devMailbox)
+        IDevMailboxService devMailbox,
+        IReadingQueryService readingQueryService)
     {
         _db = db;
         _currentUser = currentUser;
         _devMailbox = devMailbox;
+        _readingQueryService = readingQueryService;
     }
 
     internal static int? ParseZoneId(string? zoneIdParam)
@@ -354,49 +359,23 @@ public sealed class FrontendCompatController : ControllerBase
         {
             throw new UnauthorizedAccessException("This account is deactivated.");
         }
-        var resolvedZoneId = ParseZoneId(zoneId);
-        if (current.Role == "ZoneAdmin")
-        {
-            resolvedZoneId = current.ZoneId
-                ?? throw new UnauthorizedAccessException("Zone Admin has no assigned zone.");
-        }
-        else if (current.Role == "Customer")
-        {
-            resolvedZoneId = current.ZoneId
-                ?? throw new UnauthorizedAccessException("Customer has no assigned zone.");
-        }
+        // Consumption (kWh) over the last 1/7/30 days = register movement per meter, summed per
+        // zone. Computed with index lookups instead of loading every reading.
+        var scope = current.Role == "Customer"
+            ? new ReadingScope(
+                current.ZoneId ?? throw new UnauthorizedAccessException("Customer has no assigned zone."),
+                current.DomainUserId)
+            : ReadingScopeResolver.Resolve(current, ParseZoneId(zoneId), null, null);
 
-        var zonesQuery = _db.Zones.AsNoTracking().AsQueryable();
-        if (resolvedZoneId.HasValue)
+        var zones = await _readingQueryService.GetZoneConsumptionAsync(scope, cancellationToken);
+        var result = zones.Select(z => new
         {
-            zonesQuery = zonesQuery.Where(z => z.Id == resolvedZoneId.Value);
-        }
-
-        var zones = await zonesQuery.OrderBy(z => z.Id).ToListAsync(cancellationToken);
-        var readingQuery = _db.MeterReadings.AsNoTracking().Include(r => r.Meter).AsQueryable();
-        if (resolvedZoneId.HasValue)
-        {
-            readingQuery = readingQuery.Where(r => r.Meter.ZoneId == resolvedZoneId.Value);
-        }
-        if (current.Role == "Customer")
-        {
-            readingQuery = readingQuery.Where(r => r.Meter.OwnerId == current.DomainUserId);
-        }
-        var readings = await readingQuery.ToListAsync(cancellationToken);
-
-        var now = DateTime.UtcNow;
-        var result = zones.Select(z =>
-        {
-            var zr = readings.Where(r => r.Meter.ZoneId == z.Id).ToList();
-            return new
-            {
-                id = z.Id.ToString(),
-                zoneId = z.Id.ToString(),
-                zoneName = z.Name,
-                daily = Math.Round(zr.Where(r => r.ReadingTimestamp >= now.AddDays(-1)).Sum(r => r.ReadingValue), 2),
-                weekly = Math.Round(zr.Where(r => r.ReadingTimestamp >= now.AddDays(-7)).Sum(r => r.ReadingValue), 2),
-                monthly = Math.Round(zr.Where(r => r.ReadingTimestamp >= now.AddDays(-30)).Sum(r => r.ReadingValue), 2)
-            };
+            id = z.ZoneId.ToString(),
+            zoneId = z.ZoneId.ToString(),
+            zoneName = z.ZoneName,
+            daily = z.Daily,
+            weekly = z.Weekly,
+            monthly = z.Monthly
         });
 
         return Ok(result);
@@ -451,10 +430,21 @@ public sealed class FrontendCompatController : ControllerBase
         return Ok(items);
     }
 
+    /// <summary>
+    /// Hourly consumption (kWh per meter per UTC hour) for a bounded window.
+    /// Query: from / to (ISO, default: start of yesterday UTC → now, max 7 days),
+    /// zoneId, customerId, meterId, groupBy=zone (sum meters per zone).
+    /// Each row's <c>units</c> is kWh consumed in the hour starting at <c>timestamp</c>.
+    /// </summary>
     [Authorize]
     [HttpGet("hourlyReadings")]
     public async Task<IActionResult> GetHourlyReadings(
         [FromQuery] string? customerId = null,
+        [FromQuery] string? zoneId = null,
+        [FromQuery] string? meterId = null,
+        [FromQuery] DateTime? from = null,
+        [FromQuery] DateTime? to = null,
+        [FromQuery] string? groupBy = null,
         CancellationToken cancellationToken = default)
     {
         var current = await _currentUser.GetCurrentUserAsync(cancellationToken)
@@ -463,43 +453,42 @@ public sealed class FrontendCompatController : ControllerBase
         {
             throw new UnauthorizedAccessException("This account is deactivated.");
         }
-        int.TryParse(customerId, out var cid);
-        var query = _db.MeterReadings.AsNoTracking().Include(r => r.Meter).AsQueryable();
-        if (current.Role == "ZoneAdmin")
-        {
-            var zoneId = current.ZoneId
-                ?? throw new UnauthorizedAccessException("Zone Admin has no assigned zone.");
-            query = query.Where(r => r.Meter.ZoneId == zoneId);
-        }
-        else if (current.Role == "Customer")
-        {
-            if (cid > 0 && cid != current.DomainUserId)
-            {
-                throw new UnauthorizedAccessException("Customer cannot access another customer's readings.");
-            }
-            query = query.Where(r => r.Meter.OwnerId == current.DomainUserId);
-        }
-        else if (cid > 0)
-        {
-            query = query.Where(r => r.Meter.OwnerId == cid);
-        }
 
-        var items = await query
-            .OrderBy(r => r.ReadingTimestamp)
-            .Take(2000)
-            .Select(r => new
-            {
-                id = r.Id.ToString(),
-                customerId = r.Meter.OwnerId.ToString(),
-                meterId = r.MeterId.ToString(),
-                zoneId = r.Meter.ZoneId.ToString(),
-                timestamp = r.ReadingTimestamp.ToString("O"),
-                units = r.ReadingValue
-            })
-            .ToListAsync(cancellationToken);
+        var scope = ReadingScopeResolver.Resolve(
+            current,
+            ReadingScopeResolver.ParseId(zoneId),
+            ReadingScopeResolver.ParseId(customerId),
+            ReadingScopeResolver.ParseId(meterId));
+
+        var now = DateTime.UtcNow;
+        var toUtc = to.HasValue ? ToUtc(to.Value) : now.AddMinutes(1);
+        var fromUtc = from.HasValue ? ToUtc(from.Value) : now.Date.AddDays(-1);
+        var groupByZone = string.Equals(groupBy, "zone", StringComparison.OrdinalIgnoreCase);
+
+        var buckets = await _readingQueryService.GetHourlyConsumptionAsync(
+            scope, fromUtc, toUtc, groupByZone, cancellationToken);
+
+        var items = buckets.Select(b => new
+        {
+            id = groupByZone
+                ? $"z{b.ZoneId}-{b.HourStartUtc:yyyyMMddHH}"
+                : $"{b.MeterId}-{b.HourStartUtc:yyyyMMddHH}",
+            customerId = b.OwnerId?.ToString() ?? string.Empty,
+            meterId = b.MeterId?.ToString() ?? string.Empty,
+            zoneId = b.ZoneId.ToString(),
+            timestamp = b.HourStartUtc.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'"),
+            units = b.Kwh
+        });
 
         return Ok(items);
     }
+
+    private static DateTime ToUtc(DateTime value) => value.Kind switch
+    {
+        DateTimeKind.Utc => value,
+        DateTimeKind.Local => value.ToUniversalTime(),
+        _ => DateTime.SpecifyKind(value, DateTimeKind.Utc)
+    };
 
     [Authorize]
     [HttpGet("enterpriseSettings")]
@@ -517,6 +506,7 @@ public sealed class FrontendCompatController : ControllerBase
             timeZone = s.TimeZone,
             defaultLanguage = s.DefaultLanguage,
             currency = s.Currency,
+            dateFormat = s.DateFormat,
             defaultEmailNotifications = s.DefaultEmailNotifications,
             defaultSmsNotifications = s.DefaultSmsNotifications
         });

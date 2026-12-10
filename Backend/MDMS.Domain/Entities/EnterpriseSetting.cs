@@ -9,6 +9,8 @@ public sealed class EnterpriseSetting
     public string TimeZone { get; set; } = "Asia/Kolkata";
     public string DefaultLanguage { get; set; } = "en-IN";
     public string Currency { get; set; } = "INR";
+    /// <summary>How dates are shown across the app: one of EnterpriseDateFormats.All.</summary>
+    public string DateFormat { get; set; } = EnterpriseDateFormats.Default;
     public bool DefaultEmailNotifications { get; set; } = true;
     public bool DefaultSmsNotifications { get; set; } = true;
     public uint Version { get; set; }

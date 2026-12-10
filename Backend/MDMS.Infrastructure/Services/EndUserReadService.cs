@@ -15,6 +15,9 @@ namespace MDMS.Infrastructure.Services;
 
 public sealed class EndUserReadService : IEndUserReadService
 {
+    /// <summary>Most raw readings returned in a meter-readings table response.</summary>
+    private const int MaxReadingRows = 500;
+
     private readonly MdmsDbContext _db;
 
     public EndUserReadService(MdmsDbContext db)
@@ -41,11 +44,19 @@ public sealed class EndUserReadService : IEndUserReadService
             return null;
         }
 
-        var readings = await _db.MeterReadings
-            .AsNoTracking()
-            .Where(r => r.MeterId == primaryMeter.Id)
+        // Bounded: daily snapshots for the week/month series plus hourly snapshots for the
+        // last day, instead of the meter's entire (simulator-sized) history.
+        var nowUtc = DateTime.UtcNow;
+        var dailySnapshots = await ReadingSnapshots.LastPerBucketAsync(
+            _db, primaryMeter.Id, nowUtc.Date.AddDays(-40), nowUtc, ReadingSnapshots.Bucket.Day, ct);
+        var hourlySnapshots = await ReadingSnapshots.LastPerBucketAsync(
+            _db, primaryMeter.Id, nowUtc.AddHours(-26), nowUtc, ReadingSnapshots.Bucket.Hour, ct);
+        var readings = dailySnapshots
+            .Concat(hourlySnapshots)
+            .GroupBy(r => r.Id)
+            .Select(g => g.First())
             .OrderBy(r => r.ReadingTimestamp)
-            .ToListAsync(ct);
+            .ToList();
 
         var bills = await _db.Bills
             .AsNoTracking()
@@ -260,39 +271,43 @@ public sealed class EndUserReadService : IEndUserReadService
         }
 
         var normalizedRange = string.IsNullOrWhiteSpace(range) ? "Week" : range.Trim();
-        var allReadings = await _db.MeterReadings
+        var latestTs = await _db.MeterReadings
             .AsNoTracking()
             .Where(r => r.MeterId == meterId)
-            .OrderBy(r => r.ReadingTimestamp)
-            .ToListAsync(ct);
+            .MaxAsync(r => (DateTime?)r.ReadingTimestamp, ct) ?? DateTime.UtcNow;
 
-        var latestTs = allReadings.LastOrDefault()?.ReadingTimestamp ?? DateTime.UtcNow;
         var effectiveEnd = endDate?.ToUniversalTime() ?? latestTs;
-        var defaultDays = normalizedRange.Equals("Day", StringComparison.OrdinalIgnoreCase) ? 1
+        var isDay = normalizedRange.Equals("Day", StringComparison.OrdinalIgnoreCase);
+        var defaultDays = isDay ? 1
             : normalizedRange.Equals("Month", StringComparison.OrdinalIgnoreCase) ? 30
             : 7;
         var effectiveStart = startDate?.ToUniversalTime() ?? effectiveEnd.AddDays(-defaultDays);
-
-        var currentReadings = allReadings
-            .Where(r => r.ReadingTimestamp >= effectiveStart && r.ReadingTimestamp <= effectiveEnd)
-            .ToList();
-
         var periodSpan = effectiveEnd - effectiveStart;
         var prevStart = effectiveStart - periodSpan;
-        var previousReadings = allReadings
-            .Where(r => r.ReadingTimestamp >= prevStart && r.ReadingTimestamp < effectiveStart)
+
+        // Chart series: one snapshot per hour (Day) or per day (Week/Month), so the number of
+        // points is bounded by the window (max ~24 or ~31) regardless of reading frequency.
+        var bucket = isDay ? ReadingSnapshots.Bucket.Hour : ReadingSnapshots.Bucket.Day;
+        var currentSnapshots = await ReadingSnapshots.LastPerBucketAsync(
+            _db, meterId, effectiveStart, effectiveEnd, bucket, ct);
+        var previousSnapshots = (await ReadingSnapshots.LastPerBucketAsync(
+                _db, meterId, prevStart, effectiveStart, bucket, ct))
+            .Where(r => r.ReadingTimestamp < effectiveStart)
             .ToList();
 
-        var currentSeries = BuildReadingDeltaSeries(currentReadings, normalizedRange);
-        var previousSeries = BuildReadingDeltaSeries(previousReadings, normalizedRange);
+        var currentSeries = BuildReadingDeltaSeries(currentSnapshots, normalizedRange);
+        var previousSeries = BuildReadingDeltaSeries(previousSnapshots, normalizedRange);
 
+        // Table rows: the latest raw readings in the window (capped), newest first.
+        var currentReadings = await ReadingSnapshots.LatestAsync(
+            _db, meterId, MaxReadingRows, effectiveStart, effectiveEnd, ct);
         var rows = new List<MeterReadingRowDto>();
         for (int i = 0; i < currentReadings.Count; i++)
         {
             var r = currentReadings[i];
             decimal diff = i == 0
                 ? 0m
-                : Math.Round(r.ReadingValue - currentReadings[i - 1].ReadingValue, 2);
+                : Math.Round(r.ReadingValue - currentReadings[i - 1].ReadingValue, 4);
             rows.Add(new MeterReadingRowDto(r.ReadingTimestamp, r.ReadingValue, diff, r.Notes));
         }
         rows.Reverse();
@@ -336,7 +351,8 @@ public sealed class EndUserReadService : IEndUserReadService
                 n.Title,
                 n.Message,
                 n.IsRead,
-                n.Timestamp))
+                n.Timestamp,
+                n.AlertId))
             .ToListAsync(ct);
     }
 

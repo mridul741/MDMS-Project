@@ -52,9 +52,13 @@ export function StatusBadge({
       ? "success"
       : value === "Critical"
         ? "critical"
-        : value === "Warning" || value === "Pending"
+        : value === "Warning" ||
+            value === "Pending" ||
+            value === "High" ||
+            value === "Medium" ||
+            value === "Open"
           ? "warning"
-          : value === "Low"
+          : value === "Low" || value === "Acknowledged"
             ? "info"
             : "muted";
 

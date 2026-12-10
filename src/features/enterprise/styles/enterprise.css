@@ -2034,6 +2034,34 @@
   font-size: 13px;
 }
 
+/* Live sync pill inside the dark hero card */
+.command-date .command-live-sync {
+  border-color: #ffffff38;
+  background: #ffffff14;
+  color: #dbeafe;
+  font-size: 11px;
+}
+
+.command-date .command-live-sync span {
+  color: inherit;
+  font-size: inherit;
+  letter-spacing: normal;
+}
+
+.command-date .command-live-sync time {
+  color: #ffffff;
+}
+
+.command-date .command-live-sync .mdms-live-sync-detail {
+  color: #bfdbfe;
+}
+
+.command-date .command-live-sync.mdms-live-sync-error {
+  border-color: #fcd34d;
+  background: #78350f66;
+  color: #fde68a;
+}
+
 .command-kpis {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -3912,4 +3940,143 @@
   .enterprise-layout .meter-legend {
     width: 100%;
   }
+}
+/* ---- Zone map alert badges (components/ZoneMap.tsx) ---- */
+.zone-map-alert-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.zone-map-alert-badge i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.zone-map-alert-critical {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.zone-map-alert-open {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.zone-map-alert-clear {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.zone-map-card {
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--mdms-border, #e5e7eb);
+  border-left-width: 4px;
+}
+
+.zone-map-card-critical {
+  border-left-color: #dc2626;
+}
+
+.zone-map-card-open {
+  border-left-color: #d97706;
+}
+
+.zone-map-card-clear {
+  border-left-color: #16a34a;
+}
+
+.zone-map-badges {
+  margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.zone-map-badge-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--mdms-border, #e5e7eb);
+  border-radius: 10px;
+  color: inherit;
+  font-size: 12px;
+  text-decoration: none;
+}
+
+.zone-map-badge-link:hover,
+.zone-map-badge-link:focus-visible {
+  border-color: #94a3b8;
+}
+
+/* ---- Audit log page (pages/AuditLogs.tsx) ---- */
+.audit-hero .mdms-live-sync {
+  align-self: flex-start;
+}
+
+.audit-actor {
+  display: block;
+  font-weight: 600;
+}
+
+.audit-sub {
+  display: block;
+  color: var(--mdms-muted, #64748b);
+  font-size: 11px;
+}
+
+.audit-description {
+  display: block;
+  margin-top: 4px;
+  max-width: 46ch;
+  color: var(--mdms-muted, #475569);
+  font-size: 12px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.audit-meta {
+  margin-top: 4px;
+  font-size: 11px;
+}
+
+.audit-meta summary {
+  cursor: pointer;
+  color: var(--mdms-primary, #4f46e5);
+}
+
+.audit-meta pre {
+  max-width: 46ch;
+  max-height: 180px;
+  margin: 6px 0 0;
+  padding: 8px;
+  overflow: auto;
+  border-radius: 6px;
+  background: var(--mdms-surface-muted, #f1f5f9);
+  font-size: 11px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.audit-date-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--mdms-muted, #64748b);
+}
+
+.audit-reset-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }

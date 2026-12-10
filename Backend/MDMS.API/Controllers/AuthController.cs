@@ -1,5 +1,6 @@
 using MDMS.Application.DTOs.Auth;
 using MDMS.Application.Interfaces;
+using MDMS.Domain.Services;
 using MDMS.Infrastructure.Data;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -14,19 +15,54 @@ public sealed class AuthController : ControllerBase
     private readonly IAuthService _authService;
     private readonly ICurrentUserService _currentUserService;
     private readonly MdmsDbContext _db;
+    private readonly IAuditLogger _audit;
 
-    public AuthController(IAuthService authService, ICurrentUserService currentUserService, MdmsDbContext db)
+    public AuthController(
+        IAuthService authService,
+        ICurrentUserService currentUserService,
+        MdmsDbContext db,
+        IAuditLogger audit)
     {
         _authService = authService;
         _currentUserService = currentUserService;
         _db = db;
+        _audit = audit;
     }
 
     [AllowAnonymous]
     [HttpPost("login")]
     public async Task<IActionResult> Login([FromBody] LoginRequestDto request, CancellationToken ct)
     {
-        var result = await _authService.LoginAsync(request, ct);
+        LoginResponseDto result;
+        try
+        {
+            result = await _authService.LoginAsync(request, ct);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            // Failed sign-in: record the attempted email (never the password), then rethrow.
+            var attempted = request.Email?.Trim() ?? string.Empty;
+            await _audit.LogAsync(new AuditEntry(
+                AuditActions.Login,
+                "Session",
+                attempted,
+                $"Failed sign-in for {attempted}: {exception.Message}",
+                Success: false,
+                ActorName: attempted.Length > 0 ? attempted : "unknown",
+                ActorRole: "Unknown",
+                Metadata: new Dictionary<string, object?> { ["ip"] = HttpContext.Connection.RemoteIpAddress?.ToString() }), ct);
+            throw;
+        }
+
+        await _audit.LogAsync(new AuditEntry(
+            AuditActions.Login,
+            "Session",
+            result.Email,
+            $"{result.Name} signed in",
+            ActorId: result.UserId,
+            ActorName: result.Name,
+            ActorRole: result.Role,
+            Metadata: new Dictionary<string, object?> { ["ip"] = HttpContext.Connection.RemoteIpAddress?.ToString() }), ct);
         return Ok(result);
     }
 
@@ -76,6 +112,19 @@ public sealed class AuthController : ControllerBase
             ?? throw new UnauthorizedAccessException("Authenticated user not found.");
 
         await _authService.LogoutAsync(identityUserId, ct);
+
+        var current = await _currentUserService.GetCurrentUserAsync(ct);
+        if (current is not null)
+        {
+            await _audit.LogAsync(new AuditEntry(
+                AuditActions.Logout,
+                "Session",
+                null,
+                "Signed out",
+                ActorId: current.DomainUserId,
+                ActorRole: current.Role), ct);
+        }
+
         return Ok(new AuthMessageResponseDto("Logged out successfully."));
     }
 

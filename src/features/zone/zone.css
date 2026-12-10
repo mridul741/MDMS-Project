@@ -650,6 +650,32 @@
   font-weight: 450;
 }
 
+.zone-overview-label .mdms-live-sync {
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 450;
+}
+
+.zone-overview-label .mdms-live-sync span {
+  margin-left: 0;
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+.zone-overview-label .mdms-live-sync .mdms-live-sync-detail {
+  color: var(--zone-muted);
+}
+
+.zone-positive-note.zone-readings-stale {
+  background: var(--zone-warning-bg, #fff5df);
+  color: var(--zone-warning, #a5690a);
+}
+
+.zone-positive-note.zone-readings-stale > i {
+  background: currentColor;
+}
+
 .zone-stats-grid {
   margin-bottom: 20px;
   display: grid;
@@ -2077,6 +2103,10 @@
     flex-wrap: wrap;
   }
 
+  .zone-overview-label .mdms-live-sync {
+    margin-left: 0;
+  }
+
   .zone-stats-grid {
     grid-template-columns: 1fr;
     gap: 10px;
@@ -2240,4 +2270,188 @@
     scroll-behavior: auto !important;
     transition-duration: .01ms !important;
   }
+}
+
+/* ---- Alert lifecycle (pages/Alerts.tsx) ---- */
+.zone-table tr.zone-alert-row-critical > td {
+  background: var(--zone-danger-bg, #fff0ef);
+}
+
+.zone-table tr.zone-alert-row-critical > td:first-child {
+  box-shadow: inset 3px 0 0 var(--zone-danger, #c23e49);
+}
+
+.zone-alert-critical-banner {
+  margin-bottom: 16px;
+  padding: 11px 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid var(--zone-danger, #c23e49);
+  border-radius: 10px;
+  background: var(--zone-danger-bg, #fff0ef);
+  color: var(--zone-danger, #c23e49);
+  font-size: 13px;
+}
+
+.zone-alert-critical-banner span {
+  flex: 1 1 220px;
+  color: var(--zone-text, #1d2939);
+}
+
+.zone-alert-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.zone-alert-action-acknowledge {
+  border-color: var(--zone-info, #4168c9);
+  color: var(--zone-info, #4168c9);
+}
+
+.zone-alert-action-resolve {
+  border-color: var(--zone-success, #16835d);
+  color: var(--zone-success, #16835d);
+}
+
+.zone-alert-measure {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.zone-alert-modal-actions {
+  margin-top: 16px;
+  justify-content: flex-end;
+}
+
+.zone-alert-notes {
+  margin-top: 16px;
+}
+
+.zone-alert-notes h3 {
+  margin: 0 0 8px;
+  font-size: 13px;
+}
+
+.zone-alert-notes ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+
+.zone-alert-notes li {
+  padding: 9px 11px;
+  border: 1px solid var(--zone-border, #e5e9f0);
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.zone-alert-notes li span {
+  color: var(--zone-muted, #748094);
+}
+
+.zone-alert-notes li p {
+  margin: 4px 0 0;
+  color: var(--zone-text, #1d2939);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.zone-alert-action-form {
+  display: grid;
+  gap: 8px;
+}
+
+.zone-alert-action-form label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--zone-text, #1d2939);
+}
+
+.zone-alert-description-text {
+  margin: 0 0 6px;
+  color: var(--zone-muted, #748094);
+  font-size: 13px;
+}
+
+.zone-note-field {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 11px;
+  border: 1px solid var(--zone-border, #e5e9f0);
+  border-radius: 8px;
+  background: var(--zone-card, #fff);
+  color: var(--zone-text, #1d2939);
+  font: inherit;
+  font-size: 13px;
+  resize: vertical;
+}
+
+.zone-note-field:focus-visible {
+  outline: 2px solid var(--zone-info, #4168c9);
+  outline-offset: 1px;
+}
+
+.zone-note-field[aria-invalid="true"] {
+  border-color: var(--zone-danger, #c23e49);
+}
+
+.zone-note-hint {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--zone-muted, #748094);
+  font-size: 11px;
+}
+
+.zone-error-text,
+.zone-required {
+  color: var(--zone-danger, #c23e49);
+}
+
+.zone-alert-form-actions {
+  margin-top: 6px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.zone-alert-deliveries ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+
+.zone-alert-deliveries li {
+  padding: 7px 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  border: 1px solid var(--zone-border, #e5e9f0);
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.zone-delivery-who {
+  flex: 1 1 180px;
+  color: var(--zone-text, #1d2939);
+}
+
+.zone-delivery-channel {
+  min-width: 48px;
+  font-weight: 600;
+  color: var(--zone-text, #1d2939);
+}
+
+.zone-delivery-detail {
+  flex-basis: 100%;
+  color: var(--zone-muted, #748094);
+  overflow-wrap: anywhere;
 }

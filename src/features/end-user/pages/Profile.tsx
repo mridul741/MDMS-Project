@@ -6,6 +6,10 @@ import { ErrorState, LoadingState } from "../../../shared/components/SharedCompo
 import { useToast } from "../../../shared/components/useToast";
 import { useAuth } from "../../auth/context/useAuth";
 import { storeUser } from "../../auth/services/authService";
+import {
+  getNotificationPreferences,
+  saveNotificationPreferences,
+} from "../../../shared/services/notificationPreferencesService";
 import type { EndUserProfileRecord } from "../services/endUserPortalService";
 
 type ProfileTab = "Personal Information" | "Security" | "Notifications";
@@ -36,6 +40,7 @@ function Profile() {
 
   const [emailNotifications, setEmailNotifications] = useState(true);
   const [smsNotifications, setSmsNotifications] = useState(false);
+  const [inAppNotifications, setInAppNotifications] = useState(true);
   const [billReminders, setBillReminders] = useState(true);
   const [consumptionAlerts, setConsumptionAlerts] = useState(true);
   const [savingNotifications, setSavingNotifications] = useState(false);
@@ -44,10 +49,13 @@ function Profile() {
     if (!user) return;
     let active = true;
 
-    API.get<EndUserProfileRecord>("/settings/profile", {
-      params: { userId: user.id },
-    })
-      .then((response) => {
+    Promise.all([
+      API.get<EndUserProfileRecord>("/settings/profile", {
+        params: { userId: user.id },
+      }),
+      getNotificationPreferences(),
+    ])
+      .then(([response, preferences]) => {
         if (!active) return;
         const data = response.data;
         setProfile(data);
@@ -55,12 +63,12 @@ function Profile() {
         setEmail(data.email ?? "");
         setPhone(data.phone ?? "");
         setAddress(data.address ?? "");
-        setEmailNotifications(data.notificationPreferences?.email ?? true);
-        setSmsNotifications(data.notificationPreferences?.sms ?? false);
+        // Saved channel preferences (also used for automatic meter-alert notifications).
+        setEmailNotifications(preferences.emailEnabled);
+        setSmsNotifications(preferences.smsEnabled);
+        setInAppNotifications(preferences.inAppEnabled);
+        setConsumptionAlerts(preferences.alertNotificationsEnabled);
         setBillReminders(data.notificationPreferences?.billReminders ?? true);
-        setConsumptionAlerts(
-          data.notificationPreferences?.consumptionAlerts ?? true,
-        );
         setLoadState({ userId: user.id });
       })
       .catch((cause: unknown) => {
@@ -168,18 +176,21 @@ function Profile() {
     if (savingNotifications) return;
     setSavingNotifications(true);
     try {
-      const notificationPreferences = {
-        email: emailNotifications,
-        sms: smsNotifications,
-        billReminders,
-        consumptionAlerts,
-      };
-      await API.put("/settings/profile", {
-        name: profile.name,
-        emailNotifications,
-        smsNotifications,
+      const saved = await saveNotificationPreferences({
+        emailEnabled: emailNotifications,
+        smsEnabled: smsNotifications,
+        inAppEnabled: inAppNotifications,
+        alertNotificationsEnabled: consumptionAlerts,
       });
-      setProfile({ ...profile, notificationPreferences });
+      setProfile({
+        ...profile,
+        notificationPreferences: {
+          email: saved.emailEnabled,
+          sms: saved.smsEnabled,
+          billReminders,
+          consumptionAlerts: saved.alertNotificationsEnabled,
+        },
+      });
       toast.success("Notification preferences saved.");
     } catch (cause) {
       console.error("Unable to save notification preferences.", cause);
@@ -398,6 +409,19 @@ function Profile() {
 
               <div className="notification-setting">
                 <div>
+                  <strong>In-app Notifications</strong>
+                  <p>Show notifications in the bell and on the Notifications page.</p>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={inAppNotifications}
+                  onChange={(e) => setInAppNotifications(e.target.checked)}
+                  aria-label="In-app notifications"
+                />
+              </div>
+
+              <div className="notification-setting">
+                <div>
                   <strong>Bill Payment Reminders</strong>
                   <p>Get reminders about upcoming bill payments.</p>
                 </div>
@@ -411,8 +435,11 @@ function Profile() {
 
               <div className="notification-setting">
                 <div>
-                  <strong>Consumption Alerts</strong>
-                  <p>Get notified about unusual electricity usage.</p>
+                  <strong>Meter &amp; Consumption Alerts</strong>
+                  <p>
+                    Get notified when an alert is raised on your meter (unusual usage, no
+                    readings). Uses the channels above.
+                  </p>
                 </div>
                 <input
                   type="checkbox"

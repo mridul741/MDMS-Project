@@ -1,6 +1,11 @@
 export type RecordStatus = "Active" | "Deactivated";
-export type AlertSeverity = "Critical" | "Warning" | "Low";
-export type AlertStatus = "Pending" | "Resolved";
+export type AlertSeverity = "Critical" | "High" | "Medium" | "Low";
+export type AlertStatus = "Open" | "Acknowledged" | "Resolved";
+export type AlertRule =
+  | "HIGH_CONSUMPTION"
+  | "LOW_CONSUMPTION"
+  | "ABNORMAL_FREQUENCY"
+  | "INACTIVE_METER";
 export type ConsumptionRange = "Day" | "Week" | "Month" | "Year";
 
 export interface ZoneUser {
@@ -40,16 +45,45 @@ export interface ZoneMeter {
   address: string;
 }
 
+export interface ZoneAlertNote {
+  author: string;
+  text: string;
+  createdAt: string;
+}
+
 export interface ZoneAlert {
   id: string;
+  /** Meter number when known (used for display and meter links), else the numeric id. */
   meterId: string;
+  meterNumber: string;
+  customerId: string;
   customerName: string;
   zoneId: string;
+  /** Automatic rule code, or null for manually created alerts. */
+  rule: AlertRule | null;
+  /** Alert title, e.g. "High consumption". */
   type: string;
   description: string;
   severity: AlertSeverity;
   status: AlertStatus;
+  value: number | null;
+  threshold: number | null;
   createdAt: string;
+  acknowledgedAt: string | null;
+  acknowledgedBy: string | null;
+  resolvedAt: string | null;
+  resolvedBy: string | null;
+  notes: ZoneAlertNote[];
+}
+
+/** Alert roll-up counts (unresolved = open + acknowledged; critical = unresolved critical). */
+export interface AlertSummary {
+  open: number;
+  acknowledged: number;
+  resolved: number;
+  unresolved: number;
+  critical: number;
+  byZone: Array<{ zoneId: number; open: number; acknowledged: number; critical: number }>;
 }
 
 export interface ConsumptionPoint {
@@ -115,6 +149,10 @@ export interface ListQuery {
   search?: string;
   status?: string;
   severity?: string;
+  /** Alerts only: rule code filter. */
+  rule?: string;
+  /** Alerts only: meter number or id filter. */
+  meter?: string;
   sort?: string;
   order?: "asc" | "desc";
 }

@@ -10,6 +10,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { LiveSyncIndicator } from "../../../shared/components/LiveSyncIndicator";
 import { ErrorState, LoadingState } from "../../../shared/components/SharedComponents";
 import type {
   BillDayRecord,
@@ -19,19 +20,25 @@ import type {
   PaymentRecord,
   ZoneRecord,
 } from "../../../shared/contracts/data";
+import { usePolling } from "../../../shared/hooks/usePolling";
 import { APP_ROUTES } from "../../../shared/routes/routePaths";
+import {
+  fetchLiveReadings,
+  type LiveReadings,
+} from "../../../shared/services/liveReadingsService";
 import {
   aggregateDayHourly,
   aggregateMonthWeekly,
   aggregateWeekDaily,
   aggregateYearMonthly,
+  getLatestReadingDate,
+  todayUtcDate,
   type ChartRange,
 } from "../../../shared/utils/readingCharts";
 import { useAuth } from "../../auth/context/useAuth";
 import {
   getCustomerBills,
   getCustomerDailyReadings,
-  getCustomerHourlyReadings,
   getCustomerMeters,
   getZoneById,
 } from "../services/endUserPortalService";
@@ -42,6 +49,7 @@ function formatCurrency(amount: number): string {
 }
 
 const CHART_RANGES: readonly ChartRange[] = ["Day", "Week", "Month", "Year"];
+const NO_HOURLY_READINGS: HourlyReadingRecord[] = [];
 
 function Dashboard() {
   const { user } = useAuth();
@@ -50,8 +58,14 @@ function Dashboard() {
   const [bills, setBills] = useState<BillRecord[]>([]);
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
   const [dailyReadings, setDailyReadings] = useState<BillDayRecord[]>([]);
-  const [hourlyReadings, setHourlyReadings] = useState<HourlyReadingRecord[]>([]);
   const [zone, setZone] = useState<ZoneRecord | null>(null);
+
+  // Live consumption: hourly kWh for yesterday + today, refreshed about every 10 s.
+  const live = usePolling<LiveReadings>(
+    (context) => fetchLiveReadings({ customerId: user?.id }, context),
+    { enabled: Boolean(user), key: user?.id },
+  );
+  const hourlyReadings = live.data?.hourly ?? NO_HOURLY_READINGS;
   const [range, setRange] = useState<ChartRange>("Week");
   const [selectedMeterId, setSelectedMeterId] = useState("All");
   const [loadState, setLoadState] = useState<{ userId: string; error?: string } | null>(null);
@@ -67,16 +81,14 @@ function Dashboard() {
       getCustomerBills(user.id),
       getCustomerPayments(user.id),
       getCustomerDailyReadings(user.id),
-      getCustomerHourlyReadings(user.id),
       user.zoneId ? getZoneById(user.zoneId) : Promise.resolve(null),
     ])
-      .then(([metersRes, billsRes, paymentsRes, dailyRes, hourlyRes, zoneRes]) => {
+      .then(([metersRes, billsRes, paymentsRes, dailyRes, zoneRes]) => {
         if (!active) return;
         setMeters(metersRes.data);
         setBills(billsRes.data);
         setPayments(paymentsRes);
         setDailyReadings(dailyRes.data);
-        setHourlyReadings(hourlyRes.data);
         setZone(zoneRes ? zoneRes.data : null);
         setLoadState({ userId: user.id });
       })
@@ -95,6 +107,12 @@ function Dashboard() {
     };
   }, [user]);
 
+  // Latest date with data, never in the future (daily records run to month end).
+  const anchorDate = useMemo(() => {
+    const today = todayUtcDate();
+    return getLatestReadingDate(hourlyReadings, dailyReadings, today) ?? today;
+  }, [dailyReadings, hourlyReadings]);
+
   const summary = useMemo(() => {
     const sortedBills = [...bills].sort((a, b) =>
       b.billingPeriod.localeCompare(a.billingPeriod),
@@ -106,16 +124,16 @@ function Dashboard() {
     const unpaidBills = sortedBills.filter((b) => b.status !== "Paid");
     const outstandingBalance = unpaidBills.reduce((sum, b) => sum + b.amount, 0);
 
-    const latestPeriod =
-      dailyReadings.length > 0
-        ? dailyReadings[dailyReadings.length - 1].date.slice(0, 7)
-        : latestBill?.billingPeriod ?? "";
-    const monthUnits =
-      dailyReadings.length > 0
-        ? dailyReadings
-            .filter((r) => r.date.startsWith(latestPeriod))
-            .reduce((sum, r) => sum + r.units, 0)
-        : latestBill?.unitsConsumed ?? 0;
+    // Month-to-date consumption, including today's live readings.
+    const hasReadings = dailyReadings.length > 0 || hourlyReadings.length > 0;
+    const latestPeriod = hasReadings
+      ? anchorDate.slice(0, 7)
+      : latestBill?.billingPeriod ?? "";
+    const monthUnits = hasReadings
+      ? aggregateMonthWeekly(hourlyReadings, dailyReadings, latestPeriod, {
+          customerId: user?.id,
+        }).reduce((sum, week) => sum + week.units, 0)
+      : latestBill?.unitsConsumed ?? 0;
 
     return {
       latestBill,
@@ -125,20 +143,7 @@ function Dashboard() {
       monthUnits,
       latestPeriod,
     };
-  }, [bills, dailyReadings, payments]);
-
-  const anchorDate = useMemo(() => {
-    const hourlyLatest = hourlyReadings.length
-      ? hourlyReadings[hourlyReadings.length - 1].timestamp.slice(0, 10)
-      : "";
-    const dailyLatest = dailyReadings.length
-      ? dailyReadings[dailyReadings.length - 1].date
-      : "";
-    if (hourlyLatest && dailyLatest) {
-      return hourlyLatest > dailyLatest ? hourlyLatest : dailyLatest;
-    }
-    return hourlyLatest || dailyLatest || "2026-12-01";
-  }, [dailyReadings, hourlyReadings]);
+  }, [anchorDate, bills, dailyReadings, hourlyReadings, payments, user?.id]);
 
   const chartSeries = useMemo(() => {
     if (!user) return [];
@@ -246,9 +251,14 @@ function Dashboard() {
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px", marginBottom: "16px" }}>
           <div>
             <h2 style={{ margin: "0 0 4px", fontSize: "18px" }}>Consumption Overview</h2>
-            <p style={{ margin: 0, fontSize: "13px", color: "var(--mdms-muted, #788397)" }}>
+            <p style={{ margin: "0 0 8px", fontSize: "13px", color: "var(--mdms-muted, #788397)" }}>
               Calculated from recorded meter readings ({range} · {anchorDate})
             </p>
+            <LiveSyncIndicator
+              lastSyncedAt={live.lastSuccessAt}
+              error={live.error}
+              latestReadingAt={live.data?.status.latestReadingAt}
+            />
           </div>
           <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
             {meters.length > 1 && (

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Activity,
   Bell,
@@ -29,7 +29,11 @@ import {
   NOTIFICATIONS_UPDATED_EVENT,
   type AppNotification,
 } from "../services/notificationService";
+import { startPoller } from "../utils/poller";
 import "./AppLayout.css";
+
+/** How often the header bell checks for new notifications. */
+const NOTIFICATION_POLL_INTERVAL_MS = 30_000;
 
 export default function AppLayout({ role }: { role: WorkspaceRole }) {
   const [collapsed, setCollapsed] = useState(false);
@@ -57,37 +61,23 @@ export default function AppLayout({ role }: { role: WorkspaceRole }) {
     location.pathname.startsWith(path),
   );
 
-  const loadNotifications = useCallback(async () => {
-    if (!user) return;
-    try {
-      const items = await getNotificationsForUser(user);
-      setNotifications(items);
-    } catch (cause) {
-      console.error("Unable to load header notifications.", cause);
-    }
-  }, [user]);
-
+  // Poll the bell so alert notifications created by the backend appear without a reload
+  // (paused while the tab is hidden; an in-page update event refreshes immediately).
   useEffect(() => {
     if (!user) return;
-    let active = true;
-
-    getNotificationsForUser(user)
-      .then((items) => {
-        if (active) setNotifications(items);
-      })
-      .catch((cause: unknown) => {
-        console.error("Unable to load header notifications.", cause);
-      });
-
-    const handleRefresh = () => {
-      void loadNotifications();
-    };
+    const poller = startPoller<AppNotification[]>({
+      intervalMs: NOTIFICATION_POLL_INTERVAL_MS,
+      fetch: () => getNotificationsForUser(user),
+      onSuccess: setNotifications,
+      onError: (cause) => console.error("Unable to load header notifications.", cause),
+    });
+    const handleRefresh = () => poller.pollNow();
     window.addEventListener(NOTIFICATIONS_UPDATED_EVENT, handleRefresh);
     return () => {
-      active = false;
+      poller.stop();
       window.removeEventListener(NOTIFICATIONS_UPDATED_EVENT, handleRefresh);
     };
-  }, [loadNotifications, user]);
+  }, [user]);
 
   useEffect(() => {
     if (!bellOpen) return;
@@ -106,6 +96,14 @@ export default function AppLayout({ role }: { role: WorkspaceRole }) {
       document.removeEventListener("keydown", handleEscape);
     };
   }, [bellOpen]);
+
+  // Where a meter-alert notification leads: zone admins act on it, customers see their alerts.
+  const alertPagePath =
+    role === "zone"
+      ? APP_ROUTES.zone.alerts
+      : role === "end-user"
+        ? APP_ROUTES.user.notifications
+        : null;
 
   const unreadNotifications = notifications.filter((item) => !item.read);
   const unreadCount = unreadNotifications.length;
@@ -280,6 +278,15 @@ export default function AppLayout({ role }: { role: WorkspaceRole }) {
                             <strong>{item.title}</strong>
                             <p>{item.message}</p>
                             <small>{new Date(item.createdAt).toLocaleString("en-IN")}</small>
+                            {item.type === "MeterAlert" && alertPagePath && (
+                              <Link
+                                className="mdms-notification-alert-link"
+                                to={alertPagePath}
+                                onClick={() => setBellOpen(false)}
+                              >
+                                {t("View alert")}
+                              </Link>
+                            )}
                           </div>
                           {!item.read && (
                             <button

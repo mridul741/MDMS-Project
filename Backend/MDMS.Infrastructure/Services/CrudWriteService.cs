@@ -486,19 +486,17 @@ public sealed class CrudWriteService : ICrudWriteService
         user.Phone = request.Phone.Trim();
         user.Version++;
 
-        if (user.NotificationPreference is null)
+        // Only change notification flags that were sent; the personal-info form omits them
+        // and must not switch notifications off as a side effect.
+        user.NotificationPreference ??= new UserNotificationPreference { UserId = user.Id };
+        if (request.EmailNotificationsEnabled is { } emailEnabled)
         {
-            user.NotificationPreference = new UserNotificationPreference
-            {
-                UserId = user.Id,
-                EmailEnabled = request.EmailNotificationsEnabled,
-                SmsEnabled = request.SmsNotificationsEnabled
-            };
+            user.NotificationPreference.EmailEnabled = emailEnabled;
         }
-        else
+
+        if (request.SmsNotificationsEnabled is { } smsEnabled)
         {
-            user.NotificationPreference.EmailEnabled = request.EmailNotificationsEnabled;
-            user.NotificationPreference.SmsEnabled = request.SmsNotificationsEnabled;
+            user.NotificationPreference.SmsEnabled = smsEnabled;
         }
 
         await AddAuditAsync(actor.DomainUserId, "UPDATE_PROFILE", $"User/{user.Email}", AuditStatus.Success, ct);
@@ -575,6 +573,17 @@ public sealed class CrudWriteService : ICrudWriteService
         setting.TimeZone = request.TimeZone.Trim();
         setting.DefaultLanguage = request.DefaultLanguage.Trim();
         setting.Currency = request.Currency.Trim();
+        if (request.DateFormat is { } dateFormat)
+        {
+            if (!EnterpriseDateFormats.IsValid(dateFormat.Trim()))
+            {
+                throw new ArgumentException(
+                    $"DateFormat must be one of: {string.Join(", ", EnterpriseDateFormats.All)}.");
+            }
+
+            setting.DateFormat = dateFormat.Trim();
+        }
+
         setting.DefaultEmailNotifications = request.DefaultEmailNotifications;
         setting.DefaultSmsNotifications = request.DefaultSmsNotifications;
         setting.Version++;
@@ -585,7 +594,7 @@ public sealed class CrudWriteService : ICrudWriteService
         return new EnterpriseSettingDto(
             setting.DataRetentionDays, setting.AutoLogoutMinutes, setting.AuditLogRetentionDays,
             setting.TimeZone, setting.DefaultLanguage, setting.Currency,
-            setting.DefaultEmailNotifications, setting.DefaultSmsNotifications);
+            setting.DefaultEmailNotifications, setting.DefaultSmsNotifications, setting.DateFormat);
     }
 
     private async Task SyncIdentityActiveStateAsync(int? identityUserId, bool isActive)

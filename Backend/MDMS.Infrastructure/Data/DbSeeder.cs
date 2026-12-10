@@ -352,11 +352,11 @@ public static class DbSeeder
         var alertTemplates = new[]
         {
             ("High Consumption Spike", "Meter exceeded zone high-consumption threshold.", "Threshold", AlertSeverity.Critical),
-            ("Communication Timeout", "Meter missed scheduled interval sync.", "Connectivity", AlertSeverity.Warning),
+            ("Communication Timeout", "Meter missed scheduled interval sync.", "Connectivity", AlertSeverity.Medium),
             ("Voltage Fluctuation", "Abnormal voltage detected on feeder line.", "PowerQuality", AlertSeverity.Critical),
-            ("Low Consumption Notice", "Unusually low reading pattern recorded.", "Threshold", AlertSeverity.Info),
+            ("Low Consumption Notice", "Unusually low reading pattern recorded.", "Threshold", AlertSeverity.Low),
             ("Tamper Event Flagged", "Enclosure sensor reported brief open event.", "Security", AlertSeverity.Critical),
-            ("Scheduled Firmware Check", "Routine meter health check completed.", "Maintenance", AlertSeverity.Info)
+            ("Scheduled Firmware Check", "Routine meter health check completed.", "Maintenance", AlertSeverity.Low)
         };
 
         var alerts = new List<Alert>();
@@ -409,34 +409,8 @@ public static class DbSeeder
         }
         db.Notifications.AddRange(notifications);
 
-        // 10. AuditLogs (35 entries)
-        var auditActions = new[]
-        {
-            ("VIEW_DASHBOARD", "EnterpriseDashboard"),
-            ("EXPORT_PREVIEW", "ZoneConsumptionReport"),
-            ("VIEW_METER", "Meter/MTR-1001"),
-            ("VIEW_BILL", "Bill/INV-2026-11"),
-            ("CHECK_SETTINGS", "ZoneSettings"),
-            ("LOGIN_ATTEMPT", "AuthSession")
-        };
-
-        var auditLogs = new List<AuditLog>();
-        for (int l = 1; l <= 35; l++)
-        {
-            var actor = l % 5 == 0 ? enterpriseAdmin : zoneAdmins[l % zoneAdmins.Count];
-            var (action, resource) = auditActions[l % auditActions.Length];
-            auditLogs.Add(new AuditLog
-            {
-                LogCode = $"LOG-{l:D4}",
-                Timestamp = nowUtc.AddHours(-l * 3),
-                UserId = actor.Id,
-                UserName = actor.Name,
-                Action = action,
-                Resource = resource,
-                Status = l % 11 == 0 ? AuditStatus.Failed : AuditStatus.Success
-            });
-        }
-        db.AuditLogs.AddRange(auditLogs);
+        // 10. AuditLogs: none are seeded. The audit log only contains real events
+        //     (sign-ins, changes, alerts, imports/exports) written via IAuditLogger / logAudit.
 
         // 11. EnterpriseSettings (1 record)
         db.EnterpriseSettings.Add(new EnterpriseSetting

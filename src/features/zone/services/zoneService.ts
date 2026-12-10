@@ -5,14 +5,21 @@ import {
   getPagedResource,
 } from "../../../shared/services/listQuery";
 import {
+  fetchLiveReadings,
+  type LiveReadings,
+} from "../../../shared/services/liveReadingsService";
+import type { PollContext } from "../../../shared/utils/poller";
+import {
   aggregateDayHourly,
   aggregateMonthWeekly,
   aggregateWeekDaily,
   aggregateYearMonthly,
   getLatestReadingDate,
+  todayUtcDate,
 } from "../../../shared/utils/readingCharts";
 import { getStoredUser } from "../../auth/services/authLogic";
 import {
+  type AlertSummary,
   type ConsumptionPoint,
   type ListQuery,
   type MeterReading,
@@ -103,17 +110,43 @@ export const getZoneStats = () =>
     return { data: [stats] };
   });
 
-export const getConsumption = async (range: "Day" | "Week" | "Month" | "Year") => {
+type ConsumptionRange = "Day" | "Week" | "Month" | "Year";
+
+/** Daily consumption records for the admin's zone (changes rarely; load once per page). */
+export const getZoneDailyReadings = async () => {
   const zoneId = getActiveZoneId();
-  const [hourlyRes, dailyRes] = await Promise.all([
-    API.get<HourlyReadingRecord[]>("/hourlyReadings"),
-    API.get<BillDayRecord[]>("/billDays"),
+  const response = await API.get<BillDayRecord[]>("/billDays");
+  return response.data.filter((r) => !zoneId || r.zoneId === zoneId);
+};
+
+/** Live hourly consumption for the admin's zone, summed per zone (max 48 points). */
+export const getZoneLiveReadings = (context: PollContext<LiveReadings>) =>
+  fetchLiveReadings({ zoneId: getActiveZoneId(), groupBy: "zone" }, context);
+
+export const getConsumption = async (range: ConsumptionRange) => {
+  const [hourlyRes, daily] = await Promise.all([
+    API.get<HourlyReadingRecord[]>("/hourlyReadings", {
+      params: { zoneId: getActiveZoneId(), groupBy: "zone" },
+    }),
+    getZoneDailyReadings(),
   ]);
+  return { data: buildZoneConsumption(range, hourlyRes.data, daily) };
+};
 
-  const hourly = hourlyRes.data.filter((r) => !zoneId || r.zoneId === zoneId);
-  const daily = dailyRes.data.filter((r) => !zoneId || r.zoneId === zoneId);
+/**
+ * Chart points for the zone consumption chart: current period vs the previous one.
+ * Pure apart from "today", so it can run on every live poll without refetching daily data.
+ */
+export const buildZoneConsumption = (
+  range: ConsumptionRange,
+  hourlyReadings: HourlyReadingRecord[],
+  dailyReadings: BillDayRecord[],
+): ConsumptionPoint[] => {
+  const zoneId = getActiveZoneId();
+  const hourly = hourlyReadings.filter((r) => !zoneId || r.zoneId === zoneId);
+  const daily = dailyReadings.filter((r) => !zoneId || r.zoneId === zoneId);
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayUtcDate();
   const latestTs = getLatestReadingDate(hourly, daily, today) ?? today;
   const previousDate = new Date(`${latestTs}T00:00:00Z`);
   previousDate.setUTCDate(previousDate.getUTCDate() - (range === "Week" ? 7 : 1));
@@ -137,7 +170,7 @@ export const getConsumption = async (range: "Day" | "Week" | "Month" | "Year") =
         : previousTs,
   );
 
-  const points: ConsumptionPoint[] = currentBuckets.map((bucket, index) => ({
+  return currentBuckets.map((bucket, index) => ({
     id: `${range.toLowerCase()}-${index}`,
     zoneId,
     range,
@@ -146,8 +179,6 @@ export const getConsumption = async (range: "Day" | "Week" | "Month" | "Year") =
     usage: Number(bucket.units.toFixed(2)),
     previous: Number((previousBuckets[index]?.units ?? 0).toFixed(2)),
   }));
-
-  return { data: points };
 };
 
 export const getMeters = async (query: ListQuery) => {
@@ -410,66 +441,135 @@ export const getUserMeters = async (userId: string) => {
   };
 };
 
+/** Alert as returned by /api/alerts and the alert action endpoints. */
+interface ApiAlert {
+  id: string;
+  meterId: string;
+  meterNumber: string;
+  customerId: string;
+  customerName: string;
+  zoneId: string;
+  rule: string | null;
+  title: string;
+  description: string;
+  severity: string;
+  status: string;
+  value: number | null;
+  threshold: number | null;
+  createdAt: string;
+  timestamp: string;
+  acknowledgedAt: string | null;
+  acknowledgedBy: string | null;
+  resolvedAt: string | null;
+  resolvedBy: string | null;
+  notes?: Array<{ author: string; text: string; createdAt: string }>;
+}
+
+const SEVERITIES: readonly ZoneAlert["severity"][] = ["Critical", "High", "Medium", "Low"];
+const STATUSES: readonly ZoneAlert["status"][] = ["Open", "Acknowledged", "Resolved"];
+
+const toZoneAlert = (alert: ApiAlert): ZoneAlert => ({
+  id: alert.id,
+  meterId: alert.meterNumber || alert.meterId,
+  meterNumber: alert.meterNumber,
+  customerId: alert.customerId,
+  customerName: alert.customerName,
+  zoneId: alert.zoneId,
+  rule: (alert.rule ?? null) as ZoneAlert["rule"],
+  type: alert.title,
+  description: alert.description,
+  // Legacy names: Warning → Medium, Info → Low.
+  severity: SEVERITIES.includes(alert.severity as ZoneAlert["severity"])
+    ? (alert.severity as ZoneAlert["severity"])
+    : alert.severity === "Warning"
+      ? "Medium"
+      : "Low",
+  status: STATUSES.includes(alert.status as ZoneAlert["status"])
+    ? (alert.status as ZoneAlert["status"])
+    : "Open",
+  value: alert.value ?? null,
+  threshold: alert.threshold ?? null,
+  createdAt: alert.createdAt ?? alert.timestamp,
+  acknowledgedAt: alert.acknowledgedAt ?? null,
+  acknowledgedBy: alert.acknowledgedBy ?? null,
+  resolvedAt: alert.resolvedAt ?? null,
+  resolvedBy: alert.resolvedBy ?? null,
+  notes: alert.notes ?? [],
+});
+
+/**
+ * Paged alerts for the admin's zone. Filters: status (Open / Acknowledged / Resolved, or
+ * "Pending" = not resolved), severity, rule, meter (number or id). Sort "priority" puts
+ * unresolved, most severe alerts first.
+ */
 export const getAlerts = async (query: ListQuery) => {
   const zoneId = getActiveZoneId();
-  const apiStatus = query.status === "Pending" ? "Open" : query.status;
-  const apiSeverity =
-    query.severity === "Low" ? "Info" : query.severity;
   const filters: Record<string, string> = {};
-  if (apiStatus && apiStatus !== "All") filters.status = apiStatus;
-  if (apiSeverity && apiSeverity !== "All") filters.severity = apiSeverity;
+  for (const key of ["status", "severity", "rule", "meter"] as const) {
+    const value = query[key];
+    if (value && value !== "All") filters[key] = value;
+  }
 
-  const response = await getPagedResource<{
-    id: string;
-    meterId: string;
-    meterNumber: string;
-    customerName: string;
-    zoneId: string;
-    title: string;
-    description: string;
-    severity: string;
-    status: string;
-    timestamp: string;
-  }>(
+  const response = await getPagedResource<ApiAlert>(
     "/alerts",
     {
       page: query.page,
       perPage: query.perPage,
       search: query.search,
       filters,
-      sort: query.sort ?? "timestamp",
-      order: query.order ?? "desc",
+      sort: query.sort ?? "priority",
+      order: query.order ?? "asc",
     },
     ["id", "meterId", "title"],
     { zoneId },
-    );
+  );
 
   const paged = response.data;
-  const mapped: ZoneAlert[] = paged.data.map((alert) => ({
-    id: alert.id,
-    meterId: alert.meterNumber || alert.meterId,
-    customerName: alert.customerName,
-    zoneId: alert.zoneId,
-    type: alert.title,
-    description: alert.description,
-    severity: (
-      alert.severity === "Critical"
-        ? "Critical"
-        : ["High", "Medium", "Warning"].includes(alert.severity)
-          ? "Warning"
-          : "Low"
-    ) as ZoneAlert["severity"],
-    status: (alert.status === "Resolved" ? "Resolved" : "Pending") as ZoneAlert["status"],
-    createdAt: alert.timestamp,
-  }));
-
   return {
     data: {
       ...paged,
-      data: mapped,
+      data: paged.data.map(toZoneAlert),
     } as PaginatedResponse<ZoneAlert>,
   };
 };
+
+/** Open / acknowledged / critical counts for the admin's zone. */
+export const getAlertSummary = async () =>
+  (await API.get<AlertSummary>("/alerts/summary")).data;
+
+/** One notification delivery for an alert (simulated email/SMS, or in-app). */
+export interface AlertDelivery {
+  id: number;
+  userId: number;
+  userName: string;
+  role: string;
+  channel: "InApp" | "Email" | "Sms";
+  recipient: string;
+  subject: string;
+  status: "Sent" | "Skipped";
+  reason: string | null;
+  createdAt: string;
+}
+
+/** Who was notified about an alert, on which channel, and whether it was sent or skipped. */
+export const getAlertDeliveries = async (alertId: string) =>
+  (await API.get<AlertDelivery[]>(`/alerts/${encodeURIComponent(alertId)}/deliveries`)).data;
+
+/** Open → Acknowledged (note optional). Returns the updated alert. */
+export const acknowledgeAlert = async (alertId: string, note?: string) =>
+  toZoneAlert(
+    (await API.post<ApiAlert>(`/alerts/${encodeURIComponent(alertId)}/acknowledge`, {
+      note: note?.trim() || null,
+    })).data,
+  );
+
+/** Open/Acknowledged → Resolved (note required). Returns the updated alert. */
+export const resolveAlert = async (alertId: string, note: string) =>
+  toZoneAlert(
+    (await API.post<ApiAlert>(`/alerts/${encodeURIComponent(alertId)}/resolve`, {
+      note: note.trim(),
+    })).data,
+  );
 
 export const getZoneSettings = async () => {
   const zoneId = getNumericActiveZoneId();

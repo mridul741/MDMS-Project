@@ -14,6 +14,12 @@
     "test:billing": "node --test scripts/billing.test.mjs scripts/billing-generation.test.mjs",
     "test:payment": "node --test scripts/payment-service.test.mjs",
     "test:phase3": "node --test scripts/billing.test.mjs scripts/billing-generation.test.mjs scripts/payment-service.test.mjs",
+    "test:simulator": "node --test scripts/reading-simulator.test.mjs",
+    "test:live": "node --test scripts/live-updates.test.mjs",
+    "test:alerts": "node --test scripts/alert-lifecycle.test.mjs",
+    "test:audit": "node --test scripts/audit.test.mjs",
+    "simulate": "node scripts/reading-simulator.mjs",
+    "simulate:fast": "node scripts/reading-simulator.mjs --fast",
     "seed:zone": "node scripts/seed-zone-data.mjs",
     "seed:phase2": "node scripts/seed-phase2-data.mjs",
     "validate:data": "node scripts/validate-phase1-data.mjs"

@@ -70,4 +70,6 @@ public sealed record ZoneMapMarkerDto(
     int CustomerCount,
     decimal MonthlyConsumptionKwh,
     int CriticalAlertCount,
-    string Status);
+    string Status,
+    int OpenAlertCount = 0,
+    int AcknowledgedAlertCount = 0);
