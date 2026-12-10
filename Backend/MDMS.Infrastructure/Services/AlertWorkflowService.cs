@@ -29,18 +29,11 @@ public sealed class AlertWorkflowService : IAlertWorkflowService
         CurrentUserContext actor,
         CancellationToken ct = default)
     {
-        var action = target switch
-        {
-            AlertStatus.Acknowledged => AuditActions.AlertAcknowledge,
-            AlertStatus.Resolved => AuditActions.AlertResolve,
-            _ => AuditActions.Update
-        };
-
-        return RunAsync(alertId, actor, action, ct, (alert, actorName, now) =>
+        return RunAsync(alertId, actor, AlertAuditEntries.ActionFor(target), ct, (alert, auditActor, now) =>
         {
             var from = alert.Status;
-            var error = AlertLifecycle.Apply(alert, target, actorName, note, now);
-            return (error, $"{from}→{target}");
+            var error = AlertLifecycle.Apply(alert, target, auditActor.Name, note, now);
+            return (error, AlertAuditEntries.StatusChange(auditActor, alert, from, target, error));
         });
     }
 
@@ -50,7 +43,7 @@ public sealed class AlertWorkflowService : IAlertWorkflowService
         CurrentUserContext actor,
         CancellationToken ct = default)
     {
-        return RunAsync(alertId, actor, AuditActions.AlertNote, ct, (alert, actorName, now) =>
+        return RunAsync(alertId, actor, AuditActions.AlertNote, ct, (alert, auditActor, now) =>
         {
             var text = note?.Trim() ?? string.Empty;
             var error = text.Length == 0
@@ -58,10 +51,10 @@ public sealed class AlertWorkflowService : IAlertWorkflowService
                 : AlertLifecycle.ValidateNote(text);
             if (error is null)
             {
-                alert.Notes.Add(new AlertNote { Author = actorName, Text = text, CreatedAt = now });
+                alert.Notes.Add(new AlertNote { Author = auditActor.Name, Text = text, CreatedAt = now });
             }
 
-            return (error, "note");
+            return (error, AlertAuditEntries.NoteAdded(auditActor, alert, error));
         });
     }
 
@@ -140,7 +133,7 @@ public sealed class AlertWorkflowService : IAlertWorkflowService
         CurrentUserContext actor,
         string action,
         CancellationToken ct,
-        Func<Alert, string, DateTime, (AlertTransitionError? Error, string Change)> change)
+        Func<Alert, AuditActor, DateTime, (AlertTransitionError? Error, AuditEntry Entry)> change)
     {
         var now = DateTime.UtcNow;
         var actorName = await _db.Users
@@ -156,42 +149,27 @@ public sealed class AlertWorkflowService : IAlertWorkflowService
             .Include(a => a.Meter)
             .FirstOrDefaultAsync(a => a.Id == alertId, ct);
 
+        var auditActor = new AuditActor(actor.DomainUserId, actorName, actor.Role);
         AlertActionResult result;
         if (alert is null)
         {
-            Audit(actor, actorName, action, alertId, $"Alert {alertId} not found", success: false, now);
+            Stage(AlertAuditEntries.NotFound(auditActor, action, alertId), now);
             result = new AlertActionResult(AlertActionOutcome.NotFound, ErrorMessage: $"Alert {alertId} was not found.");
         }
         else if (actor.Role != "ZoneAdmin" || actor.ZoneId != alert.ZoneId)
         {
-            Audit(actor, actorName, action, alertId, $"{Describe(alert)}: denied, outside your zone", success: false, now,
-                new Dictionary<string, object?> { ["alertZoneId"] = alert.ZoneId, ["actorZoneId"] = actor.ZoneId });
+            Stage(AlertAuditEntries.OutsideZone(auditActor, action, alert, actor.ZoneId), now);
             result = new AlertActionResult(
                 AlertActionOutcome.Forbidden,
                 ErrorMessage: "Only the Zone Admin of this alert's zone can change it.");
         }
         else
         {
-            var fromStatus = alert.Status;
-            var (error, changeText) = change(alert, actorName, now);
-            var metadata = new Dictionary<string, object?>
-            {
-                ["from"] = fromStatus.ToString(),
-                ["to"] = alert.Status.ToString(),
-                ["rule"] = alert.Rule,
-                ["meterNumber"] = alert.Meter?.MeterNumber
-            };
-            if (error is not null)
-            {
-                metadata["error"] = error.Code;
-                Audit(actor, actorName, action, alertId, $"{Describe(alert)} {changeText} rejected: {error.Message}", success: false, now, metadata);
-                result = new AlertActionResult(AlertActionOutcome.Rejected, ErrorCode: error.Code, ErrorMessage: error.Message);
-            }
-            else
-            {
-                Audit(actor, actorName, action, alertId, $"{Describe(alert)} {changeText}", success: true, now, metadata);
-                result = new AlertActionResult(AlertActionOutcome.Ok);
-            }
+            var (error, entry) = change(alert, auditActor, now);
+            Stage(entry, now);
+            result = error is null
+                ? new AlertActionResult(AlertActionOutcome.Ok)
+                : new AlertActionResult(AlertActionOutcome.Rejected, ErrorCode: error.Code, ErrorMessage: error.Message);
         }
 
         await _db.SaveChangesAsync(ct);
@@ -211,28 +189,5 @@ public sealed class AlertWorkflowService : IAlertWorkflowService
     }
 
     /// <summary>Stages an audit entry in this unit of work (commits with the status change).</summary>
-    private void Audit(
-        CurrentUserContext actor,
-        string actorName,
-        string action,
-        int alertId,
-        string description,
-        bool success,
-        DateTime now,
-        IReadOnlyDictionary<string, object?>? metadata = null)
-    {
-        _db.AuditLogs.Add(new AuditEntry(
-            action,
-            "Alert",
-            alertId.ToString(),
-            description,
-            Success: success,
-            ActorId: actor.DomainUserId,
-            ActorName: actorName,
-            ActorRole: actor.Role,
-            Metadata: metadata).ToEntity(now));
-    }
-
-    private static string Describe(Alert alert) =>
-        $"{alert.Rule ?? alert.Title} alert #{alert.Id} on {alert.Meter?.MeterNumber ?? "no meter"}";
+    private void Stage(AuditEntry entry, DateTime now) => _db.AuditLogs.Add(entry.ToEntity(now));
 }

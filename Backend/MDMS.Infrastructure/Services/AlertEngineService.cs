@@ -65,9 +65,9 @@ public sealed class AlertEngineService : IAlertEngineService
                         meterIds.Contains(a.MeterId.Value) &&
                         a.Status != AlertStatus.Resolved)
             .ToListAsync(ct);
-        var unresolvedByKey = unresolved
+        var alertsByKey = unresolved
             .GroupBy(a => (a.MeterId!.Value, a.Rule!))
-            .ToDictionary(g => g.Key, g => g.OrderByDescending(a => a.Timestamp).First());
+            .ToDictionary(g => g.Key, g => g.ToList());
 
         var created = new List<(Alert Alert, string MeterNumber)>();
         var escalated = new List<(Alert Alert, string MeterNumber, AlertSeverity From)>();
@@ -75,9 +75,13 @@ public sealed class AlertEngineService : IAlertEngineService
 
         foreach (var (meter, zoneId, candidate) in evaluated)
         {
-            if (unresolvedByKey.TryGetValue((meter.MeterId, candidate.Rule), out var existing))
+            var key = (meter.MeterId, candidate.Rule);
+            var known = alertsByKey.TryGetValue(key, out var list) ? list : new List<Alert>();
+            var decision = AlertDeduplication.Decide(candidate, known);
+
+            if (decision.Existing is { } existing)
             {
-                if (AlertRuleEngine.Rank(candidate.Severity) > AlertRuleEngine.Rank(existing.Severity))
+                if (decision.Action == AlertDedupeAction.Escalate)
                 {
                     var from = existing.Severity;
                     existing.Severity = candidate.Severity;
@@ -116,7 +120,8 @@ public sealed class AlertEngineService : IAlertEngineService
                 Timestamp = nowUtc
             };
             _db.Alerts.Add(alert);
-            unresolvedByKey[(meter.MeterId, candidate.Rule)] = alert;
+            known.Add(alert);
+            alertsByKey[key] = known; // later candidates in this run see it as unresolved
             created.Add((alert, meter.MeterNumber));
         }
 

@@ -41,28 +41,13 @@ public sealed class AuthController : ControllerBase
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             // Failed sign-in: record the attempted email (never the password), then rethrow.
-            var attempted = request.Email?.Trim() ?? string.Empty;
-            await _audit.LogAsync(new AuditEntry(
-                AuditActions.Login,
-                "Session",
-                attempted,
-                $"Failed sign-in for {attempted}: {exception.Message}",
-                Success: false,
-                ActorName: attempted.Length > 0 ? attempted : "unknown",
-                ActorRole: "Unknown",
-                Metadata: new Dictionary<string, object?> { ["ip"] = HttpContext.Connection.RemoteIpAddress?.ToString() }), ct);
+            await _audit.LogAsync(
+                AuthAuditEntries.LoginFailed(request.Email, exception.Message, ClientIp()), ct);
             throw;
         }
 
-        await _audit.LogAsync(new AuditEntry(
-            AuditActions.Login,
-            "Session",
-            result.Email,
-            $"{result.Name} signed in",
-            ActorId: result.UserId,
-            ActorName: result.Name,
-            ActorRole: result.Role,
-            Metadata: new Dictionary<string, object?> { ["ip"] = HttpContext.Connection.RemoteIpAddress?.ToString() }), ct);
+        await _audit.LogAsync(
+            AuthAuditEntries.LoginSucceeded(result.UserId, result.Name, result.Email, result.Role, ClientIp()), ct);
         return Ok(result);
     }
 
@@ -104,6 +89,8 @@ public sealed class AuthController : ControllerBase
         });
     }
 
+    private string? ClientIp() => HttpContext.Connection.RemoteIpAddress?.ToString();
+
     /// <summary>Optional body for logout: why the session ended.</summary>
     public sealed class LogoutRequestDto
     {
@@ -115,11 +102,6 @@ public sealed class AuthController : ControllerBase
     [HttpPost("logout")]
     public async Task<IActionResult> Logout([FromBody] LogoutRequestDto? request, CancellationToken ct)
     {
-        var reason = request?.Reason?.Trim().ToLowerInvariant() switch
-        {
-            "idle-timeout" => "idle-timeout",
-            _ => "manual"
-        };
         var identityUserId = _currentUserService.IdentityUserId
             ?? throw new UnauthorizedAccessException("Authenticated user not found.");
 
@@ -130,14 +112,8 @@ public sealed class AuthController : ControllerBase
 
         if (current is not null)
         {
-            await _audit.LogAsync(new AuditEntry(
-                AuditActions.Logout,
-                "Session",
-                null,
-                reason == "idle-timeout" ? "Signed out automatically after inactivity" : "Signed out",
-                ActorId: current.DomainUserId,
-                ActorRole: current.Role,
-                Metadata: new Dictionary<string, object?> { ["reason"] = reason }), ct);
+            await _audit.LogAsync(
+                AuthAuditEntries.Logout(current.DomainUserId, current.Role, request?.Reason), ct);
         }
 
         return Ok(new AuthMessageResponseDto("Logged out successfully."));

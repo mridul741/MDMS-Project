@@ -4115,3 +4115,199 @@
 .zone-map-badge-link.zone-map-card-clear {
   border-left-width: 4px;
 }
+
+/* ---- Users: active vs deactivated donut (pages/Users.tsx) ---- */
+.users-donut {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 24px 48px;
+  padding: 8px 0;
+}
+
+.users-donut-chart {
+  position: relative;
+  width: 220px;
+  height: 220px;
+}
+
+.users-donut-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.users-donut-center strong {
+  font-size: 28px;
+  line-height: 1.1;
+}
+
+.users-donut-center span {
+  font-size: 12px;
+  color: var(--mdms-muted, #64748b);
+}
+
+.users-donut-legend {
+  display: grid;
+  gap: 10px;
+  min-width: 220px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.users-donut-legend li {
+  display: grid;
+  grid-template-columns: 12px 1fr auto 44px;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--mdms-border, #e5e7eb);
+  border-radius: 10px;
+  font-size: 13px;
+}
+
+.users-donut-legend i {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+.users-donut-legend strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.users-donut-legend small {
+  text-align: right;
+  color: var(--mdms-muted, #64748b);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Dark theme fixes ----
+   The shared dark rule above forces every span/strong/a to light text with !important, which
+   makes light "pill" elements unreadable. These give them dark-friendly colours (same
+   specificity + !important, declared later so they win). */
+.mdms-shell.dark .mdms-content .period-tag.period-tag {
+  background-color: rgba(96, 165, 250, 0.16) !important;
+  color: #93c5fd !important;
+  border: 1px solid rgba(96, 165, 250, 0.35);
+}
+
+.mdms-shell.dark .mdms-content .zone-map-alert-badge.zone-map-alert-critical {
+  background-color: rgba(248, 113, 113, 0.16) !important;
+  color: #fca5a5 !important;
+}
+
+.mdms-shell.dark .mdms-content .zone-map-alert-badge.zone-map-alert-open {
+  background-color: rgba(251, 191, 36, 0.16) !important;
+  color: #fcd34d !important;
+}
+
+.mdms-shell.dark .mdms-content .zone-map-alert-badge.zone-map-alert-clear {
+  background-color: rgba(74, 222, 128, 0.16) !important;
+  color: #86efac !important;
+}
+
+.mdms-shell.dark .mdms-content .zone-map-badge-link {
+  background-color: var(--mdms-card);
+  border-color: var(--mdms-border);
+}
+
+.mdms-shell.dark .mdms-content .zone-map-badge-link:hover,
+.mdms-shell.dark .mdms-content .zone-map-badge-link:focus-visible {
+  border-color: #64748b;
+}
+
+.mdms-shell.dark .mdms-content .zone-map-badge-link.zone-map-card-critical { border-left-color: #f87171; }
+.mdms-shell.dark .mdms-content .zone-map-badge-link.zone-map-card-open { border-left-color: #fbbf24; }
+.mdms-shell.dark .mdms-content .zone-map-badge-link.zone-map-card-clear { border-left-color: #4ade80; }
+
+/* Leaflet map: dark popups/tooltips/attribution, and slightly dimmed tiles. */
+.mdms-shell.dark .mdms-content .zone-leaflet-map {
+  border-color: var(--mdms-border);
+  background-color: #0b1220;
+}
+
+.mdms-shell.dark .mdms-content .zone-leaflet-map .leaflet-tile-pane {
+  filter: brightness(0.82) contrast(1.05) saturate(0.9);
+}
+
+.mdms-shell.dark .mdms-content .leaflet-popup-content-wrapper,
+.mdms-shell.dark .mdms-content .leaflet-popup-tip,
+.mdms-shell.dark .mdms-content .leaflet-tooltip {
+  background-color: var(--mdms-card) !important;
+  color: var(--mdms-text) !important;
+  border-color: var(--mdms-border) !important;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+}
+
+.mdms-shell.dark .mdms-content .leaflet-tooltip-top::before {
+  border-top-color: var(--mdms-card) !important;
+}
+
+.mdms-shell.dark .mdms-content .zone-leaflet-popup a {
+  color: #93c5fd !important;
+}
+
+.mdms-shell.dark .mdms-content .leaflet-control-attribution {
+  background-color: rgba(15, 23, 42, 0.85) !important;
+}
+
+.mdms-shell.dark .mdms-content .leaflet-control-attribution,
+.mdms-shell.dark .mdms-content .leaflet-control-attribution a,
+.mdms-shell.dark .mdms-content .leaflet-control-attribution span {
+  color: #cbd5e1 !important;
+}
+
+.mdms-shell.dark .mdms-content .leaflet-bar a {
+  background-color: var(--mdms-card) !important;
+  color: var(--mdms-text) !important;
+  border-color: var(--mdms-border) !important;
+}
+
+/* ---- Dark theme: badges that had no dark variant (same pattern/specificity as the rules above) ---- */
+.mdms-shell.dark .mdms-content :is(
+  .severity-badge.low,
+  .severity-badge.info
+) {
+  color: #7dd3fc !important;
+  background-color: rgba(56, 189, 248, 0.16);
+}
+
+.mdms-shell.dark .mdms-content :is(
+  .audit-status.failed
+) {
+  color: var(--mdms-danger) !important;
+  background-color: var(--mdms-danger-bg);
+}
+
+.mdms-shell.dark .mdms-content :is(
+  .zone-status.inactive
+) {
+  color: var(--mdms-warning) !important;
+  background-color: var(--mdms-warning-bg);
+}
+
+.mdms-shell.dark .mdms-content :is(
+  .setting-status.disabled,
+  .zone-state.inactive
+) {
+  color: #cbd5e1 !important;
+  background-color: rgba(148, 163, 184, 0.16);
+}
+
+/* Audit log "Details" (metadata JSON) panel */
+.mdms-shell.dark .mdms-content .audit-meta pre {
+  background-color: var(--mdms-bg, #0f172a);
+  border: 1px solid var(--mdms-border, #334155);
+  color: #cbd5e1;
+}
+
+.mdms-shell.dark .mdms-content .audit-meta summary {
+  color: #93c5fd !important;
+}

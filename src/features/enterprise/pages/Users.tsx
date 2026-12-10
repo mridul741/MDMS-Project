@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   Cell,
-  Legend,
   Pie,
   PieChart,
   ResponsiveContainer,
@@ -108,6 +107,9 @@ function Users() {
     ],
     [donutStats],
   );
+  // Zero-value slices draw a stray separator line, so only non-empty ones are charted.
+  const donutSlices = donutData.filter((entry) => entry.value > 0);
+  const donutTotal = donutStats.active + donutStats.deactivated;
 
   const openEditUser = (u: EnterpriseUser) => {
     setEditingUser(u);
@@ -241,27 +243,45 @@ function Users() {
           </label>
         </div>
 
-        <div style={{ width: "100%", height: 260 }}>
-          <ResponsiveContainer width="100%" height="100%">
-            <PieChart>
-              <Pie
-                data={donutData}
-                dataKey="value"
-                nameKey="name"
-                cx="50%"
-                cy="50%"
-                innerRadius={60}
-                outerRadius={92}
-                paddingAngle={3}
-              >
-                {donutData.map((entry) => (
-                  <Cell key={entry.name} fill={entry.color} />
-                ))}
-              </Pie>
-              <Tooltip />
-              <Legend />
-            </PieChart>
-          </ResponsiveContainer>
+        <div className="users-donut">
+          <div className="users-donut-chart">
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie
+                  data={donutSlices}
+                  dataKey="value"
+                  nameKey="name"
+                  cx="50%"
+                  cy="50%"
+                  innerRadius={66}
+                  outerRadius={94}
+                  paddingAngle={donutSlices.length > 1 ? 2 : 0}
+                  stroke="var(--mdms-card, #ffffff)"
+                  strokeWidth={2}
+                  isAnimationActive={false}
+                >
+                  {donutSlices.map((entry) => (
+                    <Cell key={entry.name} fill={entry.color} />
+                  ))}
+                </Pie>
+                <Tooltip formatter={(value, name) => [`${value} users`, name]} />
+              </PieChart>
+            </ResponsiveContainer>
+            <div className="users-donut-center" aria-hidden="true">
+              <strong>{donutTotal}</strong>
+              <span>{donutTotal > 0 ? `${Math.round((donutStats.active / donutTotal) * 100)}% active` : "users"}</span>
+            </div>
+          </div>
+          <ul className="users-donut-legend" aria-label={`Users in ${selectedYear}`}>
+            {donutData.map((entry) => (
+              <li key={entry.name}>
+                <i style={{ background: entry.color }} aria-hidden="true" />
+                <span>{entry.name}</span>
+                <strong>{entry.value}</strong>
+                <small>{donutTotal > 0 ? `${Math.round((entry.value / donutTotal) * 100)}%` : "—"}</small>
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
 

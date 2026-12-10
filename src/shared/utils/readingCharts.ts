@@ -238,9 +238,11 @@ export function aggregateUserStatusByYear(
       ? Number(user.deactivatedAt.slice(0, 4))
       : null;
 
+    // The API reports "Deactivated"; older JSON data used "Inactive".
+    const isDeactivated = user.status === "Inactive" || user.status === "Deactivated";
     if (deactivatedYear !== null && deactivatedYear <= year) {
       deactivated += 1;
-    } else if (user.status === "Inactive" && deactivatedYear === null) {
+    } else if (isDeactivated && deactivatedYear === null) {
       deactivated += 1;
     } else {
       active += 1;

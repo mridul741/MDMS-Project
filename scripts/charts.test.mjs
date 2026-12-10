@@ -107,3 +107,12 @@ test("aggregateUserStatusByYear counts active vs deactivated users by year", () 
   assert.deepEqual(aggregateUserStatusByYear(users, 2025), { active: 2, deactivated: 0 });
   assert.deepEqual(aggregateUserStatusByYear(users, 2026), { active: 2, deactivated: 1 });
 });
+
+test("aggregateUserStatusByYear counts the API's Deactivated status without a timestamp", () => {
+  const users = [
+    { createdAt: "2026-01-01", status: "Active" },
+    { createdAt: "2026-01-01", status: "Deactivated" },
+    { createdAt: "2026-01-01", deactivatedAt: null, status: "Deactivated" },
+  ];
+  assert.deepEqual(aggregateUserStatusByYear(users, 2026), { active: 1, deactivated: 2 });
+});

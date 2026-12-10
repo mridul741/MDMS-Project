@@ -84,6 +84,38 @@ public sealed class AlertNotificationPlannerTests
     }
 
     [Fact]
+    public void Customer_with_email_off_and_sms_on_gets_only_sms()
+    {
+        var customer = Customer(email: false, sms: true, inApp: false);
+
+        var plan = AlertNotificationPlanner.Plan(Alert(AlertSeverity.High), customer, Array.Empty<NotificationRecipient>());
+
+        var sent = plan.Where(p => p.Status == NotificationDeliveryStatus.Sent).ToList();
+        var only = Assert.Single(sent);
+        Assert.Equal(NotificationChannel.Sms, only.Channel);
+        Assert.Equal("+91 98450 00001", only.Recipient);
+        Assert.Equal("Email notifications are turned off",
+            plan.Single(p => p.Channel == NotificationChannel.Email).Reason);
+    }
+
+    [Theory]
+    [InlineData(AlertSeverity.Critical, true)]
+    [InlineData(AlertSeverity.High, false)]
+    [InlineData(AlertSeverity.Medium, false)]
+    [InlineData(AlertSeverity.Low, false)]
+    public void Zone_admin_is_notified_of_critical_alerts_only(AlertSeverity severity, bool notified)
+    {
+        var plan = AlertNotificationPlanner.Plan(Alert(severity), Customer(), new[] { Admin() });
+
+        var adminDeliveries = plan.Where(p => p.Role == UserRole.ZoneAdmin).ToList();
+        Assert.Equal(notified, adminDeliveries.Count > 0);
+        if (notified)
+        {
+            Assert.Contains(adminDeliveries, p => p.Channel == NotificationChannel.Email && p.Status == NotificationDeliveryStatus.Sent);
+        }
+    }
+
+    [Fact]
     public void Turning_off_alert_notifications_skips_all_channels()
     {
         var plan = AlertNotificationPlanner.PlanChannels(Alert(AlertSeverity.Critical), Customer(alerts: false, sms: true));

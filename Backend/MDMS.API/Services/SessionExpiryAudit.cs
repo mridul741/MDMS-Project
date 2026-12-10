@@ -61,19 +61,8 @@ public static class SessionExpiryAudit
                 return;
             }
 
-            await services.GetRequiredService<IAuditLogger>().LogAsync(new AuditEntry(
-                AuditActions.Logout,
-                "Session",
-                null,
-                "Session expired; signed out automatically",
-                ActorId: user.Id,
-                ActorName: user.Name,
-                ActorRole: user.Role.ToString(),
-                Metadata: new Dictionary<string, object?>
-                {
-                    ["reason"] = "session-expired",
-                    ["expiredAtUtc"] = token.ValidTo
-                }));
+            await services.GetRequiredService<IAuditLogger>().LogAsync(
+                AuthAuditEntries.SessionExpired(user.Id, user.Name, user.Role.ToString(), token.ValidTo));
         }
         catch (Exception exception)
         {
