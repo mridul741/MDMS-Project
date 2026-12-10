@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
@@ -10,28 +10,19 @@ namespace MDMS.Infrastructure.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropIndex(
-                name: "IX_Bills_MeterId",
-                table: "Bills");
+            migrationBuilder.Sql(@"DROP INDEX IF EXISTS ""IX_Bills_MeterId"";");
 
-            migrationBuilder.CreateIndex(
-                name: "IX_Bills_MeterId_BillingMonth",
-                table: "Bills",
-                columns: new[] { "MeterId", "BillingMonth" },
-                unique: true);
+            migrationBuilder.Sql(
+                @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_Bills_MeterId_BillingMonth"" ON ""Bills"" (""MeterId"", ""BillingMonth"");");
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropIndex(
-                name: "IX_Bills_MeterId_BillingMonth",
-                table: "Bills");
+            migrationBuilder.Sql(@"DROP INDEX IF EXISTS ""IX_Bills_MeterId_BillingMonth"";");
 
-            migrationBuilder.CreateIndex(
-                name: "IX_Bills_MeterId",
-                table: "Bills",
-                column: "MeterId");
+            migrationBuilder.Sql(
+                @"CREATE INDEX IF NOT EXISTS ""IX_Bills_MeterId"" ON ""Bills"" (""MeterId"");");
         }
     }
 }

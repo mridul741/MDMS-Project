@@ -1,0 +1,1160 @@
+%PDF-1.3
+%ºß¬à
+3 0 obj
+<</Type /Page
+/Parent 1 0 R
+/Resources 2 0 R
+/MediaBox [0 0 595.2799999999999727 841.8899999999999864]
+/Contents 4 0 R
+>>
+endobj
+4 0 obj
+<<
+/Length 12246
+>>
+stream
+0.200025 w
+0 G
+0.09 0.19 0.33 rg
+0. 841.8899999999999864 595.2799999999999727 -92. re
+f
+BT
+/F2 18 Tf
+20.6999999999999993 TL
+1. g
+40. 805.8899999999999864 Td
+(MDMS Phase 3 \(Final\) - Priority-Wise Execution Plan) Tj
+ET
+BT
+/F1 10 Tf
+11.5 TL
+0.859 0.918 0.996 rg
+40. 785.8899999999999864 Td
+(Serial Order \(P0 -> P1 -> P2 -> P3 -> Extra\) | Git Branches, Descriptions & Prompts \(Razorpay Test Mode\)) Tj
+ET
+BT
+/F1 10 Tf
+11.5 TL
+0.859 0.918 0.996 rg
+40. 769.8899999999999864 Td
+(Stack: React 19 + TypeScript + Vite | .NET 10 + EF Core + PostgreSQL | Deadline: Thu 10 Dec 2026, 11:59 PM) Tj
+ET
+0.95 0.96 0.98 rg
+44. 737.8899999999999864 m
+551.2799999999999727 737.8899999999999864 l
+553.4891389993231314 737.8899999999999864 555.2799999999999727 736.0991389993231451 555.2799999999999727 733.8899999999999864 c
+555.2799999999999727 717.8899999999999864 l
+555.2799999999999727 715.6808610006768276 553.070861000676814 713.8899999999999864 551.2799999999999727 713.8899999999999864 c
+44. 713.8899999999999864 l
+41.7908610006768271 713.8899999999999864 40. 716.0991389993231451 40. 717.8899999999999864 c
+40. 733.8899999999999864 l
+40. 736.0991389993231451 42.2091389993231729 737.8899999999999864 44. 737.8899999999999864 c
+h
+f
+BT
+/F2 10.5 Tf
+12.0749999999999993 TL
+0.118 0.227 0.541 rg
+48. 722.8899999999999864 Td
+(Task 1 - Priority P0 \(Core\): Official Tariff, calculateBill\(\) Engine & Phase 3 Data Model) Tj
+ET
+BT
+/F2 9.5 Tf
+10.9249999999999989 TL
+0.082 0.502 0.239 rg
+40. 703.8899999999999864 Td
+(Git Branch: feat/p3-p0-tariff-billing-engine) Tj
+ET
+BT
+/F1 9.2 Tf
+10.5799999999999983 TL
+0.2 0.255 0.333 rg
+40. 688.8899999999999864 Td
+(Description: Centralize the official tariff in one config/constant \(Slab 1: 0-100 @ Rs 3.50, Slab 2: 101-200 @ Rs 4.80, Slab 3:) Tj
+ET
+BT
+/F1 9.2 Tf
+10.5799999999999983 TL
+0.2 0.255 0.333 rg
+40. 675.8899999999999864 Td
+(>200 @ Rs 6.00, Fixed: Rs 50/mo, Tax: 5% of energy+fixed, Due: 12th of next month, Late fee: Rs 25, 2-decimal rounding at) Tj
+ET
+BT
+/F1 9.2 Tf
+10.5799999999999983 TL
+0.2 0.255 0.333 rg
+40. 662.8899999999999864 Td
+(end\). Implement one pure calculateBill\(units, tariff\) used everywhere, extend PostgreSQL Bill/Payment/Alert schemas, and) Tj
+ET
+BT
+/F1 9.2 Tf
+10.5799999999999983 TL
+0.2 0.255 0.333 rg
+40. 649.8899999999999864 Td
+(write unit tests \(0, 100, 101, 200, 201, and 256 units = Rs 1,276.80 / Rs 1,301.80 overdue\).) Tj
+ET
+0.97 0.98 0.99 rg
+0.8 0.84 0.88 RG
+44. 641.8899999999999864 m
+551.2799999999999727 641.8899999999999864 l
+553.4891389993231314 641.8899999999999864 555.2799999999999727 640.0991389993231451 555.2799999999999727 637.8899999999999864 c
+555.2799999999999727 549.8899999999999864 l
+555.2799999999999727 547.6808610006768276 553.070861000676814 545.8899999999999864 551.2799999999999727 545.8899999999999864 c
+44. 545.8899999999999864 l
+41.7908610006768271 545.8899999999999864 40. 548.0991389993231451 40. 549.8899999999999864 c
+40. 637.8899999999999864 l
+40. 640.0991389993231451 42.2091389993231729 641.8899999999999864 44. 641.8899999999999864 c
+h
+B
+BT
+/F1 8.8 Tf
+10.1199999999999992 TL
+0.059 0.09 0.165 rg
+48. 629.8899999999999864 Td
+(Prompt: You are working on c:\\Users\\MridulKumar\\Desktop\\MDMS-Project \(branch feat/p3-p0-tariff-billing-engine\). Implement) Tj
+ET
+BT
+/F1 8.8 Tf
+10.1199999999999992 TL
+0.059 0.09 0.165 rg
+48. 617.8899999999999864 Td
+(Phase 3 P0 Billing Tariff & Schema: 1\) Create a single shared tariff config and pure calculateBill\(units, tariff\) function in both) Tj
+ET
+BT
+/F1 8.8 Tf
+10.1199999999999992 TL
+0.059 0.09 0.165 rg
+48. 605.8899999999999864 Td
+(frontend \(src/shared/utils/tariff.ts\) and backend \(.NET Domain/Application\) using: 0-100 @ 3.50, 101-200 @ 4.80, >200 @ 6.00,) Tj
+ET
+BT
+/F1 8.8 Tf
+10.1199999999999992 TL
+0.059 0.09 0.165 rg
+48. 593.8899999999999864 Td
+(Fixed Rs 50, Tax 5% of \(energy+fixed\), Late fee Rs 25, rounded to 2 decimals once at the end. 2\) Add EF Core migration for bill) Tj
+ET
+BT
+/F1 8.8 Tf
+10.1199999999999992 TL
+0.059 0.09 0.165 rg
+48. 581.8899999999999864 Td
+(line items \(EnergyCharge, FixedCharge, TaxAmount, LateFee, GeneratedAt\), Payment entity \(Id, BillId, Amount, Method, Status,) Tj
+ET
+BT
+/F1 8.8 Tf
+10.1199999999999992 TL
+0.059 0.09 0.165 rg
+48. 569.8899999999999864 Td
+(RazorpayOrderId, TransactionId, PaidAt\), and Alert lifecycle fields \(Rule, WhoChanged, ChangedAt, Note\). 3\) Add unit tests) Tj
+ET
+BT
+/F1 8.8 Tf
+10.1199999999999992 TL
+0.059 0.09 0.165 rg
+48. 557.8899999999999864 Td
+(verifying 0, 100, 101, 200, 201, and 256 units \(1276.80 / 1301.80\). Run npm run build, npm run lint, and tests.) Tj
+ET
+0.95 0.96 0.98 rg
+44. 539.8899999999999864 m
+551.2799999999999727 539.8899999999999864 l
+553.4891389993231314 539.8899999999999864 555.2799999999999727 538.0991389993231451 555.2799999999999727 535.8899999999999864 c
+555.2799999999999727 519.8899999999999864 l
+555.2799999999999727 517.6808610006768276 553.070861000676814 515.8899999999999864 551.2799999999999727 515.8899999999999864 c
+44. 515.8899999999999864 l
+41.7908610006768271 515.8899999999999864 40. 518.0991389993231451 40. 519.8899999999999864 c
+40. 535.8899999999999864 l
+40. 538.0991389993231451 42.2091389993231729 539.8899999999999864 44. 539.8899999999999864 c
+h
+f
+BT
+/F2 10.5 Tf
+12.0749999999999993 TL
+0.118 0.227 0.541 rg
+48. 524.8899999999999864 Td
+(Task 2 - Priority P0 \(Core\): Monthly Bill Generation, Overdue Late Fee & Real Dashboard Numbers) Tj
+ET
+BT
+/F2 9.5 Tf
+10.9249999999999989 TL
+0.082 0.502 0.239 rg
+40. 505.8899999999999864 Td
+(Git Branch: feat/p3-p0-bill-generation-dashboards) Tj
+ET
+BT
+/F1 9.2 Tf
+10.5799999999999983 TL
+0.2 0.255 0.333 rg
+40. 490.8899999999999864 Td
+(Description: Generate monthly bills for every active meter from that month's readings \(due 12th of next month\). Provide both an) Tj
+ET
+BT
+/F1 9.2 Tf
+10.5799999999999983 TL
+0.2 0.255 0.333 rg
+40. 477.8899999999999864 Td
+(Enterprise UI button \('Generate Bills for Month'\) and a CLI script, enforcing idempotency so running twice for the same month) Tj
+ET
+BT
+/F1 9.2 Tf
+10.5799999999999983 TL
+0.2 0.255 0.333 rg
+40. 464.8899999999999864 Td
+(creates zero duplicates. Mark unpaid past-due bills Overdue with Rs 25 late fee, ensure daily reading tables sum to the bill) Tj
+ET
+BT
+/F1 9.2 Tf
+10.5799999999999983 TL
+0.2 0.255 0.333 rg
+40. 451.8899999999999864 Td
+(total, and wire End-User, Zone, and Enterprise dashboards to real bill/payment aggregates.) Tj
+ET
+0.97 0.98 0.99 rg
+0.8 0.84 0.88 RG
+44. 443.8899999999999864 m
+551.2799999999999727 443.8899999999999864 l
+553.4891389993231314 443.8899999999999864 555.2799999999999727 442.0991389993231451 555.2799999999999727 439.8899999999999864 c
+555.2799999999999727 363.8899999999999864 l
+555.2799999999999727 361.6808610006768276 553.070861000676814 359.8899999999999864 551.2799999999999727 359.8899999999999864 c
+44. 359.8899999999999864 l
+41.7908610006768271 359.8899999999999864 40. 362.0991389993231451 40. 363.8899999999999864 c
+40. 439.8899999999999864 l
+40. 442.0991389993231451 42.2091389993231729 443.8899999999999864 44. 443.8899999999999864 c
+h
+B
+BT
+/F1 8.8 Tf
+10.1199999999999992 TL
+0.059 0.09 0.165 rg
+48. 431.8899999999999864 Td
+(Prompt: Working on c:\\Users\\MridulKumar\\Desktop\\MDMS-Project \(branch feat/p3-p0-bill-generation-dashboards\): 1\) Implement) Tj
+ET
+BT
+/F1 8.8 Tf
+10.1199999999999992 TL
+0.059 0.09 0.165 rg
+48. 419.8899999999999864 Td
+(POST /api/bills/generate?month=YYYY-MM \(EnterpriseOnly\) and a script \(scripts/generate-bills.mjs\) that sums each active) Tj
+ET
+BT
+/F1 8.8 Tf
+10.1199999999999992 TL
+0.059 0.09 0.165 rg
+48. 407.8899999999999864 Td
+(meter's monthly readings, applies calculateBill\(\), sets due date to 12th of next month, and skips meters already billed for that) Tj
+ET
+BT
+/F1 8.8 Tf
+10.1199999999999992 TL
+0.059 0.09 0.165 rg
+48. 395.8899999999999864 Td
+(month \(no duplicates\). 2\) Automatically flag unpaid bills past due date as Overdue and include the Rs 25 late fee in Bill Details) Tj
+ET
+BT
+/F1 8.8 Tf
+10.1199999999999992 TL
+0.059 0.09 0.165 rg
+48. 383.8899999999999864 Td
+(and charge breakdown. 3\) Replace any hardcoded dashboard totals on End-User \(this month's bill, outstanding balance, last) Tj
+ET
+BT
+/F1 8.8 Tf
+10.1199999999999992 TL
+0.059 0.09 0.165 rg
+48. 371.8899999999999864 Td
+(payment\), Zone, and Enterprise dashboards with live queries from Bills and Payments.) Tj
+ET
+0.95 0.96 0.98 rg
+44. 353.8899999999999864 m
+551.2799999999999727 353.8899999999999864 l
+553.4891389993231314 353.8899999999999864 555.2799999999999727 352.0991389993231451 555.2799999999999727 349.8899999999999864 c
+555.2799999999999727 333.8899999999999864 l
+555.2799999999999727 331.6808610006768276 553.070861000676814 329.8899999999999864 551.2799999999999727 329.8899999999999864 c
+44. 329.8899999999999864 l
+41.7908610006768271 329.8899999999999864 40. 332.0991389993231451 40. 333.8899999999999864 c
+40. 349.8899999999999864 l
+40. 352.0991389993231451 42.2091389993231729 353.8899999999999864 44. 353.8899999999999864 c
+h
+f
+BT
+/F2 10.5 Tf
+12.0749999999999993 TL
+0.118 0.227 0.541 rg
+48. 338.8899999999999864 Td
+(Task 3 - Priority P1 \(Core\): Razorpay Test-Mode Payments, Receipt PDF & Payment History) Tj
+ET
+BT
+/F2 9.5 Tf
+10.9249999999999989 TL
+0.082 0.502 0.239 rg
+40. 319.8899999999999864 Td
+(Git Branch: feat/p3-p1-razorpay-payments) Tj
+ET
+BT
+/F1 9.2 Tf
+10.5799999999999983 TL
+0.2 0.255 0.333 rg
+40. 304.8899999999999864 Td
+(Description: Build the Pay Bill flow \(showing bill + late fee, UPI/Card/Net Banking method selection, and processing spinner\).) Tj
+ET
+BT
+/F1 9.2 Tf
+10.5799999999999983 TL
+0.2 0.255 0.333 rg
+40. 291.8899999999999864 Td
+(Integrate Razorpay Checkout in Test Mode using VITE_RAZORPAY_KEY_ID on the frontend and backend order creation +) Tj
+ET
+BT
+/F1 9.2 Tf
+10.5799999999999983 TL
+0.2 0.255 0.333 rg
+40. 278.8899999999999864 Td
+(HMAC-SHA256 signature verification \(plus a clear failure/retry state\). On success, mark bill Paid, save Payment record, notify) Tj
+ET
+BT
+/F1 9.2 Tf
+10.5799999999999983 TL
+0.2 0.255 0.333 rg
+40. 265.8899999999999864 Td
+(customer, write Audit Log, prevent double payments, show Payment History table, and download PDF receipt.) Tj
+ET
+0.97 0.98 0.99 rg
+0.8 0.84 0.88 RG
+44. 257.8899999999999864 m
+551.2799999999999727 257.8899999999999864 l
+553.4891389993231314 257.8899999999999864 555.2799999999999727 256.0991389993231451 555.2799999999999727 253.8899999999999864 c
+555.2799999999999727 165.8899999999999864 l
+555.2799999999999727 163.6808610006768276 553.070861000676814 161.8899999999999864 551.2799999999999727 161.8899999999999864 c
+44. 161.8899999999999864 l
+41.7908610006768271 161.8899999999999864 40. 164.0991389993231451 40. 165.8899999999999864 c
+40. 253.8899999999999864 l
+40. 256.0991389993231451 42.2091389993231729 257.8899999999999864 44. 257.8899999999999864 c
+h
+B
+BT
+/F1 8.8 Tf
+10.1199999999999992 TL
+0.059 0.09 0.165 rg
+48. 245.8899999999999864 Td
+(Prompt: Working on c:\\Users\\MridulKumar\\Desktop\\MDMS-Project \(branch feat/p3-p1-razorpay-payments\): Implement End-User) Tj
+ET
+BT
+/F1 8.8 Tf
+10.1199999999999992 TL
+0.059 0.09 0.165 rg
+48. 233.8899999999999864 Td
+(payments with Razorpay Test Mode: 1\) Add Razorpay:KeyId and Razorpay:KeySecret in appsettings.Development.example.json) Tj
+ET
+BT
+/F1 8.8 Tf
+10.1199999999999992 TL
+0.059 0.09 0.165 rg
+48. 221.8899999999999864 Td
+(and VITE_RAZORPAY_KEY_ID in .env.example. 2\) Create backend endpoints POST /api/payments/create-order \(blocks) Tj
+ET
+BT
+/F1 8.8 Tf
+10.1199999999999992 TL
+0.059 0.09 0.165 rg
+48. 209.8899999999999864 Td
+(already-Paid bills and concurrent double-clicks\) and POST /api/payments/verify \(verifies Razorpay HMAC-SHA256 signature;) Tj
+ET
+BT
+/F1 8.8 Tf
+10.1199999999999992 TL
+0.059 0.09 0.165 rg
+48. 197.8899999999999864 Td
+(supports simulated failure/retry in test mode\). On success: mark Bill Paid, save Payment \(ID, BillId, Amount, Method, Status,) Tj
+ET
+BT
+/F1 8.8 Tf
+10.1199999999999992 TL
+0.059 0.09 0.165 rg
+48. 185.8899999999999864 Td
+(TransactionId, PaidAt\), send Notification, and write AuditLog. 3\) Update frontend Pay Bill screen, Payment Result \(success +) Tj
+ET
+BT
+/F1 8.8 Tf
+10.1199999999999992 TL
+0.059 0.09 0.165 rg
+48. 173.8899999999999864 Td
+(PDF receipt download via pdfUtils.ts, and failure + Retry\), and Payment History table.) Tj
+ET
+endstream
+endobj
+5 0 obj
+<</Type /Page
+/Parent 1 0 R
+/Resources 2 0 R
+/MediaBox [0 0 595.2799999999999727 841.8899999999999864]
+/Contents 6 0 R
+>>
+endobj
+6 0 obj
+<<
+/Length 14723
+>>
+stream
+0.200025 w
+0.8 0.84 0.88 RG
+0.95 0.96 0.98 rg
+44. 809.8899999999999864 m
+551.2799999999999727 809.8899999999999864 l
+553.4891389993231314 809.8899999999999864 555.2799999999999727 808.0991389993231451 555.2799999999999727 805.8899999999999864 c
+555.2799999999999727 789.8899999999999864 l
+555.2799999999999727 787.6808610006768276 553.070861000676814 785.8899999999999864 551.2799999999999727 785.8899999999999864 c
+44. 785.8899999999999864 l
+41.7908610006768271 785.8899999999999864 40. 788.0991389993231451 40. 789.8899999999999864 c
+40. 805.8899999999999864 l
+40. 808.0991389993231451 42.2091389993231729 809.8899999999999864 44. 809.8899999999999864 c
+h
+f
+BT
+/F2 10.5 Tf
+12.0749999999999993 TL
+0.118 0.227 0.541 rg
+48. 794.8899999999999864 Td
+(Task 4 - Priority P1 \(Core\): Live Meter Reading Simulator & Auto-Updating Dashboards) Tj
+ET
+BT
+/F2 9.5 Tf
+10.9249999999999989 TL
+0.082 0.502 0.239 rg
+40. 775.8899999999999864 Td
+(Git Branch: feat/p3-p1-live-reading-simulator) Tj
+ET
+BT
+/F1 9.2 Tf
+10.5799999999999983 TL
+0.2 0.255 0.333 rg
+40. 760.8899999999999864 Td
+(Description: Write a repository script \(scripts/reading-simulator.mjs\) that posts realistic meter readings every 10-30s with daily) Tj
+ET
+BT
+/F1 9.2 Tf
+10.5799999999999983 TL
+0.2 0.255 0.333 rg
+40. 747.8899999999999864 Td
+(load curves, small random variance, and occasional consumption spikes or offline gaps. Poll dashboards and charts every 10s) Tj
+ET
+BT
+/F1 9.2 Tf
+10.5799999999999983 TL
+0.2 0.255 0.333 rg
+40. 734.8899999999999864 Td
+(with a visible 'Last synced' timestamp, clean up intervals on unmount, and use time-windowed/indexed backend queries with) Tj
+ET
+BT
+/F1 9.2 Tf
+10.5799999999999983 TL
+0.2 0.255 0.333 rg
+40. 721.8899999999999864 Td
+(capped chart points so the browser never freezes.) Tj
+ET
+0.97 0.98 0.99 rg
+0.8 0.84 0.88 RG
+44. 713.8899999999999864 m
+551.2799999999999727 713.8899999999999864 l
+553.4891389993231314 713.8899999999999864 555.2799999999999727 712.0991389993231451 555.2799999999999727 709.8899999999999864 c
+555.2799999999999727 633.8899999999999864 l
+555.2799999999999727 631.6808610006768276 553.070861000676814 629.8899999999999864 551.2799999999999727 629.8899999999999864 c
+44. 629.8899999999999864 l
+41.7908610006768271 629.8899999999999864 40. 632.0991389993231451 40. 633.8899999999999864 c
+40. 709.8899999999999864 l
+40. 712.0991389993231451 42.2091389993231729 713.8899999999999864 44. 713.8899999999999864 c
+h
+B
+BT
+/F1 8.8 Tf
+10.1199999999999992 TL
+0.059 0.09 0.165 rg
+48. 701.8899999999999864 Td
+(Prompt: Working on c:\\Users\\MridulKumar\\Desktop\\MDMS-Project \(branch feat/p3-p1-live-reading-simulator\): 1\) Create) Tj
+ET
+BT
+/F1 8.8 Tf
+10.1199999999999992 TL
+0.059 0.09 0.165 rg
+48. 689.8899999999999864 Td
+(scripts/reading-simulator.mjs that logs in or uses a backend ingest endpoint every 10-30s to insert realistic HourlyReadings for) Tj
+ET
+BT
+/F1 8.8 Tf
+10.1199999999999992 TL
+0.059 0.09 0.165 rg
+48. 677.8899999999999864 Td
+(active meters with daily patterns, random variance, and occasional spikes/gaps; document how to run it in README.md. 2\) Add) Tj
+ET
+BT
+/F1 8.8 Tf
+10.1199999999999992 TL
+0.059 0.09 0.165 rg
+48. 665.8899999999999864 Td
+(a 10-second polling interval \(with cleanup on unmount\) and a 'Last synced' indicator on End-User, Zone, and Enterprise) Tj
+ET
+BT
+/F1 8.8 Tf
+10.1199999999999992 TL
+0.059 0.09 0.165 rg
+48. 653.8899999999999864 Td
+(dashboards/charts. 3\) Add PostgreSQL index/date-window filtering on readings endpoints so only the latest window/points are) Tj
+ET
+BT
+/F1 8.8 Tf
+10.1199999999999992 TL
+0.059 0.09 0.165 rg
+48. 641.8899999999999864 Td
+(fetched.) Tj
+ET
+0.95 0.96 0.98 rg
+44. 623.8899999999999864 m
+551.2799999999999727 623.8899999999999864 l
+553.4891389993231314 623.8899999999999864 555.2799999999999727 622.0991389993231451 555.2799999999999727 619.8899999999999864 c
+555.2799999999999727 603.8899999999999864 l
+555.2799999999999727 601.6808610006768276 553.070861000676814 599.8899999999999864 551.2799999999999727 599.8899999999999864 c
+44. 599.8899999999999864 l
+41.7908610006768271 599.8899999999999864 40. 602.0991389993231451 40. 603.8899999999999864 c
+40. 619.8899999999999864 l
+40. 622.0991389993231451 42.2091389993231729 623.8899999999999864 44. 623.8899999999999864 c
+h
+f
+BT
+/F2 10.5 Tf
+12.0749999999999993 TL
+0.118 0.227 0.541 rg
+48. 608.8899999999999864 Td
+(Task 5 - Priority P2 \(Core\): Automatic Alert Engine, Lifecycle & Preference-Aware Notifications) Tj
+ET
+BT
+/F2 9.5 Tf
+10.9249999999999989 TL
+0.082 0.502 0.239 rg
+40. 589.8899999999999864 Td
+(Git Branch: feat/p3-p2-alert-engine-notifications) Tj
+ET
+BT
+/F1 9.2 Tf
+10.5799999999999983 TL
+0.2 0.255 0.333 rg
+40. 574.8899999999999864 Td
+(Description: Evaluate Zone Settings thresholds \(high consumption, low consumption, abnormal frequency, inactive meter\) on) Tj
+ET
+BT
+/F1 9.2 Tf
+10.5799999999999983 TL
+0.2 0.255 0.333 rg
+40. 561.8899999999999864 Td
+(the backend/simulator whenever a new reading arrives, preventing duplicate open alerts for the same meter + rule. Support) Tj
+ET
+BT
+/F1 9.2 Tf
+10.5799999999999983 TL
+0.2 0.255 0.333 rg
+40. 548.8899999999999864 Td
+(Open -> Acknowledged -> Resolved lifecycle with notes + audit logging, roll up unresolved critical alerts to Zone/Enterprise) Tj
+ET
+BT
+/F1 9.2 Tf
+10.5799999999999983 TL
+0.2 0.255 0.333 rg
+40. 535.8899999999999864 Td
+(dashboards & Google Map, and dispatch customer/zone-admin notifications respecting email/SMS/in-app preferences.) Tj
+ET
+0.97 0.98 0.99 rg
+0.8 0.84 0.88 RG
+44. 527.8899999999999864 m
+551.2799999999999727 527.8899999999999864 l
+553.4891389993231314 527.8899999999999864 555.2799999999999727 526.0991389993231451 555.2799999999999727 523.8899999999999864 c
+555.2799999999999727 435.8899999999999864 l
+555.2799999999999727 433.6808610006768276 553.070861000676814 431.8899999999999864 551.2799999999999727 431.8899999999999864 c
+44. 431.8899999999999864 l
+41.7908610006768271 431.8899999999999864 40. 434.0991389993231451 40. 435.8899999999999864 c
+40. 523.8899999999999864 l
+40. 526.0991389993231451 42.2091389993231729 527.8899999999999864 44. 527.8899999999999864 c
+h
+B
+BT
+/F1 8.8 Tf
+10.1199999999999992 TL
+0.059 0.09 0.165 rg
+48. 515.8899999999999864 Td
+(Prompt: Working on c:\\Users\\MridulKumar\\Desktop\\MDMS-Project \(branch feat/p3-p2-alert-engine-notifications\): 1\) Implement) Tj
+ET
+BT
+/F1 8.8 Tf
+10.1199999999999992 TL
+0.059 0.09 0.165 rg
+48. 503.8899999999999864 Td
+(server-side alert evaluation when a reading is ingested against that zone's ZoneSettings \(HighConsumption, LowConsumption,) Tj
+ET
+BT
+/F1 8.8 Tf
+10.1199999999999992 TL
+0.059 0.09 0.165 rg
+48. 491.8899999999999864 Td
+(AbnormalFrequency, InactiveMeter\), ensuring no duplicate Open alert is created for the same meter + rule. 2\) Wire Zone Alerts) Tj
+ET
+BT
+/F1 8.8 Tf
+10.1199999999999992 TL
+0.059 0.09 0.165 rg
+48. 479.8899999999999864 Td
+(lifecycle actions \(Acknowledge / Resolve with note -> writes AuditLog\). 3\) Roll up open Critical alerts to Zone Dashboard,) Tj
+ET
+BT
+/F1 8.8 Tf
+10.1199999999999992 TL
+0.059 0.09 0.165 rg
+48. 467.8899999999999864 Td
+(Enterprise Dashboard, and ZoneMap InfoWindow \(resolved alerts excluded\). 4\) Create Notifications for customer) Tj
+ET
+BT
+/F1 8.8 Tf
+10.1199999999999992 TL
+0.059 0.09 0.165 rg
+48. 455.8899999999999864 Td
+(alerts/bills/due-dates/payments and Zone Admin critical alerts, sending Email \(SmtpEmailService\) or simulated SMS log only if) Tj
+ET
+BT
+/F1 8.8 Tf
+10.1199999999999992 TL
+0.059 0.09 0.165 rg
+48. 443.8899999999999864 Td
+(enabled in UserNotificationPreference.) Tj
+ET
+0.95 0.96 0.98 rg
+44. 425.8899999999999864 m
+551.2799999999999727 425.8899999999999864 l
+553.4891389993231314 425.8899999999999864 555.2799999999999727 424.0991389993231451 555.2799999999999727 421.8899999999999864 c
+555.2799999999999727 405.8899999999999864 l
+555.2799999999999727 403.6808610006768276 553.070861000676814 401.8899999999999864 551.2799999999999727 401.8899999999999864 c
+44. 401.8899999999999864 l
+41.7908610006768271 401.8899999999999864 40. 404.0991389993231451 40. 405.8899999999999864 c
+40. 421.8899999999999864 l
+40. 424.0991389993231451 42.2091389993231729 425.8899999999999864 44. 425.8899999999999864 c
+h
+f
+BT
+/F2 10.5 Tf
+12.0749999999999993 TL
+0.118 0.227 0.541 rg
+48. 410.8899999999999864 Td
+(Task 6 - Priority P2 \(Core\): Complete Audit Trail, Retention Cleanup, Auto-Logout & Localisation) Tj
+ET
+BT
+/F2 9.5 Tf
+10.9249999999999989 TL
+0.082 0.502 0.239 rg
+40. 391.8899999999999864 Td
+(Git Branch: feat/p3-p2-audit-retention-policies) Tj
+ET
+BT
+/F1 9.2 Tf
+10.5799999999999983 TL
+0.2 0.255 0.333 rg
+40. 376.8899999999999864 Td
+(Description: Record real AuditLog entries for every key action \(login, logout, create/edit/status changes, import/export, bill) Tj
+ET
+BT
+/F1 9.2 Tf
+10.5799999999999983 TL
+0.2 0.255 0.333 rg
+40. 363.8899999999999864 Td
+(generation, payment, alert status\). Enforce Enterprise DataRetentionDays & AuditLogRetentionDays \(hide older records +) Tj
+ET
+BT
+/F1 9.2 Tf
+10.5799999999999983 TL
+0.2 0.255 0.333 rg
+40. 350.8899999999999864 Td
+(cleanup script\), wire Enterprise AutoLogoutMinutes to an idle timer + Session Expired page, and apply Enterprise currency,) Tj
+ET
+BT
+/F1 9.2 Tf
+10.5799999999999983 TL
+0.2 0.255 0.333 rg
+40. 337.8899999999999864 Td
+(timezone, and date formatting via Intl.NumberFormat and Intl.DateTimeFormat.) Tj
+ET
+0.97 0.98 0.99 rg
+0.8 0.84 0.88 RG
+44. 329.8899999999999864 m
+551.2799999999999727 329.8899999999999864 l
+553.4891389993231314 329.8899999999999864 555.2799999999999727 328.0991389993231451 555.2799999999999727 325.8899999999999864 c
+555.2799999999999727 249.8899999999999864 l
+555.2799999999999727 247.6808610006768276 553.070861000676814 245.8899999999999864 551.2799999999999727 245.8899999999999864 c
+44. 245.8899999999999864 l
+41.7908610006768271 245.8899999999999864 40. 248.0991389993231451 40. 249.8899999999999864 c
+40. 325.8899999999999864 l
+40. 328.0991389993231451 42.2091389993231729 329.8899999999999864 44. 329.8899999999999864 c
+h
+B
+BT
+/F1 8.8 Tf
+10.1199999999999992 TL
+0.059 0.09 0.165 rg
+48. 317.8899999999999864 Td
+(Prompt: Working on c:\\Users\\MridulKumar\\Desktop\\MDMS-Project \(branch feat/p3-p2-audit-retention-policies\): 1\) Ensure) Tj
+ET
+BT
+/F1 8.8 Tf
+10.1199999999999992 TL
+0.059 0.09 0.165 rg
+48. 305.8899999999999864 Td
+(AuditLog entries \(who, what, resource, timestamp, result\) are written for login/logout, CRUD, CSV import/export, bill generation,) Tj
+ET
+BT
+/F1 8.8 Tf
+10.1199999999999992 TL
+0.059 0.09 0.165 rg
+48. 293.8899999999999864 Td
+(Razorpay payment, and alert status changes. 2\) Apply Enterprise DataRetentionDays and AuditLogRetentionDays in read) Tj
+ET
+BT
+/F1 8.8 Tf
+10.1199999999999992 TL
+0.059 0.09 0.165 rg
+48. 281.8899999999999864 Td
+(queries and add scripts/retention-cleanup.mjs. 3\) Implement frontend idle-activity tracking using Enterprise AutoLogoutMinutes) Tj
+ET
+BT
+/F1 8.8 Tf
+10.1199999999999992 TL
+0.059 0.09 0.165 rg
+48. 269.8899999999999864 Td
+(that logs the user out and navigates to a /session-expired page. 4\) Format currency, dates, and timezones across Bills, Reports,) Tj
+ET
+BT
+/F1 8.8 Tf
+10.1199999999999992 TL
+0.059 0.09 0.165 rg
+48. 257.8899999999999864 Td
+(and Audit Logs using Intl.NumberFormat / Intl.DateTimeFormat driven by Enterprise Settings.) Tj
+ET
+0.95 0.96 0.98 rg
+44. 239.8899999999999864 m
+551.2799999999999727 239.8899999999999864 l
+553.4891389993231314 239.8899999999999864 555.2799999999999727 238.0991389993231451 555.2799999999999727 235.8899999999999864 c
+555.2799999999999727 219.8899999999999864 l
+555.2799999999999727 217.6808610006768276 553.070861000676814 215.8899999999999864 551.2799999999999727 215.8899999999999864 c
+44. 215.8899999999999864 l
+41.7908610006768271 215.8899999999999864 40. 218.0991389993231451 40. 219.8899999999999864 c
+40. 235.8899999999999864 l
+40. 238.0991389993231451 42.2091389993231729 239.8899999999999864 44. 239.8899999999999864 c
+h
+f
+BT
+/F2 10.5 Tf
+12.0749999999999993 TL
+0.118 0.227 0.541 rg
+48. 224.8899999999999864 Td
+(Task 7 - Priority P3 \(Core\): Automated Tests \(10+\), Error/Empty States, Responsive Pass & Deployment) Tj
+ET
+BT
+/F2 9.5 Tf
+10.9249999999999989 TL
+0.082 0.502 0.239 rg
+40. 205.8899999999999864 Td
+(Git Branch: chore/p3-p3-tests-quality-delivery) Tj
+ET
+BT
+/F1 9.2 Tf
+10.5799999999999983 TL
+0.2 0.255 0.333 rg
+40. 190.8899999999999864 Td
+(Description: Add 10+ automated tests \(bill calculation 0/100/101/200/201/256, chart grouping, RequireRole guard, DataTable,) Tj
+ET
+BT
+/F1 9.2 Tf
+10.5799999999999983 TL
+0.2 0.255 0.333 rg
+40. 177.8899999999999864 Td
+(form validation\) runnable via one command. Verify error boundaries, loading/empty states, keyboard accessibility, tablet/mobile) Tj
+ET
+BT
+/F1 9.2 Tf
+10.5799999999999983 TL
+0.2 0.255 0.333 rg
+40. 164.8899999999999864 Td
+(responsiveness, clean ESLint/build, complete README.md \(tariff, simulator, Razorpay, screenshots, test accounts\), and) Tj
+ET
+BT
+/F1 9.2 Tf
+10.5799999999999983 TL
+0.2 0.255 0.333 rg
+40. 151.8899999999999864 Td
+(deploy frontend \(Vercel/Netlify\).) Tj
+ET
+0.97 0.98 0.99 rg
+0.8 0.84 0.88 RG
+44. 143.8899999999999864 m
+551.2799999999999727 143.8899999999999864 l
+553.4891389993231314 143.8899999999999864 555.2799999999999727 142.0991389993231451 555.2799999999999727 139.8899999999999864 c
+555.2799999999999727 75.8899999999999864 l
+555.2799999999999727 73.6808610006768276 553.070861000676814 71.8899999999999864 551.2799999999999727 71.8899999999999864 c
+44. 71.8899999999999864 l
+41.7908610006768271 71.8899999999999864 40. 74.0991389993231451 40. 75.8899999999999864 c
+40. 139.8899999999999864 l
+40. 142.0991389993231451 42.2091389993231729 143.8899999999999864 44. 143.8899999999999864 c
+h
+B
+BT
+/F1 8.8 Tf
+10.1199999999999992 TL
+0.059 0.09 0.165 rg
+48. 131.8899999999999864 Td
+(Prompt: Working on c:\\Users\\MridulKumar\\Desktop\\MDMS-Project \(branch chore/p3-p3-tests-quality-delivery\): 1\) Set up Vitest +) Tj
+ET
+BT
+/F1 8.8 Tf
+10.1199999999999992 TL
+0.059 0.09 0.165 rg
+48. 119.8899999999999864 Td
+(React Testing Library and write at least 10 tests covering calculateBill \(0, 100, 101, 200, 201, 256\), readingCharts.ts,) Tj
+ET
+BT
+/F1 8.8 Tf
+10.1199999999999992 TL
+0.059 0.09 0.165 rg
+48. 107.8899999999999864 Td
+(RequireRole, DataTable, and a validated form, runnable with a single npm test command. 2\) Audit all pages for loading, empty,) Tj
+ET
+BT
+/F1 8.8 Tf
+10.1199999999999992 TL
+0.059 0.09 0.165 rg
+48. 95.8899999999999864 Td
+(and error states, mobile/tablet responsiveness, and remove dead code/console.logs. 3\) Update README.md with Phase 3) Tj
+ET
+BT
+/F1 8.8 Tf
+10.1199999999999992 TL
+0.059 0.09 0.165 rg
+48. 83.8899999999999864 Td
+(setup, simulator/bill-gen/retention scripts, official tariff, Razorpay test config, screenshots, and live deployed frontend URL.) Tj
+ET
+endstream
+endobj
+7 0 obj
+<</Type /Page
+/Parent 1 0 R
+/Resources 2 0 R
+/MediaBox [0 0 595.2799999999999727 841.8899999999999864]
+/Contents 8 0 R
+>>
+endobj
+8 0 obj
+<<
+/Length 3040
+>>
+stream
+0.200025 w
+0.8 0.84 0.88 RG
+0.95 0.96 0.98 rg
+44. 809.8899999999999864 m
+551.2799999999999727 809.8899999999999864 l
+553.4891389993231314 809.8899999999999864 555.2799999999999727 808.0991389993231451 555.2799999999999727 805.8899999999999864 c
+555.2799999999999727 789.8899999999999864 l
+555.2799999999999727 787.6808610006768276 553.070861000676814 785.8899999999999864 551.2799999999999727 785.8899999999999864 c
+44. 785.8899999999999864 l
+41.7908610006768271 785.8899999999999864 40. 788.0991389993231451 40. 789.8899999999999864 c
+40. 805.8899999999999864 l
+40. 808.0991389993231451 42.2091389993231729 809.8899999999999864 44. 809.8899999999999864 c
+h
+f
+BT
+/F2 10.5 Tf
+12.0749999999999993 TL
+0.118 0.227 0.541 rg
+48. 794.8899999999999864 Td
+(Task 8 - Extra \(Optional, Only After Core Passes\): SignalR Real-Time Push & Enterprise Permissions Matrix) Tj
+ET
+BT
+/F2 9.5 Tf
+10.9249999999999989 TL
+0.082 0.502 0.239 rg
+40. 775.8899999999999864 Td
+(Git Branch: feat/p3-extra-signalr-permissions) Tj
+ET
+BT
+/F1 9.2 Tf
+10.5799999999999983 TL
+0.2 0.255 0.333 rg
+40. 760.8899999999999864 Td
+(Description: Optional stretch goals: replace 10s dashboard/chart polling with ASP.NET Core SignalR WebSocket push for) Tj
+ET
+BT
+/F1 9.2 Tf
+10.5799999999999983 TL
+0.2 0.255 0.333 rg
+40. 747.8899999999999864 Td
+(instant live readings and alerts, and add an Enterprise Permissions Matrix page to toggle per-role permissions respected) Tj
+ET
+BT
+/F1 9.2 Tf
+10.5799999999999983 TL
+0.2 0.255 0.333 rg
+40. 734.8899999999999864 Td
+(across UI and API.) Tj
+ET
+0.97 0.98 0.99 rg
+0.8 0.84 0.88 RG
+44. 726.8899999999999864 m
+551.2799999999999727 726.8899999999999864 l
+553.4891389993231314 726.8899999999999864 555.2799999999999727 725.0991389993231451 555.2799999999999727 722.8899999999999864 c
+555.2799999999999727 670.8899999999999864 l
+555.2799999999999727 668.6808610006768276 553.070861000676814 666.8899999999999864 551.2799999999999727 666.8899999999999864 c
+44. 666.8899999999999864 l
+41.7908610006768271 666.8899999999999864 40. 669.0991389993231451 40. 670.8899999999999864 c
+40. 722.8899999999999864 l
+40. 725.0991389993231451 42.2091389993231729 726.8899999999999864 44. 726.8899999999999864 c
+h
+B
+BT
+/F1 8.8 Tf
+10.1199999999999992 TL
+0.059 0.09 0.165 rg
+48. 714.8899999999999864 Td
+(Prompt: Working on c:\\Users\\MridulKumar\\Desktop\\MDMS-Project \(branch feat/p3-extra-signalr-permissions\): Only after all Core) Tj
+ET
+BT
+/F1 8.8 Tf
+10.1199999999999992 TL
+0.059 0.09 0.165 rg
+48. 702.8899999999999864 Td
+(tasks pass: 1\) Add an ASP.NET Core SignalR hub \(/hubs/telemetry\) pushing new meter readings and alerts to connected) Tj
+ET
+BT
+/F1 8.8 Tf
+10.1199999999999992 TL
+0.059 0.09 0.165 rg
+48. 690.8899999999999864 Td
+(Zone/Enterprise/End-User clients in real time instead of 10s polling. 2\) Add an Enterprise Permissions Matrix page persisted in) Tj
+ET
+BT
+/F1 8.8 Tf
+10.1199999999999992 TL
+0.059 0.09 0.165 rg
+48. 678.8899999999999864 Td
+(PostgreSQL to configure role permissions enforced by both frontend routes/buttons and backend policies.) Tj
+ET
+endstream
+endobj
+1 0 obj
+<</Type /Pages
+/Kids [3 0 R 5 0 R 7 0 R ]
+/Count 3
+>>
+endobj
+9 0 obj
+<<
+/Type /Font
+/BaseFont /Helvetica
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+10 0 obj
+<<
+/Type /Font
+/BaseFont /Helvetica-Bold
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+11 0 obj
+<<
+/Type /Font
+/BaseFont /Helvetica-Oblique
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+12 0 obj
+<<
+/Type /Font
+/BaseFont /Helvetica-BoldOblique
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+13 0 obj
+<<
+/Type /Font
+/BaseFont /Courier
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+14 0 obj
+<<
+/Type /Font
+/BaseFont /Courier-Bold
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+15 0 obj
+<<
+/Type /Font
+/BaseFont /Courier-Oblique
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+16 0 obj
+<<
+/Type /Font
+/BaseFont /Courier-BoldOblique
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+17 0 obj
+<<
+/Type /Font
+/BaseFont /Times-Roman
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+18 0 obj
+<<
+/Type /Font
+/BaseFont /Times-Bold
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+19 0 obj
+<<
+/Type /Font
+/BaseFont /Times-Italic
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+20 0 obj
+<<
+/Type /Font
+/BaseFont /Times-BoldItalic
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+21 0 obj
+<<
+/Type /Font
+/BaseFont /ZapfDingbats
+/Subtype /Type1
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+22 0 obj
+<<
+/Type /Font
+/BaseFont /Symbol
+/Subtype /Type1
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+2 0 obj
+<<
+/ProcSet [/PDF /Text /ImageB /ImageC /ImageI]
+/Font <<
+/F1 9 0 R
+/F2 10 0 R
+/F3 11 0 R
+/F4 12 0 R
+/F5 13 0 R
+/F6 14 0 R
+/F7 15 0 R
+/F8 16 0 R
+/F9 17 0 R
+/F10 18 0 R
+/F11 19 0 R
+/F12 20 0 R
+/F13 21 0 R
+/F14 22 0 R
+>>
+/XObject <<
+>>
+>>
+endobj
+23 0 obj
+<<
+/Producer (jsPDF 4.2.1)
+/CreationDate (D:20261210122946+05'30')
+>>
+endobj
+24 0 obj
+<<
+/Type /Catalog
+/Pages 1 0 R
+/OpenAction [3 0 R /FitH null]
+/PageLayout /OneColumn
+>>
+endobj
+xref
+0 25
+0000000000 65535 f 
+0000030593 00000 n 
+0000032426 00000 n 
+0000000015 00000 n 
+0000000152 00000 n 
+0000012451 00000 n 
+0000012588 00000 n 
+0000027364 00000 n 
+0000027501 00000 n 
+0000030662 00000 n 
+0000030787 00000 n 
+0000030918 00000 n 
+0000031052 00000 n 
+0000031190 00000 n 
+0000031314 00000 n 
+0000031443 00000 n 
+0000031575 00000 n 
+0000031711 00000 n 
+0000031839 00000 n 
+0000031966 00000 n 
+0000032095 00000 n 
+0000032228 00000 n 
+0000032330 00000 n 
+0000032678 00000 n 
+0000032764 00000 n 
+trailer
+<<
+/Size 25
+/Root 24 0 R
+/Info 23 0 R
+/ID [ <B48293DB586D16312EEDD9B875D4E96A> <B48293DB586D16312EEDD9B875D4E96A> ]
+>>
+startxref
+32868
+%%EOF

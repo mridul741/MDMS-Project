@@ -8,7 +8,13 @@ public sealed class Bill
     public int CustomerId { get; set; }
     public int MeterId { get; set; }
     public DateTime BillingMonth { get; set; }
+    public decimal UnitsConsumed { get; set; }
+    public decimal EnergyCharge { get; set; }
+    public decimal FixedCharge { get; set; }
+    public decimal TaxAmount { get; set; }
+    public decimal LateFee { get; set; }
     public decimal TotalAmount { get; set; }
+    public DateTime GeneratedAt { get; set; }
     public DateTime DueDate { get; set; }
     public BillStatus Status { get; set; }
     public DateTime? PaidOnDate { get; set; }

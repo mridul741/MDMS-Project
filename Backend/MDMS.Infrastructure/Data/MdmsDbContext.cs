@@ -119,6 +119,11 @@ public sealed class MdmsDbContext : IdentityDbContext<ApplicationUser, IdentityR
         modelBuilder.Entity<Bill>(entity =>
         {
             entity.HasKey(e => e.Id);
+            entity.Property(e => e.UnitsConsumed).HasPrecision(18, 2);
+            entity.Property(e => e.EnergyCharge).HasPrecision(18, 2);
+            entity.Property(e => e.FixedCharge).HasPrecision(18, 2);
+            entity.Property(e => e.TaxAmount).HasPrecision(18, 2);
+            entity.Property(e => e.LateFee).HasPrecision(18, 2);
             entity.Property(e => e.TotalAmount).HasPrecision(18, 2);
             entity.Property(e => e.Status).HasConversion<string>().HasMaxLength(20);
 
@@ -142,6 +147,7 @@ public sealed class MdmsDbContext : IdentityDbContext<ApplicationUser, IdentityR
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Amount).HasPrecision(18, 2);
             entity.Property(e => e.PaymentMethod).HasMaxLength(50).IsRequired();
+            entity.Property(e => e.RazorpayOrderId).HasMaxLength(100);
             entity.Property(e => e.TransactionId).HasMaxLength(100).IsRequired();
             entity.Property(e => e.Status).HasConversion<string>().HasMaxLength(20);
             entity.HasIndex(e => e.TransactionId).IsUnique();
@@ -176,6 +182,9 @@ public sealed class MdmsDbContext : IdentityDbContext<ApplicationUser, IdentityR
             entity.Property(e => e.Title).HasMaxLength(160).IsRequired();
             entity.Property(e => e.Message).HasMaxLength(500).IsRequired();
             entity.Property(e => e.Type).HasMaxLength(60).IsRequired();
+            entity.Property(e => e.Rule).HasMaxLength(60).IsRequired();
+            entity.Property(e => e.WhoChanged).HasMaxLength(150);
+            entity.Property(e => e.Note).HasMaxLength(500);
             entity.Property(e => e.Severity).HasConversion<string>().HasMaxLength(20);
             entity.Property(e => e.Status).HasConversion<string>().HasMaxLength(20);
 

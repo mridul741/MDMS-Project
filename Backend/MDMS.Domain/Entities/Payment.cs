@@ -10,6 +10,7 @@ public sealed class Payment
     public int CustomerId { get; set; }
     public decimal Amount { get; set; }
     public string PaymentMethod { get; set; } = string.Empty;
+    public string? RazorpayOrderId { get; set; }
     public string TransactionId { get; set; } = string.Empty;
     public PaymentStatus Status { get; set; } = PaymentStatus.Success;
     public DateTime PaidAt { get; set; }
