@@ -1,6 +1,11 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Bell, Mail, Save, SlidersHorizontal, Smartphone } from "lucide-react";
+import { Bell, Mail, Save, ShieldAlert, SlidersHorizontal, Smartphone } from "lucide-react";
 import { useToast } from "../../../shared/components/useToast";
+import {
+  getNotificationPreferences,
+  saveNotificationPreferences,
+  type NotificationPreferences,
+} from "../../../shared/services/notificationPreferencesService";
 import { PageHeader } from "../components/ZoneShared";
 import { getZoneSettings, saveZoneSettings } from "../services/zoneService";
 import type { ZoneSettings as Settings } from "../types/zone";
@@ -35,6 +40,23 @@ export default function ZoneSettings() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
+  // The signed-in Zone Admin's own channels for alert notifications (GET/PUT /settings/notifications).
+  const [preferences, setPreferences] = useState<NotificationPreferences | null>(null);
+  const [savingPreferences, setSavingPreferences] = useState(false);
+  const [preferencesError, setPreferencesError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    getNotificationPreferences()
+      .then((value) => {
+        if (active) setPreferences(value);
+      })
+      .catch((cause: unknown) => {
+        console.error("Unable to load notification preferences.", cause);
+        if (active) setPreferencesError("Unable to load your notification preferences.");
+      });
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -94,17 +116,17 @@ export default function ZoneSettings() {
   };
 
   const savePreferences = async () => {
-    if (saving) return;
-    setSaving(true);
+    if (savingPreferences || !preferences) return;
+    setSavingPreferences(true);
     try {
-      await saveZoneSettings(values);
-      setMessage("Notification preferences saved.");
+      setPreferences(await saveNotificationPreferences(preferences));
+      setMessage("Your notification preferences were saved.");
       toast.success("Notification preferences saved.");
     } catch (cause) {
       console.error("Failed to save preferences.", cause);
       toast.error("Failed to save notification preferences.");
     } finally {
-      setSaving(false);
+      setSavingPreferences(false);
     }
   };
 
@@ -143,25 +165,37 @@ export default function ZoneSettings() {
           <section className="zone-panel zone-settings-panel">
             <header className="zone-panel-heading">
               <span className="zone-stat-icon teal"><Bell size={19} /></span>
-              <div><h2>Notification preferences</h2><p>Choose how zone notifications should be delivered.</p></div>
+              <div><h2>My alert notifications</h2><p>How you are told about CRITICAL alerts in your zone. Saved to your account.</p></div>
             </header>
-            <div className="zone-preference-list">
-              {([
-                { key: "email", label: "Email notifications", hint: "Receive alerts in your email inbox.", icon: Mail },
-                { key: "sms", label: "SMS notifications", hint: "Receive critical alerts on your phone.", icon: Smartphone },
-                { key: "inApp", label: "In-app notifications", hint: "View alerts in the notification centre.", icon: Bell },
-              ] as const).map(({ key, label, hint, icon: Icon }) => (
-                <label key={key} className="zone-preference-row">
-                  <Icon size={19} />
-                  <span><strong>{label}</strong><small>{hint}</small></span>
-                  <input type="checkbox" checked={values.notifications[key]} onChange={(event) => {
-                    setValues({ ...values, notifications: { ...values.notifications, [key]: event.target.checked } });
-                    setMessage("");
-                  }} />
-                </label>
-              ))}
-            </div>
-            <div className="zone-form-actions zone-settings-save"><span>Zone notification channels</span><button className="zone-button zone-button-outline" type="button" disabled={saving} onClick={() => void savePreferences()}><Save size={16} /> {saving ? "Saving..." : "Save preferences"}</button></div>
+            {preferences === null ? (
+              <div className={preferencesError ? "zone-error" : "zone-page-loading"} role={preferencesError ? "alert" : undefined}>
+                {preferencesError || "Loading your preferences…"}
+              </div>
+            ) : (
+              <div className="zone-preference-list">
+                {([
+                  { key: "alertNotificationsEnabled", label: "Critical alert notifications", hint: "Turn off to stop all alert notifications to you.", icon: ShieldAlert },
+                  { key: "inAppEnabled", label: "In-app notifications", hint: "Show alerts in the bell and notification centre.", icon: Bell },
+                  { key: "emailEnabled", label: "Email notifications", hint: "Receive alerts in your email inbox (simulated).", icon: Mail },
+                  { key: "smsEnabled", label: "SMS notifications", hint: "Receive critical alerts on your phone (simulated).", icon: Smartphone },
+                ] as const).map(({ key, label, hint, icon: Icon }) => (
+                  <label key={key} className="zone-preference-row">
+                    <Icon size={19} />
+                    <span><strong>{label}</strong><small>{hint}</small></span>
+                    <input
+                      type="checkbox"
+                      checked={preferences[key]}
+                      disabled={key !== "alertNotificationsEnabled" && !preferences.alertNotificationsEnabled}
+                      onChange={(event) => {
+                        setPreferences({ ...preferences, [key]: event.target.checked });
+                        setMessage("");
+                      }}
+                    />
+                  </label>
+                ))}
+              </div>
+            )}
+            <div className="zone-form-actions zone-settings-save"><span>Your personal channels</span><button className="zone-button zone-button-outline" type="button" disabled={savingPreferences || preferences === null} onClick={() => void savePreferences()}><Save size={16} /> {savingPreferences ? "Saving..." : "Save preferences"}</button></div>
           </section>
         </div>
       )}

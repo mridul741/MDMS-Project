@@ -776,3 +776,72 @@
 .mdms-modal {
   animation: mdmsModalIn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
+
+/* Live sync indicator (LiveSyncIndicator.tsx) */
+.mdms-live-sync {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 5px 11px;
+  border: 1px solid var(--zone-border, #e5e9f0);
+  border-radius: 999px;
+  background: var(--zone-card, #fff);
+  color: var(--zone-muted, #748094);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.mdms-live-sync time {
+  color: var(--zone-text, #1d2939);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.mdms-live-sync-detail {
+  color: var(--zone-muted, #748094);
+}
+
+.mdms-live-sync-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--zone-muted, #98a2b3);
+}
+
+.mdms-live-sync-live .mdms-live-sync-dot {
+  background: var(--zone-success, #16835d);
+  box-shadow: 0 0 0 3px var(--zone-success-bg, #e9f7f0);
+}
+
+.mdms-live-sync-stale .mdms-live-sync-dot {
+  background: var(--zone-warning, #a5690a);
+}
+
+.mdms-live-sync-error {
+  border-color: var(--zone-warning, #e3b04b);
+  background: var(--zone-warning-bg, #fff5df);
+  color: var(--zone-warning, #8a5a08);
+}
+
+.mdms-live-sync-error .mdms-live-sync-dot {
+  background: var(--zone-warning, #a5690a);
+}
+
+.mdms-live-sync-error .mdms-live-sync-detail {
+  color: inherit;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mdms-live-sync-live .mdms-live-sync-dot {
+    animation: mdmsLivePulse 2.4s ease-in-out infinite;
+  }
+}
+
+@keyframes mdmsLivePulse {
+  50% {
+    box-shadow: 0 0 0 5px transparent;
+  }
+}

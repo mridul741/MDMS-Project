@@ -11,6 +11,9 @@ public sealed class Notification
     public string Message { get; set; } = string.Empty;
     public bool IsRead { get; set; }
     public DateTime Timestamp { get; set; }
+    /// <summary>Alert this notification is about (MeterAlert notifications).</summary>
+    public int? AlertId { get; set; }
 
     public User User { get; set; } = null!;
+    public Alert? Alert { get; set; }
 }

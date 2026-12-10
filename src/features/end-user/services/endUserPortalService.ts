@@ -133,6 +133,24 @@ export const getUserNotifications = async (userId: string) => {
   return { ...response, data: normalized };
 };
 
+/** An alert on one of the customer's meters (read-only; no operator notes). */
+export interface MeterAlertRecord {
+  id: string;
+  meterNumber: string;
+  rule: string | null;
+  title: string;
+  description: string;
+  severity: "Critical" | "High" | "Medium" | "Low";
+  status: "Open" | "Acknowledged" | "Resolved";
+  createdAt: string;
+  acknowledgedAt: string | null;
+  resolvedAt: string | null;
+}
+
+/** Alerts raised on the signed-in customer's own meters, most urgent first. */
+export const getMyMeterAlerts = async ({ signal }: { signal?: AbortSignal } = {}) =>
+  (await API.get<MeterAlertRecord[]>("/my/alerts", { params: { limit: 50 }, signal })).data;
+
 export const markNotificationRead = (notificationId: string) =>
   API.patch<UserNotificationRecord>(
     `/notifications/${encodeURIComponent(notificationId)}/read`,

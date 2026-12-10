@@ -4,6 +4,7 @@ import { ErrorState, LoadingState } from "../../../shared/components/SharedCompo
 import { useToast } from "../../../shared/components/useToast";
 import { notifyNotificationsUpdated } from "../../../shared/services/notificationService";
 import { useAuth } from "../../auth/context/useAuth";
+import { MeterAlertsPanel } from "../components/MeterAlertsPanel";
 import {
   getUserNotifications,
   markNotificationRead,
@@ -100,6 +101,8 @@ function UserAlerts() {
 
         <span className="unread-count">{unreadCount} Unread</span>
       </div>
+
+      {user && <MeterAlertsPanel userId={user.id} />}
 
       <div className="alerts-toolbar">
         <select

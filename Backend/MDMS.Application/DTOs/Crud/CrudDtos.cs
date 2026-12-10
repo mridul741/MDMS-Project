@@ -134,8 +134,10 @@ public sealed class UpdateProfileRequestDto
     [Required, MaxLength(30)]
     public string Phone { get; set; } = string.Empty;
 
-    public bool EmailNotificationsEnabled { get; set; }
-    public bool SmsNotificationsEnabled { get; set; }
+    /// <summary>Omit to keep the current setting (the personal-info form does not send these).</summary>
+    public bool? EmailNotificationsEnabled { get; set; }
+    /// <summary>Omit to keep the current setting.</summary>
+    public bool? SmsNotificationsEnabled { get; set; }
 }
 
 public sealed class UpdateZoneSettingRequestDto
@@ -178,6 +180,10 @@ public sealed class UpdateEnterpriseSettingRequestDto
 
     [Required, MaxLength(10)]
     public string Currency { get; set; } = "INR";
+
+    /// <summary>Optional; one of EnterpriseDateFormats.All. Omit to keep the current format.</summary>
+    [MaxLength(20)]
+    public string? DateFormat { get; set; }
 
     public bool DefaultEmailNotifications { get; set; }
     public bool DefaultSmsNotifications { get; set; }

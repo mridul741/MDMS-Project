@@ -46,6 +46,13 @@ public static class DependencyInjection
         services.AddScoped<IEndUserReadService, EndUserReadService>();
         services.AddScoped<IZoneAdminReadService, ZoneAdminReadService>();
         services.AddScoped<IEnterpriseAdminReadService, EnterpriseAdminReadService>();
+        services.AddScoped<IReadingIngestionService, ReadingIngestionService>();
+        services.AddScoped<IReadingQueryService, ReadingQueryService>();
+        services.AddSingleton<IAuditLogger, AuditLogger>();
+        services.AddScoped<AlertNotificationService>();
+        services.AddScoped<INotificationPreferenceService, NotificationPreferenceService>();
+        services.AddScoped<IAlertEngineService, AlertEngineService>();
+        services.AddScoped<IAlertWorkflowService, AlertWorkflowService>();
 
         return services;
     }

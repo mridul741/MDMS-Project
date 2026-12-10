@@ -7,6 +7,13 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { useToast } from "../../../shared/components/useToast";
+import { invalidateEnterpriseLocale } from "../../../shared/hooks/useEnterpriseLocale";
+import {
+  DATE_FORMATS,
+  DEFAULT_DISPLAY_LOCALE,
+  formatDate,
+  type DateFormat,
+} from "../../../shared/utils/dateTimeFormat";
 import {
   getEnterpriseSettings,
   updateEnterpriseSettings,
@@ -19,9 +26,13 @@ interface EditableSettings {
   timeZone: string;
   defaultLanguage: string;
   currency: string;
+  dateFormat: DateFormat;
   defaultEmailNotifications: boolean;
   defaultSmsNotifications: boolean;
 }
+
+/** Fixed sample date for the format previews. */
+const DATE_FORMAT_EXAMPLE = new Date("2026-12-31T06:30:00Z");
 
 const defaultSettings: EditableSettings = {
   dataRetentionDays: 365,
@@ -30,6 +41,7 @@ const defaultSettings: EditableSettings = {
   timeZone: "Asia/Kolkata",
   defaultLanguage: "en-IN",
   currency: "INR",
+  dateFormat: "DD MMM YYYY",
   defaultEmailNotifications: true,
   defaultSmsNotifications: false,
 };
@@ -67,6 +79,9 @@ function Settings() {
             raw.defaultLanguage ?? localisation?.language ?? "en-IN",
           ),
           currency: String(raw.currency ?? localisation?.currency ?? "INR"),
+          dateFormat: (DATE_FORMATS as readonly string[]).includes(String(raw.dateFormat))
+            ? (raw.dateFormat as DateFormat)
+            : "DD MMM YYYY",
           defaultEmailNotifications: Boolean(
             raw.defaultEmailNotifications ?? notifications?.emailNotifications ?? true,
           ),
@@ -95,6 +110,7 @@ function Settings() {
     setSaving(true);
     try {
       await updateEnterpriseSettings(form);
+      invalidateEnterpriseLocale();
       toast.success("Enterprise settings saved to PostgreSQL.");
     } catch {
       toast.error("Failed to save enterprise settings.");
@@ -204,7 +220,7 @@ function Settings() {
           </span>
           <div>
             <h3>Localisation</h3>
-            <p>Regional timezone, language, and currency.</p>
+            <p>Regional timezone, language, currency and how dates are shown.</p>
           </div>
         </div>
 
@@ -235,6 +251,20 @@ function Settings() {
               onChange={(e) => setForm({ ...form, currency: e.target.value })}
               required
             />
+          </div>
+          <div className="form-field">
+            <label htmlFor="dateFormat">Date Format</label>
+            <select
+              id="dateFormat"
+              value={form.dateFormat}
+              onChange={(e) => setForm({ ...form, dateFormat: e.target.value as DateFormat })}
+            >
+              {DATE_FORMATS.map((format) => (
+                <option key={format} value={format}>
+                  {format} (e.g. {formatDate(DATE_FORMAT_EXAMPLE, { ...DEFAULT_DISPLAY_LOCALE, dateFormat: format })})
+                </option>
+              ))}
+            </select>
           </div>
         </div>
       </section>

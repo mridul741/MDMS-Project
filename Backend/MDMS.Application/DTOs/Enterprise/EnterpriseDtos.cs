@@ -61,4 +61,5 @@ public sealed record EnterpriseSettingDto(
     string DefaultLanguage,
     string Currency,
     bool DefaultEmailNotifications,
-    bool DefaultSmsNotifications);
+    bool DefaultSmsNotifications,
+    string DateFormat = "DD MMM YYYY");

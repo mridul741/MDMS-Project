@@ -24,11 +24,16 @@ public enum PaymentStatus
     Success = 1,
     Failed = 2
 }
+/// <summary>
+/// Alert severity, stored as text. "Warning" and "Info" were renamed to Medium and Low
+/// (existing rows migrated); see AlertSeverities.ParseFilter for the legacy filter names.
+/// </summary>
 public enum AlertSeverity
 {
     Critical = 1,
-    Warning = 2,
-    Info = 3
+    Medium = 2,
+    Low = 3,
+    High = 4
 }
 
 public enum AlertStatus
@@ -45,7 +50,21 @@ public enum NotificationCategory
     PaymentReceived = 3,
     HighConsumption = 4,
     Maintenance = 5,
-    PaymentFailed = 6
+    PaymentFailed = 6,
+    MeterAlert = 7
+}
+
+public enum NotificationChannel
+{
+    InApp = 1,
+    Email = 2,
+    Sms = 3
+}
+
+public enum NotificationDeliveryStatus
+{
+    Sent = 1,
+    Skipped = 2
 }
 
 public enum AuditStatus

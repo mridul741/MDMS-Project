@@ -6,7 +6,8 @@ public sealed record NotificationDto(
     string Title,
     string Message,
     bool IsRead,
-    DateTime Timestamp);
+    DateTime Timestamp,
+    int? AlertId);
 
 public sealed record NotificationsFeedDto(
     int UnreadCount,

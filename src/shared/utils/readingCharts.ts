@@ -77,18 +77,27 @@ function roundUnits(value: number): number {
   return Number(value.toFixed(2));
 }
 
+/** Today's date (YYYY-MM-DD) in UTC, the zone used by reading timestamps. */
+export function todayUtcDate(nowMs: number = Date.now()): string {
+  return new Date(nowMs).toISOString().slice(0, 10);
+}
+
 function buildDailyTotalsMap(
   hourlyReadings: HourlyReadingRecord[],
   dailyReadings: BillDayRecord[],
   filter?: ReadingFilter,
 ): Map<string, number> {
+  const today = todayUtcDate();
   const dailyMap = new Map<string, number>();
   for (const row of dailyReadings) {
     if (!matchesFilter(row, filter)) continue;
+    // Daily records dated in the future are projections, not consumption yet.
+    if (row.date > today) continue;
     dailyMap.set(row.date, (dailyMap.get(row.date) ?? 0) + row.units);
   }
 
-  // Fill any dates missing from dailyReadings using summed hourlyReadings
+  // Hourly readings are kWh per hour. They fill dates missing from dailyReadings and,
+  // for today, replace the daily record so charts show live consumption so far.
   const hourlyByDate = new Map<string, number>();
   for (const row of hourlyReadings) {
     if (!matchesFilter(row, filter)) continue;
@@ -97,7 +106,7 @@ function buildDailyTotalsMap(
   }
 
   for (const [dateKey, total] of hourlyByDate.entries()) {
-    if (!dailyMap.has(dateKey)) {
+    if (!dailyMap.has(dateKey) || dateKey === today) {
       dailyMap.set(dateKey, total);
     }
   }

@@ -78,7 +78,15 @@ public sealed record AlertDto(
     string Type,
     string Severity,
     string Status,
-    DateTime Timestamp);
+    DateTime Timestamp,
+    string? Rule,
+    int? CustomerId,
+    decimal? Value,
+    decimal? Threshold,
+    DateTime? AcknowledgedAt,
+    string? AcknowledgedBy,
+    DateTime? ResolvedAt,
+    string? ResolvedBy);
 
 public sealed record ZoneSettingDto(
     int ZoneId,

@@ -1,44 +1,87 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Activity, ArrowDownRight, ArrowUpRight, Bell, ChevronRight, FileChartColumn, Gauge, MapPin, Plus, WalletCards, Zap } from "lucide-react";
 import { Link } from "react-router-dom";
+import { LiveSyncIndicator } from "../../../shared/components/LiveSyncIndicator";
+import type { BillDayRecord } from "../../../shared/contracts/data";
+import { usePolling } from "../../../shared/hooks/usePolling";
 import { APP_ROUTES } from "../../../shared/routes/routePaths";
+import { formatAge } from "../../../shared/utils/dateTimeFormat";
 import { DataTable, PageHeader, StatusBadge, UsageChart } from "../components/ZoneShared";
-import { getAlerts, getConsumption, getZoneStats } from "../services/zoneService";
-import type { ConsumptionPoint, PaginatedResponse, ZoneAlert, ZoneStats } from "../types/zone";
+import {
+  buildZoneConsumption,
+  getAlertSummary,
+  getAlerts,
+  getZoneDailyReadings,
+  getZoneLiveReadings,
+  getZoneStats,
+} from "../services/zoneService";
+
+type Range = "Day" | "Week" | "Month" | "Year";
+
+/** Stats and alerts change slowly and cost several requests, so refresh them less often. */
+const SUMMARY_POLL_INTERVAL_MS = 30_000;
+/** Readings older than this mean the zone's meters have stopped reporting. */
+const READINGS_FRESH_MS = 5 * 60_000;
+
+const loadZoneSummary = async () => {
+  const [statsResponse, alertResponse, alertCounts] = await Promise.all([
+    getZoneStats(),
+    getAlerts({ page: 1, perPage: 5, status: "Pending", sort: "priority", order: "asc" }),
+    getAlertSummary(),
+  ]);
+  return { stats: statsResponse.data[0] ?? null, alerts: alertResponse.data, alertCounts };
+};
 
 export default function Dashboard() {
-  const [range, setRange] = useState<"Day" | "Week" | "Month" | "Year">("Week");
-  const [stats, setStats] = useState<ZoneStats | null>(null);
-  const [chart, setChart] = useState<ConsumptionPoint[]>([]);
-  const [alerts, setAlerts] = useState<ZoneAlert[]>([]);
-  const [alertResult, setAlertResult] = useState<PaginatedResponse<ZoneAlert> | null>(null);
-  const [loadState, setLoadState] = useState<{ range: "Day" | "Week" | "Month" | "Year"; error?: string } | null>(null);
-  const loading = loadState?.range !== range;
-  const error = loadState?.range === range ? loadState.error ?? "" : "";
+  const [range, setRange] = useState<Range>("Week");
+  const [daily, setDaily] = useState<BillDayRecord[] | null>(null);
+  const [dailyError, setDailyError] = useState("");
+
+  const summary = usePolling(loadZoneSummary, { intervalMs: SUMMARY_POLL_INTERVAL_MS });
+  const live = usePolling(getZoneLiveReadings);
 
   useEffect(() => {
     let active = true;
-    Promise.all([
-      getZoneStats(),
-      getConsumption(range),
-      getAlerts({ page: 1, perPage: 5, status: "Pending" }),
-    ])
-      .then(([statsResponse, chartResponse, alertResponse]) => {
-        if (!active) return;
-        setStats(statsResponse.data[0] ?? null);
-        setChart(chartResponse.data);
-        setAlerts(alertResponse.data.data);
-        setAlertResult(alertResponse.data);
-        setLoadState({ range });
+    getZoneDailyReadings()
+      .then((rows) => {
+        if (active) setDaily(rows);
       })
       .catch((cause: unknown) => {
         console.error(cause);
-        if (active) setLoadState({ range, error: "Unable to load zone dashboard data. Confirm the backend API is running." });
+        if (active) setDailyError("Unable to load zone consumption history.");
       });
     return () => { active = false; };
-  }, [range]);
+  }, []);
 
-  const changeRange = (next: "Day" | "Week" | "Month" | "Year") => setRange(next);
+  const stats = summary.data?.stats ?? null;
+  const alertResult = summary.data?.alerts ?? null;
+  const alertCounts = summary.data?.alertCounts ?? null;
+  const alerts = alertResult?.data ?? [];
+  const loading = summary.data === undefined && summary.error === null;
+  const error = summary.data === undefined && summary.error
+    ? "Unable to load zone dashboard data. Confirm the backend API is running."
+    : dailyError;
+
+  // Wait for the first live poll (or its failure) so the chart does not jump.
+  const chartReady = daily !== null && (live.data !== undefined || live.error !== null);
+  const chart = useMemo(
+    () => (chartReady ? buildZoneConsumption(range, live.data?.hourly ?? [], daily ?? []) : []),
+    [chartReady, daily, live.data, range],
+  );
+
+  const latestReadingAt = live.data?.status.latestReadingAt ?? null;
+  const latestReadingMs = latestReadingAt ? Date.parse(latestReadingAt) : NaN;
+  const syncedAtMs = live.lastSuccessAt?.getTime() ?? NaN;
+  const readingsFresh = Number.isFinite(latestReadingMs) && syncedAtMs - latestReadingMs <= READINGS_FRESH_MS;
+  const readingsNote = !live.data
+    ? "Checking meter readings…"
+    : readingsFresh
+      ? `Readings are up to date · ${live.data.status.reportingMeters}/${live.data.status.activeMeters} meters reporting`
+      : Number.isFinite(latestReadingMs)
+        ? `No new readings since ${formatAge(latestReadingMs, syncedAtMs)}`
+        : "No readings received yet";
+
+  const changeRange = (next: Range) => setRange(next);
   const displayDate = new Intl.DateTimeFormat("en-IN", {
     weekday: "long",
     day: "numeric",
@@ -54,7 +97,10 @@ export default function Dashboard() {
         actions={<><span className="zone-chip"><MapPin size={14} /> {stats?.name || "your assigned zone"}</span><span className="zone-date-chip">{displayDate}</span></>}
       />
       {error && <p className="zone-error" role="alert">{error}</p>}
-      <div className="zone-overview-label"><i /> Zone overview <span>Last updated: Today, 10:30 AM</span></div>
+      <div className="zone-overview-label">
+        <i /> Zone overview
+        <LiveSyncIndicator lastSyncedAt={live.lastSuccessAt} error={live.error} latestReadingAt={latestReadingAt} />
+      </div>
       <div className="zone-stats-grid">
         <article className="zone-stat-card">
           <div className="zone-stat-top"><span>Active meters</span><i className="zone-stat-icon blue"><Gauge size={20} /></i></div>
@@ -67,9 +113,9 @@ export default function Dashboard() {
           <div className="zone-stat-foot"><span className="zone-trend-down"><ArrowDownRight size={14} /> {stats?.previousAverageUsage ? Math.abs(Math.round(((stats.averageUsage - stats.previousAverageUsage) / stats.previousAverageUsage) * 100)) : 0}%</span><span>vs. overall average</span><small>overall {stats?.previousAverageUsage ?? 0} kWh</small></div>
         </article>
         <article className="zone-stat-card">
-          <div className="zone-stat-top"><span>Pending alerts</span><i className="zone-stat-icon amber"><Bell size={20} /></i></div>
-          <strong>{loading ? "—" : stats?.pendingAlerts ?? 0}</strong>
-          <div className="zone-stat-foot"><span className="zone-critical-text">{stats?.criticalAlerts ?? 0} critical</span><span className="zone-divider" /><span>{stats?.warningAlerts ?? 0} warning</span><span className="zone-divider" /><span>{stats?.lowAlerts ?? 0} low</span></div>
+          <div className="zone-stat-top"><span>Open alerts</span><i className="zone-stat-icon amber"><Bell size={20} /></i></div>
+          <strong>{loading ? "—" : alertCounts?.open ?? 0}</strong>
+          <div className="zone-stat-foot"><span className="zone-critical-text">{alertCounts?.critical ?? 0} critical</span><span className="zone-divider" /><span>{alertCounts?.acknowledged ?? 0} acknowledged</span><Link className="zone-text-link" to={APP_ROUTES.zone.alerts}>Review</Link></div>
         </article>
         <article className="zone-stat-card">
           <div className="zone-stat-top"><span>Outstanding bills</span><i className="zone-stat-icon blue"><WalletCards size={20} /></i></div>
@@ -83,7 +129,7 @@ export default function Dashboard() {
         </article>
       </div>
       <div className="zone-dashboard-grid">
-        {loading ? (
+        {!chartReady ? (
           <section className="zone-panel zone-chart-panel">
             <header className="zone-panel-heading">
               <div><h2>Zone consumption</h2><p>Electricity usage across your assigned zone</p></div>
@@ -118,7 +164,7 @@ export default function Dashboard() {
             <div><span>Meter connectivity</span><strong className="zone-trend-up">{stats?.connectivity ?? "—"}% <Activity size={14} /></strong></div>
             <div><span>Zone status</span><StatusBadge value="Normal" /></div>
           </div>
-          <div className="zone-positive-note"><i /> Readings are up to date</div>
+          <div className={readingsFresh ? "zone-positive-note" : "zone-positive-note zone-readings-stale"}><i /> {readingsNote}</div>
         </section>
       </div>
       <section className="zone-quick-actions">
@@ -130,7 +176,7 @@ export default function Dashboard() {
       </section>
       <section className="zone-panel">
         <div className="zone-panel-heading">
-          <div className="zone-panel-title"><h2>Recent alerts</h2><span className="zone-count-badge">{alertResult?.items ?? 0} pending</span></div>
+          <div className="zone-panel-title"><h2>Unresolved alerts</h2><span className="zone-count-badge">{alertCounts?.unresolved ?? alertResult?.items ?? 0} unresolved</span></div>
           <Link className="zone-text-link" to={APP_ROUTES.zone.alerts}>View all alerts <ChevronRight size={16} /></Link>
         </div>
         <DataTable

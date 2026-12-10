@@ -71,12 +71,15 @@ public sealed class ZoneAdminReadService : IZoneAdminReadService
             : 0m;
 
         var featuredMeterId = meters.FirstOrDefault()?.Id;
+        // One snapshot per day for the last ~6 weeks is all the weekly/monthly series need.
         var readings = featuredMeterId.HasValue
-            ? await _db.MeterReadings
-                .AsNoTracking()
-                .Where(r => r.MeterId == featuredMeterId.Value)
-                .OrderBy(r => r.ReadingTimestamp)
-                .ToListAsync(ct)
+            ? await ReadingSnapshots.LastPerBucketAsync(
+                _db,
+                featuredMeterId.Value,
+                DateTime.UtcNow.Date.AddDays(-40),
+                DateTime.UtcNow,
+                ReadingSnapshots.Bucket.Day,
+                ct)
             : new List<MeterReading>();
 
         var weekSeries = BuildScaledDailySeries(readings, 7, Math.Max(1, activeMetersCount));
@@ -206,14 +209,9 @@ public sealed class ZoneAdminReadService : IZoneAdminReadService
             return null;
         }
 
-        var readings = await _db.MeterReadings
-            .AsNoTracking()
-            .Where(r => r.MeterId == meterId)
-            .OrderBy(r => r.ReadingTimestamp)
-            .ToListAsync(ct);
+        var recent = await ReadingSnapshots.LatestAsync(_db, meterId, 15, null, null, ct);
 
         var usageSeries = new List<ChartPointDto>();
-        var recent = readings.TakeLast(15).ToList();
         for (int i = 1; i < recent.Count; i++)
         {
             var delta = Math.Max(0m, Math.Round(recent[i].ReadingValue - recent[i - 1].ReadingValue, 2));
@@ -382,10 +380,10 @@ public sealed class ZoneAdminReadService : IZoneAdminReadService
             query = query.Where(a => a.ZoneId == effectiveZoneId.Value);
         }
 
-        if (!string.IsNullOrWhiteSpace(severity) &&
-            Enum.TryParse<AlertSeverity>(severity.Trim(), ignoreCase: true, out var parsedSeverity))
+        // Accepts Critical/High/Medium/Low plus the legacy "Warning" (High+Medium) and "Info" (Low).
+        if (AlertSeverities.ParseFilter(severity) is { } severities)
         {
-            query = query.Where(a => a.Severity == parsedSeverity);
+            query = query.Where(a => severities.Contains(a.Severity));
         }
 
         if (!string.IsNullOrWhiteSpace(status) &&
@@ -429,7 +427,15 @@ public sealed class ZoneAdminReadService : IZoneAdminReadService
                 a.Type,
                 a.Severity.ToString(),
                 a.Status.ToString(),
-                a.Timestamp))
+                a.Timestamp,
+                a.Rule,
+                a.CustomerId,
+                a.Value,
+                a.Threshold,
+                a.AcknowledgedAt,
+                a.AcknowledgedBy,
+                a.ResolvedAt,
+                a.ResolvedBy))
             .ToListAsync(ct);
 
         return new PagedResultDto<AlertDto>(items, totalCount, page, pageSize);

@@ -11,6 +11,7 @@ export const updateEnterpriseSettings = (input: {
   timeZone: string;
   defaultLanguage: string;
   currency: string;
+  dateFormat?: string;
   defaultEmailNotifications: boolean;
   defaultSmsNotifications: boolean;
 }) => API.put("/settings/enterprise", input);

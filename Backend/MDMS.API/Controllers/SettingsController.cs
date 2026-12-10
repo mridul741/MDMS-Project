@@ -15,19 +15,40 @@ public sealed class SettingsController : ControllerBase
     private readonly IEnterpriseAdminReadService _enterpriseAdminReadService;
     private readonly ICrudWriteService _crudWriteService;
     private readonly ICurrentUserService _currentUser;
+    private readonly INotificationPreferenceService _notificationPreferences;
 
     public SettingsController(
         IEndUserReadService endUserReadService,
         IZoneAdminReadService zoneAdminReadService,
         IEnterpriseAdminReadService enterpriseAdminReadService,
         ICrudWriteService crudWriteService,
-        ICurrentUserService currentUser)
+        ICurrentUserService currentUser,
+        INotificationPreferenceService notificationPreferences)
     {
         _endUserReadService = endUserReadService;
         _zoneAdminReadService = zoneAdminReadService;
         _enterpriseAdminReadService = enterpriseAdminReadService;
         _crudWriteService = crudWriteService;
         _currentUser = currentUser;
+        _notificationPreferences = notificationPreferences;
+    }
+
+    /// <summary>The signed-in user's notification preferences (any role).</summary>
+    [HttpGet("notifications")]
+    public async Task<IActionResult> GetNotificationPreferences(CancellationToken cancellationToken = default)
+    {
+        var user = await RequireActiveUserAsync(cancellationToken);
+        return Ok(await _notificationPreferences.GetAsync(user.DomainUserId, cancellationToken));
+    }
+
+    /// <summary>Updates the signed-in user's notification preferences; omitted fields are unchanged.</summary>
+    [HttpPut("notifications")]
+    public async Task<IActionResult> UpdateNotificationPreferences(
+        [FromBody] Application.DTOs.Settings.UpdateNotificationPreferencesRequestDto request,
+        CancellationToken cancellationToken = default)
+    {
+        var user = await RequireActiveUserAsync(cancellationToken);
+        return Ok(await _notificationPreferences.UpdateAsync(user.DomainUserId, request, cancellationToken));
     }
 
     [HttpGet("profile")]

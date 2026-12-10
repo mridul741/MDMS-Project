@@ -772,12 +772,19 @@ public sealed class OperationsService : IOperationsService
             .Select(g => new { ZoneId = g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => x.ZoneId, x => x.Count, ct);
 
-        var criticalCounts = await _db.Alerts
+        // Unresolved alerts per zone: open, acknowledged, and critical (open or acknowledged).
+        var alertCounts = await _db.Alerts
             .AsNoTracking()
-            .Where(a => zoneIds.Contains(a.ZoneId) && a.Severity == AlertSeverity.Critical && a.Status != AlertStatus.Resolved)
+            .Where(a => zoneIds.Contains(a.ZoneId) && a.Status != AlertStatus.Resolved)
             .GroupBy(a => a.ZoneId)
-            .Select(g => new { ZoneId = g.Key, Count = g.Count() })
-            .ToDictionaryAsync(x => x.ZoneId, x => x.Count, ct);
+            .Select(g => new
+            {
+                ZoneId = g.Key,
+                Open = g.Count(a => a.Status == AlertStatus.Open),
+                Acknowledged = g.Count(a => a.Status == AlertStatus.Acknowledged),
+                Critical = g.Count(a => a.Severity == AlertSeverity.Critical)
+            })
+            .ToDictionaryAsync(x => x.ZoneId, ct);
 
         var latestMonth = await _db.Bills.AsNoTracking().MaxAsync(b => (DateTime?)b.BillingMonth, ct);
         var monthlyTotals = latestMonth.HasValue
@@ -798,8 +805,10 @@ public sealed class OperationsService : IOperationsService
             z.Longitude,
             customerCounts.GetValueOrDefault(z.Id, 0),
             monthlyTotals.GetValueOrDefault(z.Id, 0m),
-            criticalCounts.GetValueOrDefault(z.Id, 0),
-            z.Status.ToString())).ToList();
+            alertCounts.TryGetValue(z.Id, out var counts) ? counts.Critical : 0,
+            z.Status.ToString(),
+            counts?.Open ?? 0,
+            counts?.Acknowledged ?? 0)).ToList();
     }
 
     public async Task<NotificationsFeedDto> GetNotificationFeedAsync(
@@ -822,7 +831,8 @@ public sealed class OperationsService : IOperationsService
                 n.Title,
                 n.Message,
                 n.IsRead,
-                n.Timestamp))
+                n.Timestamp,
+                n.AlertId))
             .ToListAsync(ct);
 
         return new NotificationsFeedDto(unreadCount, items);

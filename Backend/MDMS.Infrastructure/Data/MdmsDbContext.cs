@@ -13,6 +13,58 @@ public sealed class MdmsDbContext : IdentityDbContext<ApplicationUser, IdentityR
     {
     }
 
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        PrepareAuditLogsAsync(lookupRoles: false, CancellationToken.None).GetAwaiter().GetResult();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        await PrepareAuditLogsAsync(lookupRoles: true, cancellationToken);
+        return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    /// <summary>
+    /// New audit rows written the legacy way (free-form action + "Type/Id" resource) are mapped
+    /// onto the shared audit structure, and a missing actor role is filled from the user.
+    /// </summary>
+    private async Task PrepareAuditLogsAsync(bool lookupRoles, CancellationToken ct)
+    {
+        var added = ChangeTracker.Entries<AuditLog>()
+            .Where(e => e.State == EntityState.Added)
+            .Select(e => e.Entity)
+            .ToList();
+        if (added.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var log in added)
+        {
+            Domain.Services.AuditNormalizer.Normalize(log);
+        }
+
+        var missingRole = added
+            .Where(l => string.IsNullOrEmpty(l.ActorRole) && l.UserId.HasValue)
+            .ToList();
+        if (missingRole.Count == 0 || !lookupRoles)
+        {
+            return;
+        }
+
+        var ids = missingRole.Select(l => l.UserId!.Value).Distinct().ToList();
+        var roles = await Set<User>()
+            .AsNoTracking()
+            .Where(u => ids.Contains(u.Id))
+            .Select(u => new { u.Id, u.Role })
+            .ToDictionaryAsync(u => u.Id, u => u.Role.ToString(), ct);
+        foreach (var log in missingRole)
+        {
+            log.ActorRole = roles.GetValueOrDefault(log.UserId!.Value, "Unknown");
+        }
+    }
+
     public new DbSet<User> Users => Set<User>();
     public DbSet<Zone> Zones => Set<Zone>();
     public DbSet<Meter> Meters => Set<Meter>();
@@ -21,11 +73,13 @@ public sealed class MdmsDbContext : IdentityDbContext<ApplicationUser, IdentityR
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<BillDay> BillDays => Set<BillDay>();
     public DbSet<Alert> Alerts => Set<Alert>();
+    public DbSet<AlertNote> AlertNotes => Set<AlertNote>();
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<ZoneSetting> ZoneSettings => Set<ZoneSetting>();
     public DbSet<EnterpriseSetting> EnterpriseSettings => Set<EnterpriseSetting>();
     public DbSet<UserNotificationPreference> UserNotificationPreferences => Set<UserNotificationPreference>();
+    public DbSet<NotificationDelivery> NotificationDeliveries => Set<NotificationDelivery>();
     public DbSet<ImportJob> ImportJobs => Set<ImportJob>();
     public DbSet<ImportRow> ImportRows => Set<ImportRow>();
 
@@ -105,7 +159,8 @@ public sealed class MdmsDbContext : IdentityDbContext<ApplicationUser, IdentityR
         modelBuilder.Entity<MeterReading>(entity =>
         {
             entity.HasKey(e => e.Id);
-            entity.Property(e => e.ReadingValue).HasPrecision(18, 2);
+            // 4 decimals (0.1 Wh) so short-interval readings keep real meter resolution.
+            entity.Property(e => e.ReadingValue).HasPrecision(18, 4);
             entity.Property(e => e.Source).HasMaxLength(60).IsRequired();
             entity.Property(e => e.Notes).HasMaxLength(300);
             entity.HasIndex(e => new { e.MeterId, e.ReadingTimestamp });
@@ -176,8 +231,20 @@ public sealed class MdmsDbContext : IdentityDbContext<ApplicationUser, IdentityR
             entity.Property(e => e.Title).HasMaxLength(160).IsRequired();
             entity.Property(e => e.Message).HasMaxLength(500).IsRequired();
             entity.Property(e => e.Type).HasMaxLength(60).IsRequired();
+            entity.Property(e => e.Rule).HasMaxLength(40);
             entity.Property(e => e.Severity).HasConversion<string>().HasMaxLength(20);
             entity.Property(e => e.Status).HasConversion<string>().HasMaxLength(20);
+            entity.Property(e => e.Value).HasPrecision(18, 4);
+            entity.Property(e => e.Threshold).HasPrecision(18, 4);
+            entity.Property(e => e.AcknowledgedBy).HasMaxLength(150);
+            entity.Property(e => e.ResolvedBy).HasMaxLength(150);
+
+            // At most one unresolved automatic alert per meter and rule (dedupe guard for
+            // concurrent alert-engine runs).
+            entity.HasIndex(e => new { e.MeterId, e.Rule })
+                .IsUnique()
+                .HasFilter("\"Rule\" IS NOT NULL AND \"MeterId\" IS NOT NULL AND \"Status\" <> 'Resolved'")
+                .HasDatabaseName("IX_Alerts_MeterId_Rule_Unresolved");
 
             entity.HasOne(e => e.Zone)
                 .WithMany(z => z.Alerts)
@@ -188,6 +255,24 @@ public sealed class MdmsDbContext : IdentityDbContext<ApplicationUser, IdentityR
                 .WithMany(m => m.Alerts)
                 .HasForeignKey(e => e.MeterId)
                 .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(e => e.Customer)
+                .WithMany()
+                .HasForeignKey(e => e.CustomerId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<AlertNote>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Author).HasMaxLength(150).IsRequired();
+            entity.Property(e => e.Text).HasMaxLength(1000).IsRequired();
+            entity.HasIndex(e => e.AlertId);
+
+            entity.HasOne(e => e.Alert)
+                .WithMany(a => a.Notes)
+                .HasForeignKey(e => e.AlertId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<Notification>(entity =>
@@ -201,6 +286,39 @@ public sealed class MdmsDbContext : IdentityDbContext<ApplicationUser, IdentityR
                 .WithMany(u => u.Notifications)
                 .HasForeignKey(e => e.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.Alert)
+                .WithMany()
+                .HasForeignKey(e => e.AlertId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<NotificationDelivery>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Channel).HasConversion<string>().HasMaxLength(10);
+            entity.Property(e => e.Status).HasConversion<string>().HasMaxLength(10);
+            entity.Property(e => e.Recipient).HasMaxLength(200).IsRequired();
+            entity.Property(e => e.Subject).HasMaxLength(200).IsRequired();
+            entity.Property(e => e.Message).HasMaxLength(1000).IsRequired();
+            entity.Property(e => e.Reason).HasMaxLength(200);
+            entity.HasIndex(e => e.AlertId);
+            entity.HasIndex(e => new { e.UserId, e.CreatedAt });
+
+            entity.HasOne(e => e.User)
+                .WithMany()
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.Alert)
+                .WithMany()
+                .HasForeignKey(e => e.AlertId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(e => e.Notification)
+                .WithMany()
+                .HasForeignKey(e => e.NotificationId)
+                .OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<AuditLog>(entity =>
@@ -210,8 +328,16 @@ public sealed class MdmsDbContext : IdentityDbContext<ApplicationUser, IdentityR
             entity.Property(e => e.UserName).HasMaxLength(150).IsRequired();
             entity.Property(e => e.Action).HasMaxLength(120).IsRequired();
             entity.Property(e => e.Resource).HasMaxLength(160).IsRequired();
+            entity.Property(e => e.ActorRole).HasMaxLength(30).IsRequired();
+            entity.Property(e => e.ResourceType).HasMaxLength(60).IsRequired();
+            entity.Property(e => e.ResourceId).HasMaxLength(100);
+            entity.Property(e => e.Description).HasMaxLength(500).IsRequired();
+            entity.Property(e => e.Metadata).HasColumnType("jsonb");
             entity.Property(e => e.Status).HasConversion<string>().HasMaxLength(20);
             entity.HasIndex(e => e.LogCode).IsUnique();
+            // Audit page: newest first, filtered by action / result.
+            entity.HasIndex(e => e.Timestamp);
+            entity.HasIndex(e => new { e.Action, e.Timestamp });
 
             entity.HasOne(e => e.User)
                 .WithMany()
@@ -219,11 +345,23 @@ public sealed class MdmsDbContext : IdentityDbContext<ApplicationUser, IdentityR
                 .OnDelete(DeleteBehavior.SetNull);
         });
 
+        modelBuilder.Entity<EnterpriseSetting>()
+            .Property(e => e.DateFormat)
+            .HasMaxLength(20)
+            .HasDefaultValue(EnterpriseDateFormats.Default);
+
         modelBuilder.Entity<ZoneSetting>(entity =>
         {
             entity.HasKey(e => e.Id);
             entity.Property(e => e.HighConsumptionThreshold).HasPrecision(18, 2);
             entity.Property(e => e.LowConsumptionThreshold).HasPrecision(18, 2);
+            // Live alert thresholds; database defaults fill existing zones on migration.
+            entity.Property(e => e.AlertWindowMinutes).HasDefaultValue(15);
+            entity.Property(e => e.HighConsumptionKw).HasPrecision(18, 3).HasDefaultValue(5m);
+            entity.Property(e => e.LowConsumptionKw).HasPrecision(18, 3).HasDefaultValue(0.05m);
+            entity.Property(e => e.MinReadingsPerWindow).HasDefaultValue(15);
+            entity.Property(e => e.MaxReadingsPerWindow).HasDefaultValue(600);
+            entity.Property(e => e.InactiveMeterMinutes).HasDefaultValue(5);
             entity.Property(e => e.Version).IsConcurrencyToken();
             entity.HasIndex(e => e.ZoneId).IsUnique();
 

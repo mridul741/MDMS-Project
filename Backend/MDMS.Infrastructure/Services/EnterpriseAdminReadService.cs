@@ -58,7 +58,15 @@ public sealed class EnterpriseAdminReadService : IEnterpriseAdminReadService
                 a.Type,
                 a.Severity.ToString(),
                 a.Status.ToString(),
-                a.Timestamp))
+                a.Timestamp,
+                a.Rule,
+                a.CustomerId,
+                a.Value,
+                a.Threshold,
+                a.AcknowledgedAt,
+                a.AcknowledgedBy,
+                a.ResolvedAt,
+                a.ResolvedBy))
             .ToListAsync(ct);
 
         return new EnterpriseDashboardDto(
@@ -353,6 +361,7 @@ public sealed class EnterpriseAdminReadService : IEnterpriseAdminReadService
             setting.DefaultLanguage,
             setting.Currency,
             setting.DefaultEmailNotifications,
-            setting.DefaultSmsNotifications);
+            setting.DefaultSmsNotifications,
+            setting.DateFormat);
     }
 }
