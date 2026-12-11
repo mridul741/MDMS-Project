@@ -42,7 +42,7 @@ export default function AppLayout({ role }: { role: WorkspaceRole }) {
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [markingAll, setMarkingAll] = useState(false);
   const bellRef = useRef<HTMLDivElement | null>(null);
-const contentRef = useRef<HTMLElement | null>(null);
+  const contentRef = useRef<HTMLDivElement | null>(null);
   const { isDark, toggleTheme } = useAppTheme();
   const { language, setLanguage, t } = useAppLanguage();
   useTranslateDom(contentRef, language);
