@@ -1,4 +1,5 @@
 import { useEffect, useState, type RefObject } from "react";
+import { canTranslateText, getCachedTranslation, translateBatch } from "./translationService";
 
 export type AppLanguage = "en" | "kn" | "hi";
 
@@ -201,9 +202,192 @@ const DICTIONARY: Record<Exclude<AppLanguage, "en">, Record<string, string>> = {
   },
 };
 
+const SUPPLEMENTAL_DICTIONARY: Record<Exclude<AppLanguage, "en">, Record<string, string>> = {
+  kn: {
+    "Payment History": "ಪಾವತಿ ಇತಿಹಾಸ",
+    "Bills & payments": "ಬಿಲ್‌ಗಳು ಮತ್ತು ಪಾವತಿಗಳು",
+    "View your previous electricity bill payments.": "ನಿಮ್ಮ ಹಿಂದಿನ ವಿದ್ಯುತ್ ಬಿಲ್ ಪಾವತಿಗಳನ್ನು ವೀಕ್ಷಿಸಿ.",
+    "Meter Data": "ಮೀಟರ್ ಡೇಟಾ",
+    "Monitor your electricity consumption across Day, Week, Month, and Year views.": "ದಿನ, ವಾರ, ತಿಂಗಳು ಮತ್ತು ವರ್ಷದ ವೀಕ್ಷಣೆಗಳಲ್ಲಿ ನಿಮ್ಮ ವಿದ್ಯುತ್ ಬಳಕೆಯನ್ನು ಗಮನಿಸಿ.",
+    "Chart Reference Date": "ಚಾರ್ಟ್ ಉಲ್ಲೇಖ ದಿನಾಂಕ",
+    "Table Start Date": "ಪಟ್ಟಿ ಪ್ರಾರಂಭ ದಿನಾಂಕ",
+    "Table End Date": "ಪಟ್ಟಿ ಅಂತಿಮ ದಿನಾಂಕ",
+    "All Meters": "ಎಲ್ಲಾ ಮೀಟರ್‌ಗಳು",
+    "Total Consumption": "ಒಟ್ಟು ಬಳಕೆ",
+    "Successful payments": "ಯಶಸ್ವಿ ಪಾವತಿಗಳು",
+    "Most recent activity": "ಇತ್ತೀಚಿನ ಚಟುವಟಿಕೆ",
+    "Transactions": "ವಹಿವಾಟುಗಳು",
+    "Your recent bill payment activity": "ನಿಮ್ಮ ಇತ್ತೀಚಿನ ಬಿಲ್ ಪಾವತಿ ಚಟುವಟಿಕೆ",
+    "Transaction": "ವಹಿವಾಟು",
+    "Bill": "ಬಿಲ್",
+    "Date": "ದಿನಾಂಕ",
+    "Method": "ವಿಧಾನ",
+    "Amount": "ಮೊತ್ತ",
+    "Receipt": "ರಸೀದಿ",
+    "Download": "ಡೌನ್‌ಲೋಡ್",
+    "Unavailable": "ಲಭ್ಯವಿಲ್ಲ",
+    "No payments yet": "ಇನ್ನೂ ಯಾವುದೇ ಪಾವತಿಗಳಿಲ್ಲ",
+    "Your completed and attempted payments will appear here.": "ನೀವು ಪೂರ್ಣಗೊಳಿಸಿದ ಮತ್ತು ಪ್ರಯತ್ನಿಸಿದ ಪಾವತಿಗಳು ಇಲ್ಲಿ ಕಾಣಿಸುತ್ತವೆ.",
+    "Zone Admin": "ವಲಯ ನಿರ್ವಾಹಕರು",
+    "Location": "ಸ್ಥಳ",
+    "Pincode": "ಅಂಚೆ ಕೋಡ್",
+    "All Zones": "ಎಲ್ಲಾ ವಲಯಗಳು",
+    "All Statuses": "ಎಲ್ಲಾ ಸ್ಥಿತಿಗಳು",
+    "All statuses": "ಎಲ್ಲಾ ಸ್ಥಿತಿಗಳು",
+    "All Severities": "ಎಲ್ಲಾ ತೀವ್ರತೆಗಳು",
+    "All severities": "ಎಲ್ಲಾ ತೀವ್ರತೆಗಳು",
+    "All actions": "ಎಲ್ಲಾ ಕ್ರಿಯೆಗಳು",
+    "All results": "ಎಲ್ಲಾ ಫಲಿತಾಂಶಗಳು",
+    "All rules": "ಎಲ್ಲಾ ನಿಯಮಗಳು",
+    "Critical": "ಗಂಭೀರ",
+    "High": "ಹೆಚ್ಚು",
+    "Medium": "ಮಧ್ಯಮ",
+    "Low": "ಕಡಿಮೆ",
+    "Open": "ತೆರೆದಿದೆ",
+    "Acknowledged": "ಸ್ವೀಕರಿಸಲಾಗಿದೆ",
+    "Resolved": "ಪರಿಹರಿಸಲಾಗಿದೆ",
+    "Failed": "ವಿಫಲವಾಗಿದೆ",
+    "Success": "ಯಶಸ್ವಿ",
+    "Failure": "ವಿಫಲತೆ",
+    "Unresolved": "ಪರಿಹರಿಸದವು",
+    "Newest first": "ಹೊಸದರಿಂದ ಹಳೆಯದಕ್ಕೆ",
+    "Oldest first": "ಹಳೆಯದರಿಂದ ಹೊಸದಕ್ಕೆ",
+    "Most urgent first": "ಅತ್ಯಂತ ತುರ್ತು ಮೊದಲು",
+    "Zone ID": "ವಲಯ ID",
+    "Meter ID": "ಮೀಟರ್ ID",
+    "Meter Number": "ಮೀಟರ್ ಸಂಖ್ಯೆ",
+    "Zone Name": "ವಲಯದ ಹೆಸರು",
+    "Search": "ಹುಡುಕಿ",
+    "Search by name, email, ID or zone...": "ಹೆಸರು, ಇಮೇಲ್, ID ಅಥವಾ ವಲಯದ ಮೂಲಕ ಹುಡುಕಿ...",
+    "Search by zone, ID or admin...": "ವಲಯ, ID ಅಥವಾ ನಿರ್ವಾಹಕರ ಮೂಲಕ ಹುಡುಕಿ...",
+    "Search alert ID, meter or description...": "ಎಚ್ಚರಿಕೆ ID, ಮೀಟರ್ ಅಥವಾ ವಿವರಣೆಯನ್ನು ಹುಡುಕಿ...",
+    "Search alert, customer...": "ಎಚ್ಚರಿಕೆ ಅಥವಾ ಗ್ರಾಹಕರನ್ನು ಹುಡುಕಿ...",
+    "Search description, resource, log id…": "ವಿವರಣೆ, ಸಂಪನ್ಮೂಲ ಅಥವಾ ಲಾಗ್ ID ಹುಡುಕಿ…",
+    "View": "ವೀಕ್ಷಿಸಿ",
+    "Create Zone": "ವಲಯ ರಚಿಸಿ",
+    "Add New Zone": "ಹೊಸ ವಲಯ ಸೇರಿಸಿ",
+    "Edit Zone": "ವಲಯ ಸಂಪಾದಿಸಿ",
+    "Enter distribution zone details and coordinates.": "ವಿತರಣಾ ವಲಯದ ವಿವರಗಳನ್ನು ನಮೂದಿಸಿ.",
+    "Zone Name *": "ವಲಯದ ಹೆಸರು *",
+    "Location *": "ಸ್ಥಳ *",
+    "Pincode *": "ಅಂಚೆ ಕೋಡ್ *",
+    "Unassigned / Keep existing": "ನಿಯೋಜಿಸಿಲ್ಲ / ಈಗಿರುವುದನ್ನು ಉಳಿಸಿ",
+    "View all alerts": "ಎಲ್ಲಾ ಎಚ್ಚರಿಕೆಗಳನ್ನು ವೀಕ್ಷಿಸಿ",
+    "Filter": "ಫಿಲ್ಟರ್",
+    "Reset filters": "ಫಿಲ್ಟರ್‌ಗಳನ್ನು ಮರುಹೊಂದಿಸಿ",
+    "Rows per page": "ಪ್ರತಿ ಪುಟದ ಸಾಲುಗಳು",
+    "payments": "ಪಾವತಿಗಳು",
+    "meters": "ಮೀಟರ್‌ಗಳು",
+    "zones": "ವಲಯಗಳು",
+    "users": "ಬಳಕೆದಾರರು",
+    "Loading...": "ಲೋಡ್ ಆಗುತ್ತಿದೆ...",
+    "No data available": "ಯಾವುದೇ ಡೇಟಾ ಲಭ್ಯವಿಲ್ಲ",
+    "No results found": "ಯಾವುದೇ ಫಲಿತಾಂಶಗಳು ಕಂಡುಬಂದಿಲ್ಲ",
+    "No alerts found.": "ಯಾವುದೇ ಎಚ್ಚರಿಕೆಗಳು ಕಂಡುಬಂದಿಲ್ಲ.",
+    "No zones match your search.": "ನಿಮ್ಮ ಹುಡುಕಾಟಕ್ಕೆ ಹೊಂದುವ ವಲಯಗಳಿಲ್ಲ.",
+    "No meters found.": "ಯಾವುದೇ ಮೀಟರ್‌ಗಳು ಕಂಡುಬಂದಿಲ್ಲ.",
+  },
+  hi: {
+    "Payment History": "भुगतान इतिहास",
+    "Bills & payments": "बिल और भुगतान",
+    "View your previous electricity bill payments.": "अपने पिछले बिजली बिल भुगतानों को देखें।",
+    "Meter Data": "मीटर डेटा",
+    "Monitor your electricity consumption across Day, Week, Month, and Year views.": "दिन, सप्ताह, महीने और वर्ष के अनुसार अपनी बिजली खपत देखें।",
+    "Chart Reference Date": "चार्ट संदर्भ तिथि",
+    "Table Start Date": "तालिका प्रारंभ तिथि",
+    "Table End Date": "तालिका समाप्ति तिथि",
+    "All Meters": "सभी मीटर",
+    "Total Consumption": "कुल खपत",
+    "Successful payments": "सफल भुगतान",
+    "Most recent activity": "सबसे हाल की गतिविधि",
+    "Transactions": "लेन-देन",
+    "Your recent bill payment activity": "आपकी हाल की बिल भुगतान गतिविधि",
+    "Transaction": "लेन-देन",
+    "Bill": "बिल",
+    "Date": "तिथि",
+    "Method": "तरीका",
+    "Amount": "राशि",
+    "Receipt": "रसीद",
+    "Download": "डाउनलोड",
+    "Unavailable": "उपलब्ध नहीं",
+    "No payments yet": "अभी तक कोई भुगतान नहीं",
+    "Your completed and attempted payments will appear here.": "आपके पूरे किए गए और प्रयास किए गए भुगतान यहाँ दिखेंगे।",
+    "Zone Admin": "ज़ोन व्यवस्थापक",
+    "Location": "स्थान",
+    "Pincode": "पिनकोड",
+    "All Zones": "सभी ज़ोन",
+    "All Statuses": "सभी स्थितियाँ",
+    "All statuses": "सभी स्थितियाँ",
+    "All Severities": "सभी गंभीरताएँ",
+    "All severities": "सभी गंभीरताएँ",
+    "All actions": "सभी कार्रवाइयाँ",
+    "All results": "सभी परिणाम",
+    "All rules": "सभी नियम",
+    "Critical": "गंभीर",
+    "High": "उच्च",
+    "Medium": "मध्यम",
+    "Low": "कम",
+    "Open": "खुला",
+    "Acknowledged": "स्वीकार किया गया",
+    "Resolved": "हल किया गया",
+    "Failed": "विफल",
+    "Success": "सफल",
+    "Failure": "विफलता",
+    "Unresolved": "अनसुलझे",
+    "Newest first": "नवीनतम पहले",
+    "Oldest first": "सबसे पुराने पहले",
+    "Most urgent first": "सबसे जरूरी पहले",
+    "Zone ID": "ज़ोन ID",
+    "Meter ID": "मीटर ID",
+    "Meter Number": "मीटर नंबर",
+    "Zone Name": "ज़ोन का नाम",
+    "Search": "खोजें",
+    "Search by name, email, ID or zone...": "नाम, ईमेल, ID या ज़ोन से खोजें...",
+    "Search by zone, ID or admin...": "ज़ोन, ID या व्यवस्थापक से खोजें...",
+    "Search alert ID, meter or description...": "अलर्ट ID, मीटर या विवरण खोजें...",
+    "Search alert, customer...": "अलर्ट या ग्राहक खोजें...",
+    "Search description, resource, log id…": "विवरण, संसाधन या लॉग ID खोजें…",
+    "View": "देखें",
+    "Create Zone": "ज़ोन बनाएँ",
+    "Add New Zone": "नया ज़ोन जोड़ें",
+    "Edit Zone": "ज़ोन संपादित करें",
+    "Enter distribution zone details and coordinates.": "वितरण ज़ोन का विवरण दर्ज करें।",
+    "Zone Name *": "ज़ोन का नाम *",
+    "Location *": "स्थान *",
+    "Pincode *": "पिनकोड *",
+    "Unassigned / Keep existing": "नियुक्त नहीं / मौजूदा रखें",
+    "View all alerts": "सभी अलर्ट देखें",
+    "Filter": "फ़िल्टर",
+    "Reset filters": "फ़िल्टर रीसेट करें",
+    "Rows per page": "प्रति पृष्ठ पंक्तियाँ",
+    "payments": "भुगतान",
+    "meters": "मीटर",
+    "zones": "ज़ोन",
+    "users": "उपयोगकर्ता",
+    "Loading...": "लोड हो रहा है...",
+    "No data available": "कोई डेटा उपलब्ध नहीं",
+    "No results found": "कोई परिणाम नहीं मिला",
+    "No alerts found.": "कोई अलर्ट नहीं मिला।",
+    "No zones match your search.": "आपकी खोज से मेल खाने वाला कोई ज़ोन नहीं है।",
+    "No meters found.": "कोई मीटर नहीं मिला।",
+  },
+};
+
+const LOCALE_DICTIONARY = {
+  kn: { ...DICTIONARY.kn, ...SUPPLEMENTAL_DICTIONARY.kn },
+  hi: { ...DICTIONARY.hi, ...SUPPLEMENTAL_DICTIONARY.hi },
+};
+
+const NORMALIZED_DICTIONARY = {
+  kn: new Map(Object.entries(LOCALE_DICTIONARY.kn).map(([source, target]) => [source.trim().replace(/\s+/g, " ").toLocaleLowerCase("en"), target])),
+  hi: new Map(Object.entries(LOCALE_DICTIONARY.hi).map(([source, target]) => [source.trim().replace(/\s+/g, " ").toLocaleLowerCase("en"), target])),
+};
+
 export function translateText(language: AppLanguage, text: string): string {
   if (language === "en") return text;
-  return DICTIONARY[language][text] ?? text;
+  const dictionary = LOCALE_DICTIONARY[language];
+  const normalized = text.trim().replace(/\s+/g, " ");
+  return dictionary[text] ?? dictionary[normalized] ?? NORMALIZED_DICTIONARY[language].get(normalized.toLocaleLowerCase("en")) ?? text;
 }
 
 export function useAppLanguage() {
@@ -224,7 +408,9 @@ export function useAppLanguage() {
   };
 }
 
-const originalTextMap = new WeakMap<Text, string>();
+const originalTextMap = new WeakMap<Text, { original: string; rendered: string }>();
+const originalAttributeMap = new WeakMap<Element, Map<string, { original: string; rendered: string }>>();
+const TRANSLATABLE_ATTRIBUTES = ["placeholder", "title", "aria-label", "aria-description", "alt"] as const;
 
 export function useTranslateDom(
   containerRef: RefObject<HTMLElement | null>,
@@ -235,39 +421,82 @@ export function useTranslateDom(
     if (!root) return;
 
     let applying = false;
+    let disposed = false;
+    let translationTimer = 0;
+    const pendingTranslations = new Set<string>();
+
+    const scheduleTranslations = (texts: string[]) => {
+      texts.forEach((text) => pendingTranslations.add(text));
+      if (translationTimer || pendingTranslations.size === 0) return;
+      translationTimer = window.setTimeout(() => {
+        translationTimer = 0;
+        const batch = Array.from(pendingTranslations);
+        pendingTranslations.clear();
+        void translateBatch(language, batch).then((result) => {
+          if (!disposed && result.size > 0) applyTranslations();
+        });
+      }, 0);
+    };
 
     const applyTranslations = () => {
       if (applying) return;
       applying = true;
       try {
+        const untranslated: string[] = [];
         const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
         let node = walker.nextNode();
         while (node) {
           const textNode = node as Text;
           const parentTag = textNode.parentElement?.tagName;
-          if (parentTag !== "SCRIPT" && parentTag !== "STYLE") {
+          const isExternalMapText = Boolean(textNode.parentElement?.closest(".zone-google-map"));
+          if (parentTag !== "SCRIPT" && parentTag !== "STYLE" && !isExternalMapText) {
             const current = textNode.nodeValue ?? "";
-            const original = originalTextMap.get(textNode) ?? current;
+            const previous = originalTextMap.get(textNode);
+            const original = previous && current === previous.rendered ? previous.original : current;
             const trimmed = original.trim();
             if (trimmed) {
-              const isKnown =
-                trimmed in DICTIONARY.kn || trimmed in DICTIONARY.hi;
-              if (isKnown) {
-                originalTextMap.set(textNode, original);
-                const translated = translateText(language, trimmed);
-                const leading = original.slice(0, original.indexOf(trimmed));
-                const trailing = original.slice(
-                  original.indexOf(trimmed) + trimmed.length,
-                );
-                const nextValue = `${leading}${translated}${trailing}`;
-                if (current !== nextValue) {
-                  textNode.nodeValue = nextValue;
-                }
+              const local = translateText(language, trimmed);
+              const cached = getCachedTranslation(language, trimmed);
+              const translated = local !== trimmed ? local : cached ?? trimmed;
+              const leading = original.slice(0, original.indexOf(trimmed));
+              const trailing = original.slice(original.indexOf(trimmed) + trimmed.length);
+              const nextValue = `${leading}${translated}${trailing}`;
+              if (translated !== trimmed || previous) {
+                originalTextMap.set(textNode, { original, rendered: nextValue });
+                if (current !== nextValue) textNode.nodeValue = nextValue;
+              } else if (language !== "en" && canTranslateText(trimmed)) {
+                untranslated.push(trimmed);
               }
             }
           }
           node = walker.nextNode();
         }
+
+        const elements = [root, ...Array.from(root.querySelectorAll("*"))];
+        for (const element of elements) {
+          if (element.closest(".zone-google-map")) continue;
+          for (const attribute of TRANSLATABLE_ATTRIBUTES) {
+            const current = element.getAttribute(attribute);
+            if (current === null || !current.trim()) continue;
+            let originals = originalAttributeMap.get(element);
+            if (!originals) {
+              originals = new Map<string, { original: string; rendered: string }>();
+              originalAttributeMap.set(element, originals);
+            }
+            const previous = originals.get(attribute);
+            const original = previous && current === previous.rendered ? previous.original : current;
+            const local = translateText(language, original);
+            const cached = getCachedTranslation(language, original.trim());
+            const translated = local !== original ? local : cached ?? original;
+            if (translated !== original || previous) {
+              originals.set(attribute, { original, rendered: translated });
+              if (current !== translated) element.setAttribute(attribute, translated);
+            } else if (language !== "en" && canTranslateText(original)) {
+              untranslated.push(original.trim());
+            }
+          }
+        }
+        scheduleTranslations(untranslated);
       } finally {
         applying = false;
       }
@@ -278,9 +507,17 @@ export function useTranslateDom(
     const observer = new MutationObserver(() => {
       applyTranslations();
     });
-    observer.observe(root, { childList: true, subtree: true, characterData: true });
+    observer.observe(root, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: [...TRANSLATABLE_ATTRIBUTES],
+    });
 
     return () => {
+      disposed = true;
+      window.clearTimeout(translationTimer);
       observer.disconnect();
     };
   }, [containerRef, language]);
