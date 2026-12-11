@@ -41,6 +41,16 @@ A multi-role Meter Data Management System built with **React 19**, **TypeScript*
    Copy-Item .env.example .env
    ```
    Set `VITE_GOOGLE_MAPS_API_KEY` in `.env` for the Enterprise Dashboard Google Map.
+
+### Self-hosted UI translation
+
+Run the local LibreTranslate service for Kannada and Hindi translations:
+
+```bash
+docker compose -f docker-compose.translation.yml up -d
+```
+
+The app uses `http://localhost:5000` by default. To host the service elsewhere, set `VITE_TRANSLATION_API_URL` in `.env` to its base URL and restart Vite. The service must permit browser requests from the app's origin.
 2. Install dependencies and start Vite (proxies `/api` -> `http://localhost:5010`):
    ```powershell
    npm install

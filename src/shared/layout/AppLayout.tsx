@@ -147,6 +147,7 @@ export default function AppLayout({ role }: { role: WorkspaceRole }) {
   return (
     <div
       className={`mdms-shell${isDark ? " dark" : ""}${collapsed ? " mdms-sidebar-collapsed" : ""}`}
+      ref={contentRef}
       data-role={role}
     >
       <aside className={`mdms-sidebar${mobileOpen ? " mdms-mobile-open" : ""}`}>
@@ -332,7 +333,7 @@ export default function AppLayout({ role }: { role: WorkspaceRole }) {
             </details>
           </div>
         </header>
-        <main className="mdms-content" ref={contentRef}>
+        <main className="mdms-content">
           <Outlet context={{ role }} />
         </main>
         <footer className="mdms-footer">
