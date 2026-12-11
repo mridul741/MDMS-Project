@@ -165,7 +165,7 @@ function MeterData() {
         </div>
       </div>
 
-      <section className="meter-data-filters" style={{ flexWrap: "wrap", alignItems: "end" }}>
+      <section className="meter-data-filters">
         {meters.length > 1 && (
           <div>
             <label htmlFor="meter-select">Meter</label>

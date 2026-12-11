@@ -1,7 +1,7 @@
 
 import { useEffect, useState } from "react";
 import axios from "axios";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ConfirmDialog } from "../../../shared/components/ConfirmDialog";
 import { ErrorState, LoadingState, PaginationControls } from "../../../shared/components/SharedComponents";
 import { useToast } from "../../../shared/components/useToast";
@@ -15,6 +15,8 @@ import type { Zone } from "../types/zone";
 const ZONE_FILTER_KEYS = ["status"] as const;
 
 function Zones() {
+  const location = useLocation();
+  const navigate = useNavigate();
   const toast = useToast();
   const { query, updateQuery: setQuery } = useUrlListQuery({
     defaultSort: "name",
@@ -47,6 +49,24 @@ function Zones() {
     longitude: "74.8560",
     description: "",
   });
+
+  useEffect(() => {
+    const selected = (location.state as { mapLocation?: { address: string; pincode: string; latitude: number; longitude: number } } | null)?.mapLocation;
+    if (!selected) return;
+    setEditingZone(null);
+    setFormError("");
+    setFormData({
+      name: "",
+      assignedAdminId: "",
+      location: selected.address,
+      pincode: selected.pincode,
+      latitude: String(selected.latitude),
+      longitude: String(selected.longitude),
+      description: "",
+    });
+    setShowAddForm(true);
+    navigate(location.pathname + location.search, { replace: true, state: null });
+  }, [location.pathname, location.search, location.state, navigate]);
 
   useEffect(() => {
     getZoneAdmins()
@@ -271,43 +291,6 @@ function Zones() {
                 />
               </div>
 
-              <div className="form-field">
-                <label htmlFor="latitude">Latitude *</label>
-                <input
-                  id="latitude"
-                  name="latitude"
-                  type="number"
-                  step="any"
-                  value={formData.latitude}
-                  onChange={handleFormChange}
-                  required
-                />
-              </div>
-
-              <div className="form-field">
-                <label htmlFor="longitude">Longitude *</label>
-                <input
-                  id="longitude"
-                  name="longitude"
-                  type="number"
-                  step="any"
-                  value={formData.longitude}
-                  onChange={handleFormChange}
-                  required
-                />
-              </div>
-
-              <div className="form-field full-width">
-                <label htmlFor="description">Description</label>
-                <textarea
-                  id="description"
-                  name="description"
-                  value={formData.description}
-                  onChange={handleFormChange}
-                  placeholder="Describe this distribution zone"
-                  rows={3}
-                />
-              </div>
             </div>
 
             {formError && (

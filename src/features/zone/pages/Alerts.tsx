@@ -205,7 +205,7 @@ export default function Alerts() {
 
       <section className="zone-panel">
         <div className="zone-table-toolbar">
-          <div><h2>Zone alerts <span className="zone-count-badge">{result?.items ?? "—"}</span></h2><p>Most urgent first: unresolved critical alerts are listed at the top.</p></div>
+          <div><h2>Zone alerts <span className="zone-count-badge">{result?.items ?? "—"}</span></h2></div>
           <div className="zone-table-filters">
             <SearchField value={search} onChange={setSearch} placeholder="Search alert, customer..." />
             <SearchField value={meter} onChange={(value) => setFilter("meter", value)} placeholder="Meter number" />

@@ -509,23 +509,39 @@
 }
 
 .form-field input,
+.form-field select,
 .form-field textarea {
   width: 100%;
-  padding: 11px 12px;
+  min-height: 44px;
+  padding: 10px 12px;
   border: 1px solid #dce3ec;
-  border-radius: 7px;
+  border-radius: 8px;
   background: var(--mdms-card, #ffffff);
   color: #334155;
   font: inherit;
   font-size: 13px;
   outline: none;
-  transition: border-color 0.2s;
+  transition: border-color 0.2s, box-shadow 0.2s, background-color 0.2s;
 }
 
 .form-field input:focus,
+.form-field select:focus,
 .form-field textarea:focus {
   border-color: #2563eb;
   box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+}
+
+.form-field select {
+  appearance: none;
+  cursor: pointer;
+  padding-right: 42px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 13px center;
+}
+
+.form-field select:hover {
+  border-color: #b8c5d6;
 }
 
 .form-field input::placeholder,
@@ -3081,32 +3097,6 @@
   background: #f8fafc;
 }
 
-.reports-chart-date {
-  margin: 7px 0 0;
-  color: #64748b;
-  font-size: 11px;
-}
-
-.reports-series-chart {
-  width: 100%;
-  height: 260px;
-}
-
-.reports-series-empty {
-  display: grid;
-  height: 100%;
-  margin: 0;
-  place-items: center;
-  color: #64748b;
-  font-size: 13px;
-}
-
-.reports-series-error {
-  margin: 7px 0 0;
-  color: #b91c1c;
-  font-size: 11px;
-}
-
 @media (max-width: 850px) {
   .audit-panel-heading {
     align-items: flex-start;
@@ -3134,15 +3124,6 @@
 
 .enterprise-layout[data-theme="dark"] .enterprise-content .audit-table tbody tr:hover {
   background: #273449;
-}
-
-.enterprise-layout[data-theme="dark"] .enterprise-content .reports-chart-date,
-.enterprise-layout[data-theme="dark"] .enterprise-content .reports-series-empty {
-  color: #cbd5e1;
-}
-
-.enterprise-layout[data-theme="dark"] .enterprise-content .reports-series-error {
-  color: #fca5a5;
 }
 
 .enterprise-layout[data-theme="dark"] .enterprise-content .audit-record-count {
@@ -3725,6 +3706,24 @@
   background-color: var(--mdms-success-bg);
 }
 
+.mdms-shell.dark .mdms-content .zone-status.inactive {
+  border: 1px solid color-mix(in srgb, var(--mdms-warning) 30%, transparent);
+  background-color: var(--mdms-warning-bg);
+  color: var(--mdms-warning) !important;
+}
+
+.mdms-shell.dark .mdms-content .period-tag {
+  border: 1px solid color-mix(in srgb, var(--mdms-info) 38%, transparent);
+  background-color: color-mix(in srgb, var(--mdms-info-bg) 78%, var(--mdms-card));
+  color: #bfdbfe !important;
+}
+
+.mdms-shell.dark .mdms-content .chart-unit {
+  border: 1px solid color-mix(in srgb, var(--mdms-info) 38%, transparent);
+  background-color: var(--mdms-info-bg);
+  color: #bfdbfe !important;
+}
+
 .mdms-shell.dark .mdms-content :is(
   .enterprise-chart-container .recharts-cartesian-axis-tick-value,
   .enterprise-chart-container .recharts-label
@@ -3973,6 +3972,34 @@
 .zone-map-alert-clear {
   background: #dcfce7;
   color: #166534;
+}
+
+.mdms-shell.dark .mdms-content .zone-map-alert-critical {
+  border: 1px solid #7f1d1d;
+  background: #451a1a;
+  color: #fecaca !important;
+}
+
+.mdms-shell.dark .mdms-content .zone-map-alert-open {
+  border: 1px solid #78350f;
+  background: #422006;
+  color: #fde68a !important;
+}
+
+.mdms-shell.dark .mdms-content .zone-map-alert-clear {
+  border: 1px solid #14532d;
+  background: #052e1a;
+  color: #bbf7d0 !important;
+}
+
+.mdms-shell.dark .mdms-content .zone-google-map .gm-style-iw,
+.mdms-shell.dark .mdms-content .zone-google-map .gm-style-iw * {
+  color: #0f172a !important;
+}
+
+.mdms-shell.dark .mdms-content .zone-google-map .gm-style .gm-style-mtc button,
+.mdms-shell.dark .mdms-content .zone-google-map .gm-style .gm-control-active {
+  color: #334155 !important;
 }
 
 .zone-map-card {

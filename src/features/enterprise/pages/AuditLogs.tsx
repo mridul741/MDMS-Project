@@ -286,12 +286,6 @@ function AuditLogs() {
                   <td data-label="What">
                     <span className="audit-action">{log.action}</span>
                     <span className="audit-description">{log.description}</span>
-                    {log.metadata && Object.keys(log.metadata).length > 0 && (
-                      <details className="audit-meta">
-                        <summary>Details</summary>
-                        <pre>{JSON.stringify(log.metadata, null, 2)}</pre>
-                      </details>
-                    )}
                   </td>
                   <td data-label="Resource" title={formatResource(log)}>{formatResource(log)}</td>
                   <td data-label="When" title={log.id}>{formatDateTime(log.timestamp, display)}</td>

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { GoogleMap, InfoWindowF, MarkerF, useJsApiLoader } from "@react-google-maps/api";
 import { MapPin } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import API from "../../../services/http";
 import { usePolling } from "../../../shared/hooks/usePolling";
 import { APP_ROUTES } from "../../../shared/routes/routePaths";
@@ -39,6 +39,7 @@ type AlertTone = "critical" | "open" | "clear";
 
 const DEFAULT_CENTER = { lat: 13.1, lng: 74.8 };
 const MAP_POLL_INTERVAL_MS = 30_000;
+const GOOGLE_MAP_LIBRARIES: ("geocoding")[] = ["geocoding"];
 const TONE_COLORS: Record<AlertTone, string> = {
   critical: "#dc2626",
   open: "#d97706",
@@ -90,15 +91,21 @@ function AlertBadge({ marker }: { marker: ZoneMapMarker }) {
 function ZoneMapView({
   apiKey,
   markers,
+  onLocationSelect,
 }: {
   apiKey: string;
   markers: ZoneMapMarker[];
+  onLocationSelect: (location: { address: string; pincode: string; latitude: number; longitude: number }) => void;
 }) {
   const { isLoaded, loadError } = useJsApiLoader({
     id: "mdms-google-map-script",
     googleMapsApiKey: apiKey,
+    libraries: GOOGLE_MAP_LIBRARIES,
   });
   const [activeZoneId, setActiveZoneId] = useState<string | null>(null);
+  const [lookupError, setLookupError] = useState("");
+  const [lookingUpAddress, setLookingUpAddress] = useState(false);
+  const [selectedPosition, setSelectedPosition] = useState<google.maps.LatLngLiteral | null>(null);
   const activeMarker = markers.find((marker) => marker.zoneId === activeZoneId) ?? null;
 
   if (loadError) {
@@ -119,10 +126,36 @@ function ZoneMapView({
       : DEFAULT_CENTER;
 
   return (
+    <div className="zone-map-view">
     <GoogleMap
+      mapContainerClassName="zone-google-map"
       mapContainerStyle={{ width: "100%", height: "340px", borderRadius: "12px" }}
       center={center}
       zoom={9}
+      onClick={(event) => {
+        if (!event.latLng || lookingUpAddress) return;
+        const latitude = event.latLng.lat();
+        const longitude = event.latLng.lng();
+        setSelectedPosition({ lat: latitude, lng: longitude });
+        setLookingUpAddress(true);
+        setLookupError("");
+        new google.maps.Geocoder().geocode({ location: { lat: latitude, lng: longitude } }, (results, status) => {
+          setLookingUpAddress(false);
+          if (status !== "OK" || !results?.length) {
+            setLookupError(status === "ZERO_RESULTS"
+              ? "Google Maps found no address for that point. Try another location."
+              : status === "REQUEST_DENIED"
+                ? "Google denied reverse geocoding. Enable the Geocoding API for this key and check its restrictions."
+                : `Google address lookup failed (${status}). Check the Geocoding API quota and key settings.`);
+            return;
+          }
+          const components = results[0].address_components;
+          const getComponent = (...types: string[]) => components.find((component) => types.some((type) => component.types.includes(type)))?.long_name ?? "";
+          const address = results[0].formatted_address;
+          const pincode = getComponent("postal_code");
+          onLocationSelect({ address, pincode, latitude, longitude });
+        });
+      }}
     >
       {markers.map((marker) => {
         const tone = alertTone(marker);
@@ -168,11 +201,20 @@ function ZoneMapView({
           </div>
         </InfoWindowF>
       )}
+      {(lookingUpAddress || lookupError) && selectedPosition && (
+        <InfoWindowF position={selectedPosition}>
+          <div role="status" style={{ color: "#0f172a", fontSize: 12, maxWidth: 240 }}>
+            {lookingUpAddress ? "Looking up address…" : lookupError}
+          </div>
+        </InfoWindowF>
+      )}
     </GoogleMap>
+    </div>
   );
 }
 
 export function ZoneMap() {
+  const navigate = useNavigate();
   const apiKey = (import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined)?.trim() ?? "";
   const map = usePolling(loadMarkers, { intervalMs: MAP_POLL_INTERVAL_MS });
   const markers = map.data ?? [];
@@ -200,7 +242,12 @@ export function ZoneMap() {
         <div className="page-loading">Loading zone map data...</div>
       ) : apiKey ? (
         <>
-          <ZoneMapView apiKey={apiKey} markers={markers} />
+          <p className="zone-map-click-hint">Click an open point on the map to use its address for a new zone.</p>
+          <ZoneMapView
+            apiKey={apiKey}
+            markers={markers}
+            onLocationSelect={(location) => navigate(APP_ROUTES.enterprise.zones, { state: { mapLocation: location } })}
+          />
           <div className="zone-map-badges">
             {markers.map((marker) => (
               <Link key={marker.zoneId} to={APP_ROUTES.enterprise.zoneDetails(marker.zoneId)} className="zone-map-badge-link">

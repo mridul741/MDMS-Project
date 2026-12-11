@@ -141,10 +141,15 @@ public sealed class ReadingQueryService : IReadingQueryService
         if (meters.Count > 0)
         {
             var meterIds = meters.Keys.ToArray();
-            var now = DateTime.UtcNow;
-            var dayAgo = now.AddDays(-1);
-            var weekAgo = now.AddDays(-7);
-            var monthAgo = now.AddDays(-30);
+            // Anchor report windows to the newest available reading. Demo and intermittently
+            // connected meters may not report today; using the wall clock would make their
+            // daily, weekly, and monthly consumption appear as zero despite having readings.
+            var windowEnd = await _db.MeterReadings.AsNoTracking()
+                .Where(r => meterIds.Contains(r.MeterId))
+                .MaxAsync(r => (DateTime?)r.ReadingTimestamp, ct) ?? DateTime.UtcNow;
+            var dayAgo = windowEnd.AddDays(-1);
+            var weekAgo = windowEnd.AddDays(-7);
+            var monthAgo = windowEnd.AddDays(-30);
 
             // Per meter: latest value, value at each window start, and the first value inside
             // each window (used when the meter has no reading before the window started).

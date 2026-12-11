@@ -19,19 +19,23 @@
 }
 
 .meter-data-filters {
-  display: flex;
-  gap: 20px;
-  padding: 20px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr));
+  align-items: end;
+  gap: 16px;
+  padding: 22px;
   background: var(--bg);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 14px;
   margin-bottom: 24px;
+  box-shadow: 0 5px 18px rgb(15 23 42 / 3%);
 }
 
 .meter-data-filters div {
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 7px;
 }
 
 .meter-data-filters label {
@@ -40,11 +44,38 @@
 }
 
 .meter-data-filters input {
-  padding: 10px;
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  box-sizing: border-box;
+  padding: 10px 12px;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--bg);
   color: var(--text-h);
+  font: inherit;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+
+.meter-data-filters select {
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  box-sizing: border-box;
+  padding: 10px 36px 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text-h);
+  font: inherit;
+  cursor: pointer;
+}
+
+.meter-data-filters input:focus,
+.meter-data-filters select:focus {
+  border-color: var(--accent);
+  outline: 0;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
 }
 
 .meter-data-summary {
@@ -144,7 +175,9 @@
   }
 
   .meter-data-filters {
-    flex-direction: column;
+    grid-template-columns: 1fr;
+    gap: 14px;
+    padding: 16px;
   }
 
   .meter-data-summary {
